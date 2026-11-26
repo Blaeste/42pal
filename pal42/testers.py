@@ -493,7 +493,9 @@ def _run(tester, project, lang, root, timeout, on_progress):
 			data = json.loads(text.decode("utf-8"))
 		except (ValueError, RecursionError) as error:
 			# There, but not JSON 42pal can read: not UTF-8, not JSON, a number too long, nested too deep.
-			return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), str(error), output)
+			# What the tester printed after it: its traceback, when it broke while writing them.
+			detail = "\n\n".join(part for part in (str(error), _tail(output)) if part)
+			return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), detail, output)
 	return parse(data, tester, output)
 
 def visualizer_command(tester, project, lang="en", root=None):

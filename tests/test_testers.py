@@ -374,6 +374,8 @@ class TestRun(TesterTestCase):
 				report = testers.run(tester, self.project, "en", self.root)
 				self.assertEqual(report.error[0], "libfterator gave results 42pal cannot read.")
 				self.assertIn(error, report.error[1])
+				# What the tester printed comes after: a traceback says why its results are broken.
+				self.assertTrue(report.error[1].endswith("terminal output of the fake tester"), report.error[1])
 				self.assertFalse(report.passed)
 
 	def test_a_format_42pal_does_not_know(self):
