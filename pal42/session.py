@@ -2,11 +2,19 @@
 
 session.json holds what is needed to resume an exam after the terminal was
 closed; history.json lists the finished exams, the base of a future score.
-Like the rest of the core, this module never prints.
+Each file is written at once (write_atomic): a crash in the middle leaves
+the one before. A broken file (its bytes read, but not what they should
+be) is never written over: it is set aside first (set_aside). One that
+cannot be opened for now (no permission, a disk error) is neither set
+aside nor written: that write is skipped. Reading either gives nothing
+meanwhile. Like the rest of the core, this module never prints.
 """
 
 import json
+import os
+import tempfile
 from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 # Hidden, apart from ~/42pal_exam/ which holds what the student works on.
@@ -14,6 +22,67 @@ STATE_DIR = Path.home() / ".42pal"
 
 # The grademe kept in grades.json: enough for the progress, never a huge file.
 MAX_GRADES = 5000
+
+def write_atomic(path, text):
+	"""Write `text` in the file `path` at once: all of it, or the file as it was before.
+
+	The text goes to a temporary file of the same folder, flushed to the
+	disk, which then takes the place of `path` (os.replace, atomic): a crash
+	in the middle (Ctrl-C, a full disk, the power) leaves the old file, and
+	the temporary one is removed. Through a symbolic link, its target is
+	written, and the link stays.
+	"""
+	path = Path(os.path.realpath(path))
+	path.parent.mkdir(parents=True, exist_ok=True)
+	descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+	try:
+		with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+			file.write(text)
+			file.flush()
+			os.fsync(file.fileno())
+		os.replace(temporary, path)
+	except BaseException:
+		Path(temporary).unlink(missing_ok=True)
+		raise
+
+# What read_json says of a file: read, not there, broken (its bytes are not
+# what they should be), or not readable for now (no permission, a disk error...).
+FOUND, MISSING, BROKEN, UNREADABLE = "found", "missing", "broken", "unreadable"
+
+def read_json(path, kind):
+	"""Read the JSON file `path`; return (its value, what it is: FOUND, MISSING, BROKEN or UNREADABLE).
+
+	The value is None but for FOUND. BROKEN: its bytes were read, but they
+	are cut in the middle, not UTF-8, not JSON, or not a `kind` (list,
+	dict) at its root. UNREADABLE: it could not be read at all (any other
+	OSError), and may be right: nothing must be done to it.
+	"""
+	try:
+		data = json.loads(Path(path).read_text(encoding="utf-8"))
+	except FileNotFoundError:
+		return None, MISSING
+	except OSError:
+		return None, UNREADABLE
+	# ValueError: not JSON, and UnicodeDecodeError (not UTF-8) too.
+	except ValueError:
+		return None, BROKEN
+	return (data, FOUND) if isinstance(data, kind) else (None, BROKEN)
+
+def set_aside(path, when=None):
+	"""Move the file `path`, which cannot be read, to path.broken-<YYYYmmdd-HHMMSS>; return where it went.
+
+	Nothing of it is lost: a file set aside before, at the same second, is
+	kept too (-2, -3... after the date). when is the date in the name (now).
+	"""
+	path = Path(path)
+	stamp = (when or datetime.now()).strftime("%Y%m%d-%H%M%S")
+	target = path.with_name(f"{path.name}.broken-{stamp}")
+	number = 1
+	while os.path.lexists(target):
+		number += 1
+		target = path.with_name(f"{path.name}.broken-{stamp}-{number}")
+	os.rename(path, target)
+	return target
 
 @dataclass
 class Session:
@@ -39,18 +108,54 @@ class Session:
 	cheat: bool = False
 
 class SessionStore:
-	"""session.json and history.json, in `folder` (~/.42pal by default)."""
+	"""session.json, history.json and grades.json, in `folder` (~/.42pal by default).
+
+	A file that cannot be read gives nothing (no session, an empty history).
+	A broken one is set aside before the next write: moved_aside lists where
+	those files went. One that cannot be opened for now is left as it is,
+	and its write skipped: skipped lists those files, once a write. Both for
+	the front-ends to say so.
+	"""
 
 	def __init__(self, folder=STATE_DIR):
 		self.folder = Path(folder)
 		self.session_file = self.folder / "session.json"
 		self.history_file = self.folder / "history.json"
 		self.grades_file = self.folder / "grades.json"
+		self.moved_aside = []
+		self.skipped = []
+
+	def _read_session(self):
+		"""(the saved session or None, what the file is): a dict that is not a Session is BROKEN too."""
+		data, found = read_json(self.session_file, dict)
+		if data is None:
+			return None, found
+		try:
+			return Session(**data), FOUND
+		except TypeError:
+			return None, BROKEN
+
+	def _writable(self, path, found):
+		"""True when `path` may be written: a BROKEN one is set aside first, an UNREADABLE one is skipped."""
+		if found == UNREADABLE:
+			self.skipped.append(path)
+			return False
+		if found == BROKEN:
+			self.moved_aside.append(set_aside(path))
+		return True
+
+	def _add(self, path, entry, keep=None):
+		"""Add `entry` at the end of the list in `path` (the last `keep` only), if it may be written."""
+		entries, found = read_json(path, list)
+		if not self._writable(path, found):
+			return
+		entries = (entries or []) + [entry]
+		write_atomic(path, json.dumps(entries[-keep:] if keep else entries, indent="\t"))
 
 	def save(self, session):
-		"""Write `session`, replacing the one saved before."""
-		self.folder.mkdir(parents=True, exist_ok=True)
-		self.session_file.write_text(json.dumps(asdict(session), indent="\t"), encoding="utf-8")
+		"""Write `session`, replacing the one saved before: set aside if broken, kept (and not written) if unreadable."""
+		if self._writable(self.session_file, self._read_session()[1]):
+			write_atomic(self.session_file, json.dumps(asdict(session), indent="\t"))
 
 	def load(self):
 		"""Return the saved session, or None if there is none or it is broken.
@@ -58,39 +163,31 @@ class SessionStore:
 		A broken file (cut in the middle, written by hand...) must not stop
 		the student from starting a new exam.
 		"""
-		try:
-			return Session(**json.loads(self.session_file.read_text(encoding="utf-8")))
-		except (OSError, ValueError, TypeError):
-			return None
+		return self._read_session()[0]
 
 	def clear(self):
-		"""Remove the saved session: there is no exam to resume any more."""
-		self.session_file.unlink(missing_ok=True)
+		"""Remove the saved session: there is no exam to resume any more.
+
+		A broken one is set aside; one that cannot be read for now is left as it is.
+		"""
+		found = self._read_session()[1]
+		if found in (FOUND, MISSING):
+			self.session_file.unlink(missing_ok=True)
+		else:
+			self._writable(self.session_file, found)
 
 	def history(self):
-		"""Return the finished exams, oldest first ([] if none, or if broken)."""
-		try:
-			entries = json.loads(self.history_file.read_text(encoding="utf-8"))
-		except (OSError, ValueError):
-			return []
-		return entries if isinstance(entries, list) else []
+		"""Return the finished exams, oldest first ([] if none, or if it cannot be read)."""
+		return read_json(self.history_file, list)[0] or []
 
 	def add_history(self, entry):
 		"""Add a finished exam (a dict) at the end of the history."""
-		self.folder.mkdir(parents=True, exist_ok=True)
-		entries = self.history() + [entry]
-		self.history_file.write_text(json.dumps(entries, indent="\t"), encoding="utf-8")
+		self._add(self.history_file, entry)
 
 	def grades(self):
-		"""Return each grademe kept, oldest first ([] if none, or if broken)."""
-		try:
-			entries = json.loads(self.grades_file.read_text(encoding="utf-8"))
-		except (OSError, ValueError):
-			return []
-		return entries if isinstance(entries, list) else []
+		"""Return each grademe kept, oldest first ([] if none, or if it cannot be read)."""
+		return read_json(self.grades_file, list)[0] or []
 
 	def add_grade(self, entry):
 		"""Keep a grademe (a dict: the subject, its themes, passed...), the last MAX_GRADES only."""
-		self.folder.mkdir(parents=True, exist_ok=True)
-		entries = (self.grades() + [entry])[-MAX_GRADES:]
-		self.grades_file.write_text(json.dumps(entries, indent="\t"), encoding="utf-8")
+		self._add(self.grades_file, entry, keep=MAX_GRADES)
