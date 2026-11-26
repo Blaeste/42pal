@@ -82,6 +82,18 @@ Path(args[args.index("--json") + 1]).write_text(json.dumps(data))
 sys.exit(1)
 """
 
+# A tester whose output is garbage and events of every wrong shape, then good results.
+GARBAGE = """#!/usr/bin/env python3
+import sys
+from pathlib import Path
+args = sys.argv[1:]
+for line in ("{", "[1, 2]", "null", '{"event": 5}', '{"event": "plan", "tests": "many", "suites": "x"}',
+		'{"event": "step", "step": ["a"]}', '{"event": "check", "label": 5, "status": null}',
+		'{"event": "test", "name": null, "status": [], "ops": "x"}', '{"event": "plan", "tests": -1}', "plain text"):
+	print(line, flush=True)
+Path(args[args.index("--json") + 1]).write_text((Path(args[0]) / "result.json").read_text())
+"""
+
 def git(folder, *args):
 	return subprocess.run(["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t", *args],
 		capture_output=True, text=True, check=True).stdout.strip()
@@ -109,19 +121,20 @@ def results(**fields):
 	data.update(fields)
 	return data
 
-def fake_tester(folder, shell=False):
+def fake_tester(folder, shell=False, script=LAUNCHER):
 	"""The fake tester in a git repository in `folder`, tagged v9.9.9; return (tester, repository).
 
 	shell: its launcher is a shell script (like the one of pushterator), not a Python one.
+	script: the Python program of the tester.
 	"""
 	repo = Path(folder) / "repo"
 	repo.mkdir()
 	launcher = repo / "libfterator"
 	if shell:
-		(repo / "fake.py").write_text(LAUNCHER)
+		(repo / "fake.py").write_text(script)
 		launcher.write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/fake.py" "$@"\n')
 	else:
-		launcher.write_text(LAUNCHER)
+		launcher.write_text(script)
 	launcher.chmod(0o755)
 	git(repo, "init", "-q")
 	git(repo, "add", ".")
@@ -387,6 +400,110 @@ class TestRun(TesterTestCase):
 	def test_not_installed(self):
 		report = testers.run(self.tester, self.project, "en", self.root)
 		self.assertIn("not installed", report.error[0])
+
+	def test_results_of_a_wrong_shape_are_an_error(self):
+		report = self.run_tester(results(tests=5))
+		self.assertIn("libfterator gave results 42pal cannot read.", report.error[0])
+		self.assertIn('"tests" is not a list.', report.error[1])
+		self.assertFalse(report.passed)
+
+	def test_garbage_and_events_of_any_shape_while_it_streams(self):
+		(self.tmp / "garbage").mkdir()
+		tester, _ = fake_tester(self.tmp / "garbage", script=GARBAGE)
+		(self.project / "result.json").write_text(json.dumps(results()))
+		ok, why = testers.install(tester, self.root, environ={})
+		self.assertTrue(ok, why)
+		seen = []
+		report = testers.run(tester, self.project, "en", self.root, on_progress=lambda progress, item: seen.append(
+			(progress.step, progress.tests_total, item)))
+		self.assertIsNone(report.error)
+		self.assertEqual(report.test_score, (3, 4))
+		self.assertTrue(all(isinstance(step, str) and isinstance(total, int) for step, total, _ in seen))
+		self.assertEqual([item.status for _, _, item in seen if item is not None], ["", "[]"])
+		self.assertIn("plain text", report.output)
+
+	def test_a_failure_in_42pal_while_it_runs_is_an_error(self):
+		(self.project / "result.json").write_text(json.dumps(results()))
+		self.install()
+
+		def broken(progress, item):
+			raise RuntimeError("the screen is gone")
+
+		report = testers.run(self.tester, self.project, "en", self.root, on_progress=broken)
+		self.assertIn("libfterator failed in an unexpected way.", report.error[0])
+		self.assertIn("the screen is gone", report.error[1])
+
+# Results whose shape is not the one of format 1: each one is an error, never an exception.
+MALFORMED = [
+	("a list", [1, 2]),
+	("a string", "results"),
+	("null", None),
+	("a number", 42),
+	("conformity not a list", {"format": 1, "conformity": {"files.layout": "OK"}}),
+	("conformity of strings", {"format": 1, "conformity": ["oops"]}),
+	("a check that is null", {"format": 1, "conformity": [None]}),
+	("tests not a list", {"format": 1, "tests": 5}),
+	("tests a string", {"format": 1, "tests": "PASS"}),
+	("a test that is a list", {"format": 1, "tests": [["strlen/basic", "PASS"]]}),
+	("notes not a list", {"format": 1, "notes": "abc"}),
+	("error a string", {"format": 1, "error": "boom"}),
+	("error a list", {"format": 1, "error": ["boom"]}),
+	("suites not a list", {"format": 1, "suites": {"key": "a"}}),
+]
+
+class TestResultsOfAnyShape(unittest.TestCase):
+	"""The JSON of a tester is read without trusting it: a wrong shape is said, never a crash of 42pal."""
+
+	tester = testers.find("libfterator")
+
+	def test_a_wrong_shape_is_an_error(self):
+		for name, data in MALFORMED:
+			with self.subTest(name):
+				report = testers.parse(data, self.tester)
+				self.assertEqual(report.error[0], "libfterator gave results 42pal cannot read.")
+				self.assertTrue(report.error[1])
+				self.assertFalse(report.passed)
+
+	def test_a_format_unknown_is_still_an_update_to_do(self):
+		self.assertIn("format 2: update 42pal", testers.parse({"format": 2}, self.tester).error[0])
+		self.assertIn("cannot read", testers.parse(["format", 2], self.tester).error[0])
+
+	def test_odd_values_are_read_as_text(self):
+		data = results(conformity=[{"key": 1, "group": None, "label": 5, "status": "OK", "detail": ["x"]}],
+			tests=[{"name": None, "status": 3, "detail": None, "ops": "12"}, {"name": "a/b", "status": "PASS", "ops": True}],
+			log=5, lang=["en"], notes=[1, None], error={"title": 7},
+			suites=[{"key": "a", "tests": True, "levels": [{"key": "x", "under": True}, "nonsense", {"key": "y", "under": 0}]},
+				"nonsense"])
+		report = testers.parse(data, self.tester)
+		check = report.checks[0]
+		self.assertEqual((check.key, check.group, check.label, check.status, check.detail), ("1", "", "5", "OK", "['x']"))
+		self.assertEqual([(test.name, test.status, test.detail, test.ops) for test in report.tests],
+			[("", "3", "", None), ("a/b", "PASS", "", None)])
+		self.assertEqual((report.log, report.lang, report.notes, report.error), (None, "en", ["1"], ("7", "")))
+		self.assertEqual(report.suites, [{"key": "a", "name": "a", "group": "", "label": "a", "tests": 0,
+			"levels": [{"key": "y", "name": "y", "under": 0}], "unit": "", "short": "a"}])
+
+class TestEventsOfAnyShape(unittest.TestCase):
+	"""The events of --stream are read without trusting them either."""
+
+	def test_the_progress_keeps_its_types(self):
+		progress = testers.Progress()
+		events = (None, [], "plan", 5, {}, {"event": None}, {"event": 5}, {"event": "plan", "tests": "many"},
+			{"event": "plan", "tests": True}, {"event": "plan", "tests": -3}, {"event": "plan", "tests": 2.5},
+			{"event": "plan", "suites": "x"}, {"event": "plan", "suites": [1, {"key": 2}]}, {"event": "step", "step": ["a"]},
+			{"event": "step"}, {"event": "check", "label": 5, "status": None},
+			{"event": "test", "name": None, "status": [], "detail": 3, "ops": "x"})
+		for event in events:
+			with self.subTest(event=event):
+				progress.update(event)
+		self.assertEqual((progress.step, progress.tests_total, progress.tests_done, progress.suites), ("", 0, 1, []))
+		self.assertEqual([(check.label, check.status) for check in progress.checks], [("5", "")])
+		self.assertEqual([(test.name, test.status, test.detail) for test in progress.bad], [("", "[]", "3")])
+
+	def test_a_line_is_an_event_only_when_it_is_an_object_with_an_event(self):
+		lines = ["{", "{}", "[1]", "null", '{"event": "x"', '{"no": "event"}', ' {"event": "x"}', "plain"]
+		self.assertEqual([testers._event(line) for line in lines], [None] * len(lines))
+		self.assertEqual(testers._event('{"event": "x", "n": 1}\n'), {"event": "x", "n": 1})
 
 class TestTheMarker(unittest.TestCase):
 	"""A folder is a project of the tester when it has its marker file (with its text, when there is one)."""

@@ -914,6 +914,16 @@ class TestTheReportOfATester(unittest.TestCase):
 		self.assertEqual(testers.suites_of({"suites": "nonsense"}), [])
 		self.assertEqual(testers.suites_of({}), [])
 
+	def test_odd_values_are_shown(self):
+		"""Results of format 1 with values of every type: shown as texts, never a crash."""
+		libfterator = testers.find("libfterator")
+		data = results(conformity=[{"key": 1, "group": None, "label": 5, "status": "KO", "detail": ["x"]}],
+			tests=[{"name": None, "status": 3, "detail": None}, {"name": "a/b", "status": "FAIL", "ops": "12"}],
+			notes=[1, None], log=5, suites=[{"key": "a", "tests": True, "levels": [{"key": "y", "under": 0}]}, "x"])
+		text = self.text(testers.parse(data, libfterator), libfterator)
+		self.assertIn("['x']", text)
+		self.assertIn("✗ KO", text)
+
 	def test_different_failures_each_shown(self):
 		tests = [{"name": f"size_5/case_{n}", "status": "FAIL", "detail": f"not sorted {n}", "ms": 0} for n in range(3)]
 		text = self.text(self.report(tests), testers.find("pushterator"))

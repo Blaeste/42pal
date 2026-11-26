@@ -319,16 +319,23 @@ class Progress:
 	results: dict = field(default_factory=dict)
 
 	def update(self, event):
-		"""Take one event into account; return the Check or the TestCase it gives, or None."""
+		"""Take one event into account; return the Check or the TestCase it gives, or None.
+
+		An event of a wrong shape changes nothing it cannot: a step that is not
+		a text, a number of tests that is not a count, a non-object.
+		"""
+		if not isinstance(event, dict):
+			return None
 		kind = event.get("event")
 		if kind == "step":
-			self.step = event.get("step", "")
+			step = event.get("step")
+			self.step = step if isinstance(step, str) else ""
 		elif kind == "plan":
-			self.tests_total = event.get("tests", 0)
+			total = _count(event.get("tests"))
+			self.tests_total = self.tests_total if total is None else total
 			self.suites = suites_of(event) or self.suites
 		elif kind == "check":
-			check = Check(event.get("key", ""), event.get("group", ""), event.get("label", ""),
-				event.get("status", ""), event.get("detail") or "")
+			check = check_of(event)
 			self.checks.append(check)
 			return check
 		elif kind == "test":
@@ -340,19 +347,36 @@ class Progress:
 			return test
 		return None
 
+def _text(value):
+	"""A value of the JSON of a tester as text: nothing for null."""
+	return "" if value is None else str(value)
+
+def _number(value):
+	"""An integer of the JSON (true and false are not), else None."""
+	return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+def _count(value):
+	"""A count of the JSON: an integer of 0 or more, else None."""
+	number = _number(value)
+	return number if number is not None and number >= 0 else None
+
+def check_of(item):
+	"""The Check of a check of the JSON, or of a check event."""
+	return Check(_text(item.get("key")), _text(item.get("group")), _text(item.get("label")),
+		_text(item.get("status")), _text(item.get("detail")))
+
 def test_case(item):
 	"""The TestCase of a test of the JSON, or of a test event."""
-	ops = item.get("ops")
-	return TestCase(str(item.get("name", "")), str(item.get("status", "")), item.get("detail") or "",
-		ops if isinstance(ops, int) and not isinstance(ops, bool) else None)
+	return TestCase(_text(item.get("name")), _text(item.get("status")), _text(item.get("detail")),
+		_number(item.get("ops")))
 
 def _levels(row):
 	"""The levels of a row of benchmarks, best first: [{key, name, under}], or None."""
 	levels = row.get("levels")
 	if not isinstance(levels, list):
 		return None
-	found = [{"key": str(level["key"]), "name": str(level.get("name") or level["key"]), "under": level["under"]}
-		for level in levels if isinstance(level, dict) and "key" in level and isinstance(level.get("under"), int)]
+	found = [{"key": _text(level["key"]), "name": _text(level.get("name") or level["key"]), "under": level["under"]}
+		for level in levels if isinstance(level, dict) and "key" in level and _number(level.get("under")) is not None]
 	return found or None
 
 def suites_of(data):
@@ -364,17 +388,16 @@ def suites_of(data):
 	first: {key, name, under}), the unit of its counts and a short name for
 	the verdict: its runs are drawn as bars. Nothing when the tester gives none.
 	"""
+	suites = data.get("suites") if isinstance(data, dict) else None
 	rows = []
-	for row in data.get("suites") or () if isinstance(data.get("suites"), list) else ():
+	for row in suites if isinstance(suites, list) else ():
 		if not isinstance(row, dict) or not isinstance(row.get("key"), str):
 			continue
-		tests = row.get("tests")
-		found = {"key": row["key"], "name": str(row.get("name") or row["key"]), "group": str(row.get("group") or ""),
-			"label": str(row.get("label") or row.get("name") or row["key"]),
-			"tests": tests if isinstance(tests, int) and tests >= 0 else 0}
+		found = {"key": row["key"], "name": _text(row.get("name") or row["key"]), "group": _text(row.get("group")),
+			"label": _text(row.get("label") or row.get("name") or row["key"]), "tests": _count(row.get("tests")) or 0}
 		levels = _levels(row)
 		if levels:
-			found.update(levels=levels, unit=str(row.get("unit") or ""), short=str(row.get("short") or found["label"]))
+			found.update(levels=levels, unit=_text(row.get("unit")), short=_text(row.get("short") or found["label"]))
 		rows.append(found)
 	return rows
 
@@ -382,19 +405,41 @@ def failed(title, detail="", output=""):
 	"""A report with only an error."""
 	return Report([], [], error=(title, detail), output=output)
 
+def _wrong_shape(data):
+	"""Why the JSON `data` of a tester is not of the shape of format 1, or None when it is."""
+	for key in ("conformity", "tests", "notes", "suites"):
+		if data.get(key) is not None and not isinstance(data[key], list):
+			return t('"{field}" is not a list.', field=key)
+	for key in ("conformity", "tests"):
+		if not all(isinstance(item, dict) for item in data.get(key) or ()):
+			return t('An item of "{field}" is not an object.', field=key)
+	if data.get("error") is not None and not isinstance(data["error"], dict):
+		return t('"{field}" is not an object.', field="error")
+	return None
+
 def parse(data, tester, output=""):
-	"""The report of the JSON `data` of `tester`."""
-	if not isinstance(data, dict) or data.get("format") not in tester.formats:
-		found = data.get("format") if isinstance(data, dict) else None
+	"""The report of the JSON `data` of `tester`: an error when it cannot be read, never an exception.
+
+	Its texts are read as texts whatever they are (a number, null); a list
+	or an object that is not one is an error, said with the field.
+	"""
+	if not isinstance(data, dict):
+		return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name),
+			t("The results are not a JSON object."), output)
+	if data.get("format") not in tester.formats:
 		return failed(t("{tester} gave results in format {format}: update 42pal to read them.",
-			tester=tester.name, format=found), output=output)
-	checks = [Check(item.get("key", ""), item.get("group", ""), item.get("label", ""), item.get("status", ""),
-		item.get("detail") or "") for item in data.get("conformity") or []]
-	tests = [test_case(item) for item in data.get("tests") or [] if isinstance(item, dict)]
+			tester=tester.name, format=data.get("format")), output=output)
+	why = _wrong_shape(data)
+	if why:
+		return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), why, output)
 	error = data.get("error")
-	return Report(checks, tests, error=(error.get("title", ""), error.get("detail") or "") if error else None,
-		notes=list(data.get("notes") or []), log=data.get("log"), lang=data.get("lang", "en"), output=output,
-		data=data, suites=suites_of(data))
+	return Report([check_of(item) for item in data.get("conformity") or ()],
+		[test_case(item) for item in data.get("tests") or ()],
+		error=(_text(error.get("title")), _text(error.get("detail"))) if error else None,
+		notes=[_text(note) for note in data.get("notes") or () if note is not None],
+		log=data.get("log") if isinstance(data.get("log"), str) else None,
+		lang=data.get("lang") if isinstance(data.get("lang"), str) else "en", output=output, data=data,
+		suites=suites_of(data))
 
 def run(tester, project, lang="en", root=None, timeout=RUN_TIMEOUT, on_progress=None):
 	"""Run the tester on the folder `project`, in the language `lang`; return its Report.
@@ -402,8 +447,15 @@ def run(tester, project, lang="en", root=None, timeout=RUN_TIMEOUT, on_progress=
 	on_progress(progress, item), when given, is called at each event of a
 	tester that streams (a Progress, and the Check or TestCase of the event,
 	or None): the results can be shown as they come. The Report at the end
-	is the one of the JSON file.
+	is the one of the JSON file. Whatever goes wrong is a Report with an
+	error, never an exception: a tester never ends 42pal.
 	"""
+	try:
+		return _run(tester, project, lang, root, timeout, on_progress)
+	except Exception as error:
+		return failed(t("{tester} failed in an unexpected way.", tester=tester.name), f"{type(error).__name__}: {error}")
+
+def _run(tester, project, lang, root, timeout, on_progress):
 	path = folder(tester, root)
 	launcher = path / tester.launcher
 	if not launcher.is_file():
