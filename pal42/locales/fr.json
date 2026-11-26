@@ -279,7 +279,6 @@
 	"The tag {tag} is at the commit {commit}, not the one expected: nothing was installed.": "Le tag {tag} pointe sur le commit {commit}, pas sur celui attendu : rien n'a été installé.",
 	"The test main is given by the moulinette.": "Le main de test est fourni par la moulinette.",
 	"The tests": "Les tests",
-	"The tests could not run: {why}": "Les tests n'ont pas pu tourner : {why}",
 	"The update failed, nothing was changed: {why}": "La mise à jour a échoué, rien n'a été changé : {why}",
 	"The update failed: {why}": "La mise à jour a échoué : {why}",
 	"This exam goes to your history as abandoned.": "Cet exam part dans ton historique comme abandonné.",

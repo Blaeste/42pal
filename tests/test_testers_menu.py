@@ -934,6 +934,23 @@ class TestTheReportOfATester(unittest.TestCase):
 		self.assertEqual(testers.suites_of({"suites": "nonsense"}), [])
 		self.assertEqual(testers.suites_of({}), [])
 
+	def test_an_error_with_the_results_before_it(self):
+		"""A tester stopped before the end: its error as it says it, then the results it gave (never "could not run")."""
+		libfterator = testers.find("libfterator")
+		data = results(conformity=[], tests=results()["tests"][:2], error={
+			"title": "The tests stopped before the end: 2 result(s) for 10 test(s).",
+			"detail": "The test runner: killed by SIGKILL."})
+		text = self.text(testers.parse(data, libfterator), libfterator)
+		self.assertIn("✗ The tests stopped before the end: 2 result(s) for 10 test(s).", text)
+		self.assertIn("killed by SIGKILL", text)
+		self.assertIn("ft_isalpha", text)
+		self.assertNotIn("could not run", text)
+
+	def test_an_error_of_42pal_as_it_is(self):
+		libfterator = testers.find("libfterator")
+		text = self.text(testers.failed("libfterator gave no results.", "boom"), libfterator)
+		self.assertIn("✗ libfterator gave no results.", text)
+
 	def test_odd_values_are_shown(self):
 		"""Results of format 1 with values of every type: shown as texts, never a crash."""
 		libfterator = testers.find("libfterator")

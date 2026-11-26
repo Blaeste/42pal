@@ -468,8 +468,9 @@ def tester_report(report, tester, project):
 	head.append(f" · {short_path(project)}", style="dim")
 	lines = [head]
 	if report.error is not None:
+		# As the tester (or 42pal) says it: the tests may not have run, or stopped before the end.
 		title, detail = report.error
-		lines.append(Text("✗ " + t("The tests could not run: {why}", why=title), style="bold red"))
+		lines.append(Text("✗ " + title, style="bold red"))
 		if detail:
 			lines.append(Panel(Text(detail), border_style="red"))
 	if report.checks:
