@@ -129,12 +129,13 @@ def python_violations(sources, allowed_imports=(), forbidden_calls=()):
 	forbidden_calls, as a function (sorted(x)) or as a method (x.sort()),
 	and of __import__, exec, eval or compile. The source is read, not run:
 	comments and strings do not count. The sources must parse (the runner
-	checked their syntax first).
+	checked their syntax first). They are parsed from their bytes, like
+	python3 does: a coding line (# -*- coding: latin-1 -*-) is honored.
 	"""
 	allowed = set(allowed_imports) | ALWAYS_IMPORTABLE
 	found = set()
 	for source in sources:
-		tree = ast.parse(Path(source).read_text(encoding="utf-8"))
+		tree = ast.parse(Path(source).read_bytes())
 		for node in ast.walk(tree):
 			if isinstance(node, ast.Import):
 				found.update(f"import {alias.name}" for alias in node.names

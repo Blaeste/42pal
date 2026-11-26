@@ -186,6 +186,12 @@ class TestViolations(Folders):
 		self.assertEqual(python_violations([source], forbidden_calls=("sorted", "sort")),
 			["sort()", "sorted()"])
 
+	def test_a_file_in_latin1_with_its_coding_line(self):
+		"""The coding line of the file is honored, like python3 does (PEP 263)."""
+		source = self.rendu / "a.py"
+		source.write_bytes("# -*- coding: latin-1 -*-\nimport os\nprint('café')\n".encode("latin-1"))
+		self.assertEqual(python_violations([source]), ["import os"])
+
 	def test_dunder_import_eval_and_exec_count_as_imports(self):
 		source = self.write("a.py", "os = __import__('os')\nexec('import sys')\n")
 		self.assertEqual(python_violations([source]), ["__import__()", "exec()"])
