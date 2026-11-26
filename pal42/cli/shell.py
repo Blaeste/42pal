@@ -12,6 +12,7 @@ import random
 import subprocess
 import sys
 import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -794,6 +795,9 @@ class Shell:
 		# What a KO would cost, said before grading.
 		self.console.print(display.retry_preview(self.retry.wait_after(self.failures + 1)))
 		result = self._grade_and_show(self.exam.compile_command)
+		if result is None:
+			# 42pal failed, not the rendu: no KO, no wait.
+			return False
 		if not result.passed:
 			self.failures += 1
 			wait = self.retry.wait_after(self.failures)
@@ -831,32 +835,56 @@ class Shell:
 
 		A spinner while grading, then OK or KO with the clickable log (written
 		in traces/ at each grademe), then the trace of a failure.
+		An error of 42pal itself while grading never ends the exam: the
+		student is told, the traceback goes in traces/, and None comes back:
+		the grademe does not count (no KO, no wait, nothing in grades.json).
+		Ctrl-C is not caught: it still stops 42pal, to be resumed later.
 		"""
-		self.attempts += 1
 		rendu = self.workspace.rendu / self.variant.name
-		# The language of the subject: practice has no exam, only a subject.
-		runner = runner_for(self.variant.exercise.language, compile_command)
-		# A spinner while grading, with the number of the test being run.
-		with self._status(t("Grading…")) as status:
-			# step is "memory" when the tests run again under valgrind.
-			def progress(number, total, step="output"):
-				doing = t("Checking memory…") if step == "memory" else t("Grading…")
-				status.update(f"{doing} {t('test {number}/{total}', number=number, total=total)}")
-			started = self.clock()
-			result = grade(self.variant, rendu, runner, progress)
-			# A grading often takes a tenth of a second: the spinner stays a
-			# moment, so that it can be seen. Only in a real terminal.
-			left = ANIMATION_SECONDS - (self.clock() - started)
-			if self.console.is_terminal and left > 0:
-				self.sleep(left)
-		log_text = result.trace or f"OK: {result.tests_passed}/{result.tests_total} tests passed\n"
-		log = self.workspace.write_trace(self.attempts, self.variant.name, log_text)
+		try:
+			# The language of the subject: practice has no exam, only a subject.
+			runner = runner_for(self.variant.exercise.language, compile_command)
+			# A spinner while grading, with the number of the test being run.
+			with self._status(t("Grading…")) as status:
+				# step is "memory" when the tests run again under valgrind.
+				def progress(number, total, step="output"):
+					doing = t("Checking memory…") if step == "memory" else t("Grading…")
+					status.update(f"{doing} {t('test {number}/{total}', number=number, total=total)}")
+				started = self.clock()
+				result = grade(self.variant, rendu, runner, progress)
+				# A grading often takes a tenth of a second: the spinner stays a
+				# moment, so that it can be seen. Only in a real terminal.
+				left = ANIMATION_SECONDS - (self.clock() - started)
+				if self.console.is_terminal and left > 0:
+					self.sleep(left)
+			log_text = result.trace or f"OK: {result.tests_passed}/{result.tests_total} tests passed\n"
+			log = self.workspace.write_trace(self.attempts + 1, self.variant.name, log_text)
+			self.console.print(display.grade_result(result, log))
+			if not result.passed:
+				self.console.print(display.trace_panel(result.trace))
+		except Exception:
+			self._internal_error(rendu)
+			return None
+		self.attempts += 1
 		self.last_trace = log
 		self._keep_grade(result.passed)
-		self.console.print(display.grade_result(result, log))
-		if not result.passed:
-			self.console.print(display.trace_panel(result.trace))
 		return result
+
+	def _internal_error(self, rendu):
+		"""Say that 42pal failed while grading; keep its traceback in traces/ for an issue."""
+		stamp = datetime.fromtimestamp(self.clock()).strftime("%Y%m%d-%H%M%S")
+		details = (f"Internal error of 42pal while grading {self.variant.id} ({self.variant.name})\n"
+			f"rendu: {rendu}\n\n{traceback.format_exc()}")
+		try:
+			self.workspace.traces.mkdir(parents=True, exist_ok=True)
+			path = self.workspace.traces / f"internal_error_{stamp}_{self.variant.name}.trace"
+			path.write_text(details, encoding="utf-8")
+		except OSError:
+			path = None
+		self.console.print(f"[bold red]{escape(t('Internal error of 42pal: this grademe was not graded. '
+			'Run ./42pal --report and open an issue.'))}[/]")
+		if path is not None:
+			self.console.print(f"{escape(t('Details:'))} {display.path_link(path)}")
 
 	def _keep_grade(self, passed):
 		"""Keep this grademe in grades.json, for the progress: the subject, its themes, OK or KO."""

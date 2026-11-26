@@ -205,7 +205,9 @@ class PracticeShell(Shell):
 				return True
 		elif command == "grademe":
 			# None: the default command of the language (cc -Wall -Wextra -Werror, python3).
-			if self._grade_and_show(None).passed:
+			result = self._grade_and_show(None)
+			# None: 42pal failed while grading, the subject stays.
+			if result is not None and result.passed:
 				self.passed += 1
 				self.next_subject()
 		elif command:
