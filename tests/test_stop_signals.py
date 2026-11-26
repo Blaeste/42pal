@@ -27,6 +27,11 @@ from tests.test_runner_c import gone_within, stop_if_alive
 
 ROOT = Path(__file__).resolve().parent.parent
 
+def default_signals():
+	"""The signals as a new terminal gives them: the tests may run with some ignored (in the background, nohup)."""
+	for signum in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
+		signal.signal(signum, signal.SIG_DFL)
+
 class PseudoTerminalTest(unittest.TestCase):
 	"""A program in a pseudo-terminal, HOME in a temporary folder."""
 
@@ -41,6 +46,7 @@ class PseudoTerminalTest(unittest.TestCase):
 		"""Run the program `path` with `argv` in a pseudo-terminal."""
 		self.pid, self.fd = pty.fork()
 		if self.pid == 0:
+			default_signals()
 			os.environ.update(HOME=str(self.folder), PAL42_NO_UPDATE="1")
 			if cwd:
 				os.chdir(cwd)
@@ -202,9 +208,9 @@ class TestTheEndAfterTheSignal(unittest.TestCase):
 		"stop_on_signals(grace={grace}); threading.Thread(target=time.sleep, args=(30,)).start(); "
 		"print('ready', flush=True); time.sleep(30)")
 
-	def start(self, grace):
+	def start(self, grace, before=default_signals):
 		process = subprocess.Popen([sys.executable, "-c", self.GOES_ON.format(grace=grace)], cwd=ROOT,
-			stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+			stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=before)
 		self.addCleanup(process.communicate)
 		self.addCleanup(stop_if_alive, process.pid)
 		self.assertEqual(process.stdout.readline(), b"ready\n")
