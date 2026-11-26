@@ -8,14 +8,15 @@ import json
 import os
 
 from pal42 import i18n
-from pal42.session import STATE_DIR, read_json, set_aside, write_atomic
+from pal42.session import BROKEN, STATE_DIR, UNREADABLE, read_json, set_aside, write_atomic
 
 SETTINGS_FILE = STATE_DIR / "settings.json"
 LANGUAGE_VARIABLE = "PAL42_LANG"
 
-# Where the settings files that could not be read were set aside (settings.json.broken-<date>), for the
-# front-ends to say so.
+# For the front-ends to say so: where the broken settings files were set aside (settings.json.broken-<date>),
+# and the settings files that could not be read for now, so not written (once a save).
 moved_aside = []
+skipped = []
 
 def load(path=None):
 	"""The settings saved, as a dict ({} when there are none or they cannot be read)."""
@@ -24,13 +25,17 @@ def load(path=None):
 def save(values, path=None):
 	"""Keep `values` in the settings file, with the settings already there; written at once.
 
-	A file that cannot be read is set aside first (settings.json.broken-<date>),
-	never written over: the new one starts with `values`. Return where it
-	went, or None.
+	A broken file is set aside first (settings.json.broken-<date>), never
+	written over: the new one starts with `values`. Return where it went, or
+	None. One that cannot be read for now is left as it is: nothing is
+	written (skipped lists it).
 	"""
 	path = path or SETTINGS_FILE
-	saved, broken = read_json(path, dict)
-	moved = set_aside(path) if broken else None
+	saved, found = read_json(path, dict)
+	if found == UNREADABLE:
+		skipped.append(path)
+		return None
+	moved = set_aside(path) if found == BROKEN else None
 	if moved:
 		moved_aside.append(moved)
 	write_atomic(path, json.dumps({**(saved or {}), **values}, indent=2, ensure_ascii=False) + "\n")
