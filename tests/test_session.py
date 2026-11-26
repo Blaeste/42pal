@@ -3,6 +3,7 @@
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import errno
 import json
 import os
 import tempfile
@@ -126,6 +127,55 @@ class TestAFileThatCannotBeRead(unittest.TestCase):
 		self.store.clear()
 		self.assertEqual(sorted(path.name for path in self.store.folder.iterdir()), ["grades.json", "history.json"])
 		self.assertEqual(self.store.moved_aside, [])
+
+class TestAFileThatCannotBeOpenedForNow(unittest.TestCase):
+	"""No permission, a disk error: the file may be right, so it is neither set aside nor written over.
+
+	Its write is skipped (skipped lists it), the exam goes on, and reading it gives nothing meanwhile.
+	"""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
+		self.store.add_history({"exam": "rank02"})
+		self.store.add_grade({"passed": True})
+		self.store.save(SESSION)
+		self.files = (self.store.history_file, self.store.grades_file, self.store.session_file)
+		self.before = {path: path.read_bytes() for path in self.files}
+
+	def write_everything(self):
+		self.store.add_history({"exam": "rank03"})
+		self.store.add_grade({"passed": False})
+		self.store.save(Session(**{**SESSION.__dict__, "level": 3}))
+		self.store.clear()
+
+	def assertKept(self):
+		self.assertEqual({path: path.read_bytes() for path in self.files}, self.before)
+		self.assertEqual(sorted(path.name for path in self.store.folder.iterdir()),
+			["grades.json", "history.json", "session.json"])
+		self.assertEqual(self.store.moved_aside, [])
+
+	@unittest.skipIf(os.geteuid() == 0, "root reads a file even without the permission")
+	def test_no_permission(self):
+		for path in self.files:
+			path.chmod(0)
+			self.addCleanup(path.chmod, 0o600)
+		self.assertEqual((self.store.history(), self.store.grades(), self.store.load()), ([], [], None))
+		self.write_everything()
+		for path in self.files:
+			path.chmod(0o600)
+		self.assertKept()
+		history, grades, session = self.files
+		self.assertEqual(self.store.skipped, [history, grades, session, session])
+
+	def test_a_disk_error_or_too_many_open_files(self):
+		for number in (errno.EIO, errno.EMFILE):
+			with mock.patch.object(Path, "read_text", side_effect=OSError(number, os.strerror(number))):
+				self.assertEqual((self.store.history(), self.store.grades(), self.store.load()), ([], [], None))
+				self.write_everything()
+			self.assertKept()
+		self.assertEqual(len(self.store.skipped), 8)
 
 class TestWrittenAtOnce(unittest.TestCase):
 	"""A crash in the middle of a write leaves the file as it was, and no temporary file."""
