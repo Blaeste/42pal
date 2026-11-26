@@ -437,6 +437,7 @@
 	"{tester} is starting…": "{tester} démarre…",
 	"{tester} is testing {project}…": "{tester} teste {project}…",
 	"{tester} runs on Linux only.": "{tester} ne tourne que sous Linux.",
+	"{tester} stopped before the end.": "{tester} s'est arrêté avant la fin.",
 	"{tester} took more than {seconds} s.": "{tester} a pris plus de {seconds} s.",
 	"{tester} {tag} not found at {url}: {why}": "{tester} {tag} introuvable sur {url} : {why}",
 	"{tester} · building the tests…": "{tester} · compilation des tests…",

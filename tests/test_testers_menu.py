@@ -524,6 +524,30 @@ class TestLive(FullScreenTest, TestersTestCase):
 					break
 			self.assertIn("✗ KO  subject 1/2 · tests 3/4", log_text(screen))
 
+	@screen_test
+	async def test_odd_values_end_in_a_report_never_a_crash(self):
+		"""Values of every type, a NUL in the log and in the texts, no title to the error: a report on the screen."""
+		def run(tester, project, on_progress):
+			data = results(conformity=[{"key": 1, "group": None, "label": 5, "status": "KO", "detail": ["x"]}],
+				tests=[{"name": "a\x00b/c", "status": 3, "detail": "x\x00y"}], notes=[1, None], error={"title": ""},
+				suites=[{"key": "a", "tests": True, "levels": [{"key": "y", "under": 0}]}, "x"])
+			return replace(testers.parse(data, tester), log="/tmp/a\x00b.log")
+
+		app = self.exam_app()
+		async with app.run_test(size=(100, 40)) as pilot:
+			await self.login(pilot)
+			screen = TesterScreen(self.tester, self.project, run)
+			app.push_screen(screen)
+			for _ in range(100):
+				await pilot.pause(0.05)
+				if not screen.busy:
+					break
+			self.assertFalse(screen.busy)
+			text = log_text(screen)
+			self.assertIn("✗ libfterator stopped before the end.", text)
+			self.assertIn("['x']", text)
+			self.assertIn("Full log:", text)
+
 # The suites as a tester like Linerator names and draws them.
 GNL_SUITES = [
 	{"key": "buffer_1", "name": "BUFFER_SIZE=1", "group": "BUFFER_SIZE", "label": "1", "tests": 3},
@@ -975,6 +999,12 @@ class TestTheReportOfATester(unittest.TestCase):
 				text = self.text(replace(report, log=log), libfterator)
 				self.assertIn("Full log:", text)
 				self.assertIn(shown, text)
+
+	def test_an_error_without_a_title(self):
+		libfterator = testers.find("libfterator")
+		text = self.text(testers.parse({"format": 1, "error": {"title": ""}}, libfterator), libfterator)
+		self.assertIn("✗ libfterator stopped before the end.", text)
+		self.assertNotIn("✗ \n", text)
 
 	def test_different_failures_each_shown(self):
 		tests = [{"name": f"size_5/case_{n}", "status": "FAIL", "detail": f"not sorted {n}", "ms": 0} for n in range(3)]

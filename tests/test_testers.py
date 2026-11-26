@@ -583,6 +583,20 @@ class TestResultsOfAnyShape(unittest.TestCase):
 				self.assertIsNone(testers.parse(results(log=log), self.tester).log)
 		self.assertEqual(testers.parse(results(log="/tmp/a b.log"), self.tester).log, "/tmp/a b.log")
 
+	def test_an_error_without_a_title_still_says_the_tester_stopped(self):
+		for error in ({"title": ""}, {"title": "  ", "detail": "killed"}, {"title": None}, {"detail": "killed"}):
+			with self.subTest(error=error):
+				report = testers.parse({"format": 1, "error": error}, self.tester)
+				self.assertEqual(report.error[0], "libfterator stopped before the end.")
+				self.assertEqual(report.error[1], error.get("detail", ""))
+				self.assertFalse(report.passed)
+
+	def test_nothing_in_the_results_is_still_no_error(self):
+		"""{"format": 1} alone, as before: no error, nothing tested."""
+		report = testers.parse({"format": 1}, self.tester)
+		self.assertIsNone(report.error)
+		self.assertEqual((report.checks, report.tests), ([], []))
+
 class TestEventsOfAnyShape(unittest.TestCase):
 	"""The events of --stream are read without trusting them either."""
 

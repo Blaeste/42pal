@@ -434,10 +434,15 @@ def parse(data, tester, output=""):
 	if why:
 		return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), why, output)
 	error = data.get("error")
+	if error:
+		# An error without a title still says something: the tester did not go to the end.
+		title = _text(error.get("title"))
+		error = (title if title.strip() else t("{tester} stopped before the end.", tester=tester.name),
+			_text(error.get("detail")))
 	log = data.get("log")
 	return Report([check_of(item) for item in data.get("conformity") or ()],
 		[test_case(item) for item in data.get("tests") or ()],
-		error=(_text(error.get("title")), _text(error.get("detail"))) if error else None,
+		error=error or None,
 		notes=[_text(note) for note in data.get("notes") or () if note is not None],
 		# Only a text that can be the path of a file: a NUL is in none.
 		log=log if isinstance(log, str) and log and "\0" not in log else None,
