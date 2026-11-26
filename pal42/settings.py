@@ -8,25 +8,33 @@ import json
 import os
 
 from pal42 import i18n
-from pal42.session import STATE_DIR
+from pal42.session import STATE_DIR, read_json, set_aside, write_atomic
 
 SETTINGS_FILE = STATE_DIR / "settings.json"
 LANGUAGE_VARIABLE = "PAL42_LANG"
 
+# Where the settings files that could not be read were set aside (settings.json.broken-<date>), for the
+# front-ends to say so.
+moved_aside = []
+
 def load(path=None):
 	"""The settings saved, as a dict ({} when there are none or they cannot be read)."""
-	path = path or SETTINGS_FILE
-	try:
-		data = json.loads(path.read_text(encoding="utf-8"))
-	except (OSError, ValueError):
-		return {}
-	return data if isinstance(data, dict) else {}
+	return read_json(path or SETTINGS_FILE, dict)[0] or {}
 
 def save(values, path=None):
-	"""Keep `values` in the settings file, with the settings already there."""
+	"""Keep `values` in the settings file, with the settings already there; written at once.
+
+	A file that cannot be read is set aside first (settings.json.broken-<date>),
+	never written over: the new one starts with `values`. Return where it
+	went, or None.
+	"""
 	path = path or SETTINGS_FILE
-	path.parent.mkdir(parents=True, exist_ok=True)
-	path.write_text(json.dumps({**load(path), **values}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+	saved, broken = read_json(path, dict)
+	moved = set_aside(path) if broken else None
+	if moved:
+		moved_aside.append(moved)
+	write_atomic(path, json.dumps({**(saved or {}), **values}, indent=2, ensure_ascii=False) + "\n")
+	return moved
 
 def apply_language(environ=None, path=None, folder=None):
 	"""At launch: the language of PAL42_LANG, else the one saved, else English; return its code."""
