@@ -106,6 +106,14 @@ class TestPlainShell(unittest.TestCase):
 			text = without_personal(f'File "{real}/42pal/pal42/cli/shell.py", line 1\nrendu: {home}/42pal_exam')
 		self.assertEqual(text, 'File "~/42pal/pal42/cli/shell.py", line 1\nrendu: ~/42pal_exam')
 
+	def test_the_home_folder_is_written_home_before_a_dot_or_a_dash(self):
+		"""Too much is safe: the end of a sentence, or ~-backup, rather than the path of a home folder."""
+		home = Path(self.tmp.name) / "home" / "jdoe"
+		# A login with dashes: never in the name of a temporary folder.
+		with mock.patch.object(Path, "home", return_value=home), mock.patch("getpass.getuser", return_value="no-one"):
+			text = without_personal(f"cannot read {home}. {home}-backup {home}/a {home}_old {home}2")
+		self.assertEqual(text, f"cannot read ~. ~-backup ~/a {home}_old {home}2")
+
 	def test_the_login_is_hidden_between_dashes_underscores_and_dots(self):
 		"""A folder out of the home folder can hold the login next to them: /goinfre/<login>-exam."""
 		with mock.patch("getpass.getuser", return_value="jdoe"):
