@@ -96,6 +96,16 @@ class TestPlainShell(unittest.TestCase):
 		self.assertIn("rendu: ~/42pal_exam/rendu/echo_first", text)
 		self.assertIn('pal42/cli/shell.py", line', text)
 
+	def test_two_errors_in_the_same_second_keep_both_files(self):
+		with mock.patch("pal42.cli.shell.grade", broken_grade):
+			self.shell.handle("grademe")
+			self.shell.handle("grademe")
+		traces = list((self.root / "traces").glob("internal_error_*.trace"))
+		first = min(traces, key=lambda trace: len(trace.name))
+		self.assertEqual({trace.name for trace in traces}, {first.name, f"{first.stem}-2.trace"})
+		for trace in traces:
+			self.assertIn("RuntimeError: a bug of 42pal", trace.read_text(encoding="utf-8"))
+
 	def test_ctrl_c_still_stops_the_exam(self):
 		"""Only the errors of 42pal are caught: Ctrl-C still stops it, to be resumed later."""
 		with mock.patch("pal42.cli.shell.grade", side_effect=KeyboardInterrupt):

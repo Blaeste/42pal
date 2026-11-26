@@ -879,8 +879,7 @@ class Shell:
 			f"rendu: {rendu}\n\n{traceback.format_exc()}")
 		try:
 			self.workspace.traces.mkdir(parents=True, exist_ok=True)
-			path = self.workspace.traces / f"internal_error_{stamp}_{self.variant.name}.trace"
-			path.write_text(details, encoding="utf-8")
+			path = write_new(self.workspace.traces, f"internal_error_{stamp}_{self.variant.name}", ".trace", details)
 		except OSError:
 			path = None
 		message = t("Internal error of 42pal: this grademe was not graded. Run ./42pal --report and open an issue.")
@@ -1085,6 +1084,18 @@ def without_personal(text):
 	if login:
 		text = re.sub(rf"(?<![\w.-]){re.escape(login)}(?![\w.-])", "<login>", text)
 	return text
+
+def write_new(folder, stem, suffix, text):
+	"""Write `text` in a new file of `folder` and return its path: stem-2, stem-3... when taken, never over one."""
+	number = 1
+	while True:
+		path = Path(folder) / (f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}")
+		try:
+			with open(path, "x", encoding="utf-8") as file:
+				file.write(text)
+			return path
+		except FileExistsError:
+			number += 1
 
 def folder_from(text, here):
 	"""The folder `text` names, from the folder `here` (~ is the home folder)."""
