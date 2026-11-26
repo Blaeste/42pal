@@ -17,7 +17,7 @@ from random import Random
 from unittest import mock
 
 from pal42.cli.practice import PracticeShell
-from pal42.cli.shell import Shell
+from pal42.cli.shell import Shell, without_personal
 from pal42.cli.workspace import Workspace
 from pal42.exam import load_exam
 from pal42.session import SessionStore
@@ -95,6 +95,16 @@ class TestPlainShell(unittest.TestCase):
 		self.assertIn("RuntimeError: cannot read ~/notes as <login>", text)
 		self.assertIn("rendu: ~/42pal_exam/rendu/echo_first", text)
 		self.assertIn('pal42/cli/shell.py", line', text)
+
+	def test_the_real_path_of_a_home_folder_behind_a_symlink_is_also_written_home(self):
+		"""./42pal runs from the real path (readlink -f), and a home folder can be a symlink to it."""
+		real = Path(self.tmp.name) / "nfs" / "homes" / "student"
+		real.mkdir(parents=True)
+		home = Path(self.tmp.name) / "home"
+		home.symlink_to(real)
+		with mock.patch.object(Path, "home", return_value=home):
+			text = without_personal(f'File "{real}/42pal/pal42/cli/shell.py", line 1\nrendu: {home}/42pal_exam')
+		self.assertEqual(text, 'File "~/42pal/pal42/cli/shell.py", line 1\nrendu: ~/42pal_exam')
 
 	def test_two_errors_in_the_same_second_keep_both_files(self):
 		with mock.patch("pal42.cli.shell.grade", broken_grade):
