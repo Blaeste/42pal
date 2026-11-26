@@ -11,6 +11,7 @@ from pathlib import Path
 from pal42.checks import defines_main, memory_report, used_functions
 from pal42.model import TestCase
 from pal42.runners.c import CRunner
+from tests.test_runner_c import fake_tool
 
 USES_FOUR = r"""#include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +50,11 @@ class TestUsedFunctions(unittest.TestCase):
 	def test_lists_the_library_functions_without_the_c_runtime(self):
 		"""malloc, printf, write, free; not __libc_start_main and the like."""
 		self.assertEqual(used_functions(self.build(USES_FOUR)), {"free", "malloc", "printf", "write"})
+
+	def test_a_byte_that_is_not_utf8_from_nm_is_no_crash(self):
+		nm = fake_tool(self.tmp.name, "nm_42pal",
+			r'[ "$1" = -u ] && printf "                 U caf\351\n                 U write\n"; exit 0')
+		self.assertEqual(used_functions(self.build(USES_FOUR), nm=str(nm)), {"caf\ufffd", "write"})
 
 	def test_without_nm_nothing_is_refused_and_nothing_crashes(self):
 		"""nm missing on a machine: the check is skipped, no function listed."""

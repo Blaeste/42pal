@@ -97,7 +97,8 @@ class TestRealCatalog(unittest.TestCase):
 		variant = catalog.variant("char_filter#17")
 		self.assertEqual(variant.id, "char_filter#17")
 		self.assertEqual(variant.params, draw(catalog.exercises["char_filter"], 17).params)
-		for bad in ["gone#3", "char_filter", "char_filter#x"]:
+		# ² and ٣ pass str.isdigit(): a hand-edited session.json gives None, not a crash.
+		for bad in ["gone#3", "char_filter", "char_filter#x", "char_filter#²", "char_filter#٣"]:
 			self.assertIsNone(catalog.variant(bad), bad)
 
 	def test_real_catalog_has_no_warning(self):

@@ -252,6 +252,21 @@ class TestShell(unittest.TestCase):
 		self.assertEqual(text.count("Invalid choice"), 2)
 		self.assertEqual(make_shell(Script("2"), self.root).choose_audience(), "student")
 
+	def test_a_digit_that_is_not_ascii_is_an_invalid_choice(self):
+		"""² (the top-left key of an AZERTY keyboard), ① and ٣ pass isdigit(): refused like any bad answer."""
+		shell = make_shell(Script("²", "①", "٣", "1"), self.root)
+		self.assertEqual(shell.choose_audience(), "piscine")
+		self.assertEqual(output(shell).count("Invalid choice"), 3)
+
+	def test_a_digit_that_is_not_ascii_is_no_folder_number(self):
+		"""In the folder chooser of a tester, ² is an unknown command, not a crash."""
+		from pal42 import testers
+		shell = make_shell(Script("²", "٣", "back"), self.root)
+		shell.settings_file = self.root / "settings.json"
+		with mock.patch.object(shell, "_list_projects", return_value=[Path(self.tmp.name)]):
+			self.assertIsNone(shell._ask_project(testers.TESTERS[0]))
+		self.assertEqual(output(shell).count("Unknown command"), 2)
+
 	def test_exam_menu_shows_the_exams_of_the_audience_with_levels_and_time(self):
 		"""Piscine: its 4 exams only, each with its levels and duration; 9 is refused."""
 		shell = make_shell(Script("9", "2"), self.root)

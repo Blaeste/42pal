@@ -47,7 +47,8 @@ class PythonRunner:
 		extra_names = [name for name in _copy_into(extra, workdir) if name.endswith(".py")]
 		step = [*self.command, "-m", "py_compile", *names]
 		try:
-			process = subprocess.run(step, cwd=workdir, capture_output=True, text=True)
+			# errors="replace": a syntax error shows the line of the file as it is.
+			process = subprocess.run(step, cwd=workdir, capture_output=True, text=True, errors="replace")
 		except FileNotFoundError:
 			return CompileResult(False, t("interpreter not found: {name}", name=self.command[0]), None)
 		output = process.stdout + process.stderr
@@ -57,6 +58,9 @@ class PythonRunner:
 		return CompileResult(True, output, workdir / (extra_names or names)[0])
 
 	def run(self, program, test, max_output=MAX_OUTPUT):
-		"""Run the file `program` on `test`: its arguments and standard input."""
+		"""Run the file `program` on `test`: its arguments and standard input.
+
+		It runs in its work folder: a file it writes is removed with that folder.
+		"""
 		argv = [*self.command, *RUN_FLAGS, str(program), *test.args]
-		return run_command(argv, test.stdin, self.timeout, max_output)
+		return run_command(argv, test.stdin, self.timeout, max_output, cwd=Path(program).parent)
