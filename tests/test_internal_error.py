@@ -7,6 +7,7 @@ grademe does not count, and the examshell (plain or full screen) stays.
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import getpass
 import io
 import json
 import tempfile
@@ -78,6 +79,22 @@ class TestPlainShell(unittest.TestCase):
 		self.assertIn("RuntimeError: a bug of 42pal", text)
 		self.assertIn(self.shell.variant.id, text)
 		self.assertIn(traces[0].name, output(self.shell))
+
+	def test_nothing_personal_in_the_traceback_file(self):
+		"""It goes to a public issue: the home folder as ~, no login (the rule of ./42pal --report)."""
+		def personal_grade(*args, **kwargs):
+			raise RuntimeError(f"cannot read {Path.home()}/notes as {getpass.getuser()}")
+
+		# The workspace in the home folder, as ~/42pal_exam is.
+		with mock.patch.object(Path, "home", return_value=Path(self.tmp.name)):
+			with mock.patch("pal42.cli.shell.grade", personal_grade):
+				self.shell.handle("grademe")
+			text = next((self.root / "traces").glob("internal_error_*.trace")).read_text(encoding="utf-8")
+			self.assertNotIn(str(Path.home()), text)
+		self.assertNotIn(getpass.getuser(), text)
+		self.assertIn("RuntimeError: cannot read ~/notes as <login>", text)
+		self.assertIn("rendu: ~/42pal_exam/rendu/echo_first", text)
+		self.assertIn('pal42/cli/shell.py", line', text)
 
 	def test_ctrl_c_still_stops_the_exam(self):
 		"""Only the errors of 42pal are caught: Ctrl-C still stops it, to be resumed later."""

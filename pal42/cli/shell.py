@@ -9,6 +9,7 @@ import getpass
 import math
 import os
 import random
+import re
 import subprocess
 import sys
 import time
@@ -873,7 +874,8 @@ class Shell:
 	def _internal_error(self, rendu):
 		"""Say that 42pal failed while grading; keep its traceback in traces/ for an issue."""
 		stamp = datetime.fromtimestamp(self.clock()).strftime("%Y%m%d-%H%M%S")
-		details = (f"Internal error of 42pal while grading {self.variant.id} ({self.variant.name})\n"
+		# The student is asked to send it in an issue: nothing personal in it.
+		details = without_personal(f"Internal error of 42pal while grading {self.variant.id} ({self.variant.name})\n"
 			f"rendu: {rendu}\n\n{traceback.format_exc()}")
 		try:
 			self.workspace.traces.mkdir(parents=True, exist_ok=True)
@@ -1065,6 +1067,24 @@ def menu_number(answer):
 	str.isdigit(), and int() refuses them or reads another digit.
 	"""
 	return int(answer) if answer.isascii() and answer.isdigit() else None
+
+def without_personal(text):
+	"""`text` ready for a public issue: the home folder as ~, the login as <login>.
+
+	The rule of ./42pal --report (pal42/report.py): no login, no path to a
+	home folder. The login also hides in a path out of the home folder
+	(/sgoinfre/<login>/42pal).
+	"""
+	home = str(Path.home())
+	if home not in ("", "/"):
+		text = re.sub(re.escape(home) + r"(?![\w.-])", "~", text)
+	try:
+		login = getpass.getuser()
+	except (OSError, KeyError):
+		login = ""
+	if login:
+		text = re.sub(rf"(?<![\w.-]){re.escape(login)}(?![\w.-])", "<login>", text)
+	return text
 
 def folder_from(text, here):
 	"""The folder `text` names, from the folder `here` (~ is the home folder)."""
