@@ -592,6 +592,20 @@ class TestTheBenchmarksOfATester(unittest.TestCase):
 		self.assertIn(" excellent <700 · good <1500 · pass <2000", lines)
 		self.assertIn("waiting…", display.tester_panel([BENCH_ROW], {}).plain)
 
+	def test_levels_of_any_limit_are_drawn(self):
+		"""A level under 0 or below, levels in any order, runs of 0 or fewer operations: drawn, never a crash."""
+		from pal42.cli import display
+		tests = [{"name": f"bench_100/run_{ops}", "status": "PASS", "detail": "", "ms": 1, "ops": ops}
+			for ops in (0, 5, -3, 50)]
+		for levels in ([{"key": "zero", "under": 0}], [{"key": "below", "under": -5}],
+				[{"key": "a", "under": 0}, {"key": "b", "under": 10}], [{"key": "b", "under": 10}, {"key": "a", "under": 1}]):
+			with self.subTest(levels=levels):
+				report = testers.parse(results(conformity=[], tests=tests, suites=[{**BENCH_ROW, "levels": levels}]),
+					testers.find("pushterator"))
+				done = {"bench_100": [(True, test.ops) for test in report.tests]}
+				self.assertIn("100 numbers", display.tester_panel(report.suites, done).plain)
+				self.assertIn("100:", self.text(display.tester_report(report, testers.find("pushterator"), Path("/tmp/p"))))
+
 class TestTheSuitesOfATester(FullScreenTest, TestersTestCase):
 	"""A tester that names and draws its suites: 42pal shows the same names and the same panel as the tester."""
 
@@ -768,6 +782,12 @@ class TestTheProgressText(unittest.TestCase):
 		self.assertIn("tests 1/4", text)
 		self.assertIn("0 KO", text)
 		self.assertIn("━", text)
+
+	def test_the_bar_stays_its_width(self):
+		from pal42.cli import display
+		for done, total in ((0, 0), (3, -1), (5, 2), (-1, 4), (2, 4)):
+			with self.subTest(done=done, total=total):
+				self.assertEqual(len(display.progress_bar(done, total, width=10)), 10)
 
 class TestTheCompletionOfAFolder(unittest.TestCase):
 
