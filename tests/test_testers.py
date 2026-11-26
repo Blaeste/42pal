@@ -11,8 +11,41 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
-from pal42 import testers
+from pal42 import settings, testers
+
+class DefaultState:
+	"""The settings file and the testers folder of 42pal moved to a temporary folder, for a module of tests.
+
+	Each test gives its own (settings_file, root): one that forgets writes
+	here, never in the real ~/.42pal, and the module fails loudly at its end.
+	"""
+
+	def start(self):
+		self.folder = tempfile.TemporaryDirectory(prefix="42pal-default-state-")
+		root = Path(self.folder.name)
+		self.patches = [mock.patch.object(settings, "SETTINGS_FILE", root / "settings.json"),
+			mock.patch.object(testers, "TESTERS_DIR", root / "testers")]
+		for patch in self.patches:
+			patch.start()
+
+	def stop(self):
+		for patch in self.patches:
+			patch.stop()
+		written = sorted(path.name for path in Path(self.folder.name).iterdir())
+		self.folder.cleanup()
+		if written:
+			raise AssertionError(f"a test wrote the default state of 42pal ({', '.join(written)}), the real one "
+				"outside the tests: give it its own settings_file and testers root")
+
+DEFAULT_STATE = DefaultState()
+
+def setUpModule():
+	DEFAULT_STATE.start()
+
+def tearDownModule():
+	DEFAULT_STATE.stop()
 
 # The fake tester: it gives back the results written in the project
 # (result.json), with the language it was asked for, and prints a line.

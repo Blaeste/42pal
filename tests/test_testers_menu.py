@@ -22,8 +22,17 @@ from pal42.cli.tui import FolderScreen, MenuScreen, TesterScreen
 from pal42.cli.workspace import Workspace
 from rich.console import Console
 from tests.test_cli import ECHO_CATALOG, ECHO_THEMES, FakeClock, Script
-from tests.test_testers import fake_tester, new_tag, results
+from tests.test_testers import DefaultState, fake_tester, new_tag, results
 from tests.test_tui import FullScreenTest, log_text, screen_test
+
+# Never the real ~/.42pal: a test that forgets its settings_file or its testers root fails loudly (tests/test_testers.py).
+DEFAULT_STATE = DefaultState()
+
+def setUpModule():
+	DEFAULT_STATE.start()
+
+def tearDownModule():
+	DEFAULT_STATE.stop()
 
 # The first menu with the catalog of the tests: 1 the students, 2 Practice,
 # 3 Testers, 4 Settings, 5 Quit. The menu of the testers: 1 libfterator, 2 Back.
@@ -819,6 +828,7 @@ class TestTheVisualizerOfATester(FullScreenTest, TestersTestCase):
 		self.tester = replace(self.tester, visualizer=())
 		app = self.exam_app()
 		self.configure(app.shell, self.tester)
+		app.settings_file = self.settings
 		commands = []
 		app.run_in_terminal = commands.append
 		async with app.run_test(size=(100, 40)) as pilot:
