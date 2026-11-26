@@ -330,7 +330,7 @@ class Progress:
 		kind = event.get("event")
 		if kind == "step":
 			step = event.get("step")
-			self.step = step if isinstance(step, str) else ""
+			self.step = _text(step) if isinstance(step, str) else ""
 		elif kind == "plan":
 			total = _count(event.get("tests"))
 			self.tests_total = self.tests_total if total is None else total
@@ -348,9 +348,13 @@ class Progress:
 			return test
 		return None
 
+def _printable(text):
+	"""`text` as it can be written in UTF-8: a lone surrogate (a JSON "\\udce9", from a file name) becomes "?"."""
+	return text.encode("utf-8", "replace").decode("utf-8")
+
 def _text(value):
-	"""A value of the JSON of a tester as text: nothing for null."""
-	return "" if value is None else str(value)
+	"""A value of the JSON of a tester as text that can be printed: nothing for null."""
+	return "" if value is None else _printable(str(value))
 
 def _number(value):
 	"""An integer of the JSON (true and false are not), else None."""
@@ -394,7 +398,7 @@ def suites_of(data):
 	for row in suites if isinstance(suites, list) else ():
 		if not isinstance(row, dict) or not isinstance(row.get("key"), str):
 			continue
-		found = {"key": row["key"], "name": _text(row.get("name") or row["key"]), "group": _text(row.get("group")),
+		found = {"key": _text(row["key"]), "name": _text(row.get("name") or row["key"]), "group": _text(row.get("group")),
 			"label": _text(row.get("label") or row.get("name") or row["key"]), "tests": _count(row.get("tests")) or 0}
 		levels = _levels(row)
 		if levels:
@@ -429,7 +433,7 @@ def parse(data, tester, output=""):
 			t("The results are not a JSON object."), output)
 	if data.get("format") not in tester.formats:
 		return failed(t("{tester} gave results in format {format}: update 42pal to read them.",
-			tester=tester.name, format=data.get("format")), output=output)
+			tester=tester.name, format=_printable(str(data.get("format")))), output=output)
 	why = _wrong_shape(data)
 	if why:
 		return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), why, output)
@@ -445,8 +449,8 @@ def parse(data, tester, output=""):
 		error=error or None,
 		notes=[_text(note) for note in data.get("notes") or () if note is not None],
 		# Only a text that can be the path of a file: a NUL is in none.
-		log=log if isinstance(log, str) and log and "\0" not in log else None,
-		lang=data.get("lang") if isinstance(data.get("lang"), str) else "en", output=output, data=data,
+		log=_text(log) if isinstance(log, str) and log and "\0" not in log else None,
+		lang=_text(data.get("lang")) if isinstance(data.get("lang"), str) else "en", output=output, data=data,
 		suites=suites_of(data))
 
 def run(tester, project, lang="en", root=None, timeout=RUN_TIMEOUT, on_progress=None):

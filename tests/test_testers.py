@@ -12,7 +12,7 @@ import tempfile
 import time
 import unittest
 import warnings
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from unittest import mock
 
@@ -619,6 +619,24 @@ class TestResultsOfAnyShape(unittest.TestCase):
 				self.assertEqual(report.error[1], error.get("detail", ""))
 				self.assertFalse(report.passed)
 
+	def test_a_lone_surrogate_becomes_a_question_mark(self):
+		"""A file name decoded with surrogateescape then written in JSON ("caf\\udce9.c"): never a text UTF-8 cannot write."""
+		data = json.loads(json.dumps(results(
+			conformity=[{"key": "caf\udce9", "group": "caf\udce9", "label": "caf\udce9.c", "status": "KO\udce9",
+				"detail": "caf\udce9"}],
+			tests=[{"name": "caf\udce9/c", "status": "FAIL", "detail": "caf\udce9"}], notes=["caf\udce9"],
+			error={"title": "stopped at caf\udce9.c", "detail": "caf\udce9"}, log="/tmp/caf\udce9.log", lang="caf\udce9",
+			suites=[{"key": "caf\udce9", "name": "caf\udce9", "group": "caf\udce9", "unit": "caf\udce9",
+				"levels": [{"key": "caf\udce9", "name": "caf\udce9", "under": 5}]}])))
+		self.assertIn("\udce9", data["error"]["title"])
+		report = testers.parse(data, self.tester)
+		# Every text of the report can be written in UTF-8.
+		json.dumps(asdict(replace(report, data=None)), ensure_ascii=False).encode("utf-8")
+		self.assertEqual((report.checks[0].label, report.error[0], report.log), ("caf?.c", "stopped at caf?.c", "/tmp/caf?.log"))
+		# The suite and its tests still go together.
+		self.assertEqual((report.names, report.tests[0].function), ({"caf?": "caf?"}, "caf?"))
+		testers.parse({"format": "caf\udce9"}, self.tester).error[0].encode("utf-8")
+
 	def test_nothing_in_the_results_is_still_no_error(self):
 		"""{"format": 1} alone, as before: no error, nothing tested."""
 		report = testers.parse({"format": 1}, self.tester)
@@ -646,6 +664,15 @@ class TestEventsOfAnyShape(unittest.TestCase):
 		lines = ["{", "{}", "[1]", "null", '{"event": "x"', '{"no": "event"}', ' {"event": "x"}', "plain"]
 		self.assertEqual([testers._event(line) for line in lines], [None] * len(lines))
 		self.assertEqual(testers._event('{"event": "x", "n": 1}\n'), {"event": "x", "n": 1})
+
+	def test_a_lone_surrogate_in_an_event_becomes_a_question_mark(self):
+		progress = testers.Progress()
+		for event in ({"event": "step", "step": "caf\udce9"}, {"event": "plan", "tests": 1, "suites": [{"key": "caf\udce9"}]},
+				{"event": "check", "group": "caf\udce9", "label": "caf\udce9", "status": "KO", "detail": "caf\udce9"},
+				{"event": "test", "name": "caf\udce9/c", "status": "FAIL\udce9", "detail": "caf\udce9"}):
+			progress.update(testers._event(json.dumps(event)))
+		json.dumps(asdict(progress), ensure_ascii=False).encode("utf-8")
+		self.assertEqual((progress.checks[0].label, progress.bad[0].name, list(progress.results)), ("caf?", "caf?/c", ["caf?"]))
 
 class TestTheMarker(unittest.TestCase):
 	"""A folder is a project of the tester when it has its marker file (with its text, when there is one)."""

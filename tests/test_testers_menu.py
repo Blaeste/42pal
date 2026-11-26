@@ -1000,6 +1000,23 @@ class TestTheReportOfATester(unittest.TestCase):
 				self.assertIn("Full log:", text)
 				self.assertIn(shown, text)
 
+	def test_a_lone_surrogate_on_a_strict_terminal(self):
+		"""The terminal of the shell writes UTF-8 strictly: a surrogate of the JSON ("caf\\udce9") never reaches it."""
+		from pal42.cli import display
+		libfterator = testers.find("libfterator")
+		data = json.loads(json.dumps(results(error={"title": "stopped at caf\udce9.c"}, log="/tmp/caf\udce9.log",
+			conformity=[{"key": "k", "group": "G", "label": "caf\udce9.c", "status": "KO", "detail": "caf\udce9"}])))
+		event = testers._event(json.dumps({"event": "check", "group": "G", "label": "caf\udce9.h", "status": "KO"}))
+		live, _ = display.tester_live_lines(libfterator, testers.Progress().update(event), None)
+		stream = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="strict")
+		console = Console(file=stream, width=100, color_system=None)
+		for line in live + display.tester_report(testers.parse(data, libfterator), libfterator, Path("/tmp/p")):
+			console.print(line)
+		stream.flush()
+		text = stream.buffer.getvalue().decode("utf-8")
+		for shown in ("caf?.h", "✗ stopped at caf?.c", "caf?.c", "Full log: /tmp/caf?.log"):
+			self.assertIn(shown, text)
+
 	def test_an_error_without_a_title(self):
 		libfterator = testers.find("libfterator")
 		text = self.text(testers.parse({"format": 1, "error": {"title": ""}}, libfterator), libfterator)
