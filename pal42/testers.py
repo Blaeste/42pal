@@ -559,7 +559,7 @@ def _event(line):
 		return None
 	try:
 		event = json.loads(line)
-	except ValueError:
+	except (ValueError, RecursionError):
 		return None
 	return event if isinstance(event, dict) and "event" in event else None
 

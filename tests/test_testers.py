@@ -664,6 +664,8 @@ class TestEventsOfAnyShape(unittest.TestCase):
 		lines = ["{", "{}", "[1]", "null", '{"event": "x"', '{"no": "event"}', ' {"event": "x"}', "plain"]
 		self.assertEqual([testers._event(line) for line in lines], [None] * len(lines))
 		self.assertEqual(testers._event('{"event": "x", "n": 1}\n'), {"event": "x", "n": 1})
+		# Nested too deep for Python: skipped like any other line that is no event.
+		self.assertIsNone(testers._event('{"event": ' + "[" * 100000 + "\n"))
 
 	def test_a_lone_surrogate_in_an_event_becomes_a_question_mark(self):
 		progress = testers.Progress()
