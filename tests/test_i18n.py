@@ -3,7 +3,9 @@
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import errno
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -132,6 +134,31 @@ class TestSettings(LocalesTestCase):
 				self.assertIn(moved, settings.moved_aside)
 				self.assertEqual(settings.load(self.file), {"language": "fr"})
 				self.file.unlink()
+
+	@unittest.skipIf(os.geteuid() == 0, "root reads a file even without the permission")
+	def test_a_settings_file_without_permission_is_left_as_it_is(self):
+		self.addCleanup(settings.skipped.clear)
+		settings.save({"language": "fr"}, self.file)
+		before = self.file.read_bytes()
+		self.file.chmod(0)
+		self.addCleanup(self.file.chmod, 0o600)
+		self.assertEqual(settings.load(self.file), {})
+		self.assertIsNone(settings.save({"language": "en"}, self.file))
+		self.file.chmod(0o600)
+		self.assertEqual(self.file.read_bytes(), before)
+		self.assertEqual(list(self.folder.glob("settings.json.broken-*")), [])
+		self.assertEqual(settings.skipped, [self.file])
+
+	def test_a_disk_error_leaves_the_settings_file_as_it_is(self):
+		self.addCleanup(settings.skipped.clear)
+		settings.save({"language": "fr"}, self.file)
+		before = self.file.read_bytes()
+		with mock.patch.object(Path, "read_text", side_effect=OSError(errno.EIO, os.strerror(errno.EIO))):
+			self.assertEqual(settings.load(self.file), {})
+			self.assertIsNone(settings.save({"language": "en"}, self.file))
+		self.assertEqual(self.file.read_bytes(), before)
+		self.assertEqual(list(self.folder.glob("settings.json.broken-*")), [])
+		self.assertEqual(settings.skipped, [self.file])
 
 	def test_no_settings_file_is_set_aside_for_nothing(self):
 		self.assertIsNone(settings.save({"language": "fr"}, self.file))
