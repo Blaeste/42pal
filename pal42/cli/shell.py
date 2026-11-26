@@ -499,9 +499,9 @@ class Shell:
 					return here
 				self.console.print(t("No {project} here: cd to yours, or type its number.", project=tester.project),
 					markup=False)
-			elif answer.isdigit():
-				if 1 <= int(answer) <= len(found):
-					return found[int(answer) - 1]
+			elif menu_number(answer) is not None:
+				if 1 <= menu_number(answer) <= len(found):
+					return found[menu_number(answer) - 1]
 				self.console.print(t("No folder number {number}: cd to yours, then test.", number=answer)
 					if not found else t("No folder number {number}: type a number from 1 to {count}.",
 					number=answer, count=len(found)), markup=False)
@@ -1025,10 +1025,18 @@ class Shell:
 		allowed = list(allowed)
 		while True:
 			answer = self.ask(prompt, default)
-			if answer.isdigit() and int(answer) in allowed:
-				return int(answer)
+			if menu_number(answer) in allowed:
+				return menu_number(answer)
 			choices = ", ".join(map(str, allowed))
 			self.console.print(t("Invalid choice: type one of these numbers: {choices}.", choices=choices))
+
+def menu_number(answer):
+	"""The number typed, or None: ASCII digits only.
+
+	"²" (the top-left key of an AZERTY keyboard), "①" or "٣" pass
+	str.isdigit(), and int() refuses them or reads another digit.
+	"""
+	return int(answer) if answer.isascii() and answer.isdigit() else None
 
 def folder_from(text, here):
 	"""The folder `text` names, from the folder `here` (~ is the home folder)."""
