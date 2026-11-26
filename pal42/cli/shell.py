@@ -1084,7 +1084,8 @@ def without_personal(text):
 	except (OSError, KeyError):
 		login = ""
 	if login:
-		text = re.sub(rf"(?<![\w.-]){re.escape(login)}(?![\w.-])", "<login>", text)
+		# Only a letter or a digit makes it another word: /goinfre/<login>-exam, 42pal_<login>, <login>.trace.
+		text = re.sub(rf"(?<![A-Za-z0-9]){re.escape(login)}(?![A-Za-z0-9])", "<login>", text)
 	return text
 
 def write_new(folder, stem, suffix, text):

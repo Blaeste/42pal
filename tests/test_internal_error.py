@@ -106,6 +106,12 @@ class TestPlainShell(unittest.TestCase):
 			text = without_personal(f'File "{real}/42pal/pal42/cli/shell.py", line 1\nrendu: {home}/42pal_exam')
 		self.assertEqual(text, 'File "~/42pal/pal42/cli/shell.py", line 1\nrendu: ~/42pal_exam')
 
+	def test_the_login_is_hidden_between_dashes_underscores_and_dots(self):
+		"""A folder out of the home folder can hold the login next to them: /goinfre/<login>-exam."""
+		with mock.patch("getpass.getuser", return_value="jdoe"):
+			text = without_personal("/goinfre/jdoe-exam /tmp/42pal_jdoe/ jdoe.trace jdoe@student jdoe2 xjdoe")
+		self.assertEqual(text, "/goinfre/<login>-exam /tmp/42pal_<login>/ <login>.trace <login>@student jdoe2 xjdoe")
+
 	def test_two_errors_in_the_same_second_keep_both_files(self):
 		with mock.patch("pal42.cli.shell.grade", broken_grade):
 			self.shell.handle("grademe")
