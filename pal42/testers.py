@@ -12,6 +12,7 @@ used by install. Like the rest of the core, this module never prints
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -467,14 +468,8 @@ def _run(tester, project, lang, root, timeout, on_progress):
 		# Only the version of 42pal is sure to know --stream: an older one kept gives its results at the end.
 		streaming = on_progress is not None and tester.streams and _commit(path) == tester.commit
 		try:
-			if streaming:
-				output, timed_out = _stream(command + ["--stream"], path, timeout, on_progress)
-			else:
-				finished = subprocess.run(command, capture_output=True, text=True, errors="replace",
-					timeout=timeout, stdin=subprocess.DEVNULL, cwd=path)
-				output, timed_out = finished.stdout + finished.stderr, False
-		except subprocess.TimeoutExpired:
-			timed_out = True
+			output, timed_out = _execute(command + ["--stream"] if streaming else command, path, timeout,
+				on_progress if streaming else None)
 		except OSError as error:
 			return failed(t("{tester} could not start.", tester=tester.name), str(error))
 		if timed_out:
@@ -493,36 +488,54 @@ def visualizer_command(tester, project, lang="en", root=None):
 	return ([sys.executable] if tester.python else []) + [str(launcher), str(project), *tester.visualizer,
 		"--lang", lang]
 
-def _stream(command, cwd, timeout, on_progress):
-	"""Run `command` and give its events to on_progress as they come; return (other output, timed out)."""
+def _execute(command, cwd, timeout, on_progress=None):
+	"""Run `command` in a session of its own; return (what it printed, True when it took more than `timeout` s).
+
+	With on_progress, each event of --stream goes to it as it comes, and only
+	the other lines are kept. The whole session (the tester and everything
+	it started) is killed once the tester ends, takes too long, or something
+	fails here: nothing is left running, and a process that keeps the output
+	open cannot hold 42pal.
+	"""
 	process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-		errors="replace", stdin=subprocess.DEVNULL, cwd=cwd)
-	killed = threading.Event()
+		errors="replace", stdin=subprocess.DEVNULL, cwd=cwd, start_new_session=True)
+	timed_out = threading.Event()
 
-	def kill():
-		killed.set()
-		process.kill()
+	def watch():
+		"""The end of the tester, or its time up: then the rest of its session goes too, and its output closes."""
+		try:
+			process.wait(timeout)
+		except subprocess.TimeoutExpired:
+			timed_out.set()
+		_kill_session(process)
 
-	timer = threading.Timer(timeout, kill)
-	timer.start()
+	watcher = threading.Thread(target=watch, daemon=True)
+	watcher.start()
 	progress = Progress()
 	output = []
 	try:
-		on_progress(progress, None)
+		if on_progress is not None:
+			on_progress(progress, None)
 		for line in process.stdout:
-			event = _event(line)
+			event = _event(line) if on_progress is not None else None
 			if event is None:
 				output.append(line)
 				continue
 			item = progress.update(event)
 			on_progress(progress, item)
-		process.wait()
 	finally:
-		timer.cancel()
-		if process.poll() is None:
-			process.kill()
-			process.wait()
-	return "".join(output), killed.is_set()
+		_kill_session(process)
+		process.stdout.close()
+		process.wait()
+		watcher.join()
+	return "".join(output), timed_out.is_set()
+
+def _kill_session(process):
+	"""Kill the session of a tester started by _execute (its group): nothing when all of it has ended."""
+	try:
+		os.killpg(process.pid, signal.SIGKILL)
+	except (ProcessLookupError, PermissionError):
+		pass
 
 def _event(line):
 	"""The event of a line of --stream, or None for any other line."""

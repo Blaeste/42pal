@@ -4,11 +4,14 @@ No network: the tester cloned is a fake one, in a git repository made in a
 temporary folder (docs/plans/testers.md).
 """
 
+import gc
 import json
 import os
 import subprocess
 import tempfile
+import time
 import unittest
+import warnings
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
@@ -82,6 +85,20 @@ Path(args[args.index("--json") + 1]).write_text(json.dumps(data))
 sys.exit(1)
 """
 
+# A tester that starts a child keeping its output open, long after it; it hangs when the project has a file hang.
+LINGERING = """#!/usr/bin/env python3
+import json, subprocess, sys, time
+from pathlib import Path
+args = sys.argv[1:]
+project = Path(args[0])
+child = subprocess.Popen(["sleep", "60"])
+(project / "child.pid").write_text(str(child.pid))
+print(json.dumps({"event": "start"}), flush=True)
+if (project / "hang").exists():
+	time.sleep(60)
+Path(args[args.index("--json") + 1]).write_text((project / "result.json").read_text())
+"""
+
 # A tester whose output is garbage and events of every wrong shape, then good results.
 GARBAGE = """#!/usr/bin/env python3
 import sys
@@ -93,6 +110,17 @@ for line in ("{", "[1, 2]", "null", '{"event": 5}', '{"event": "plan", "tests": 
 	print(line, flush=True)
 Path(args[args.index("--json") + 1]).write_text((Path(args[0]) / "result.json").read_text())
 """
+
+def alive(pid):
+	"""True while the process `pid` runs: one that ended (a zombie not waited for yet) does not count."""
+	try:
+		os.kill(pid, 0)
+	except (ProcessLookupError, PermissionError):
+		return False
+	try:
+		return Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[-1][:1] != "Z"
+	except OSError:
+		return True
 
 def git(folder, *args):
 	return subprocess.run(["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t", *args],
@@ -432,6 +460,72 @@ class TestRun(TesterTestCase):
 		report = testers.run(self.tester, self.project, "en", self.root, on_progress=broken)
 		self.assertIn("libfterator failed in an unexpected way.", report.error[0])
 		self.assertIn("the screen is gone", report.error[1])
+
+	def test_no_file_left_open(self):
+		(self.project / "result.json").write_text(json.dumps(results()))
+		self.install()
+		with warnings.catch_warnings(record=True) as caught:
+			warnings.simplefilter("always")
+			for on_progress in (None, lambda progress, item: None):
+				testers.run(self.tester, self.project, "en", self.root, on_progress=on_progress)
+			gc.collect()
+		self.assertEqual([str(warning.message) for warning in caught if warning.category is ResourceWarning], [])
+
+class TestTheProcessesOfATester(TesterTestCase):
+	"""A tester runs in a session of its own: when it ends, takes too long or 42pal fails, nothing it started is left."""
+
+	def setUp(self):
+		super().setUp()
+		(self.tmp / "lingering").mkdir()
+		self.tester, _ = fake_tester(self.tmp / "lingering", script=LINGERING)
+		(self.project / "result.json").write_text(json.dumps(results()))
+		self.install()
+
+	def timed_run(self, **options):
+		start = time.monotonic()
+		report = testers.run(self.tester, self.project, "en", self.root, **options)
+		return report, time.monotonic() - start
+
+	def assertChildGone(self):
+		pid = int((self.project / "child.pid").read_text())
+		for _ in range(100):
+			if not alive(pid):
+				return
+			time.sleep(0.02)
+		self.fail(f"the child {pid} of the tester still runs")
+
+	def test_a_tester_that_takes_too_long_is_stopped_with_what_it_started(self):
+		(self.project / "hang").write_text("")
+		for on_progress in (None, lambda progress, item: None):
+			with self.subTest(streams=on_progress is not None):
+				report, seconds = self.timed_run(timeout=2, on_progress=on_progress)
+				self.assertIn("libfterator took more than 2 s.", report.error[0])
+				self.assertLess(seconds, 3.5)
+				self.assertChildGone()
+
+	def test_what_a_tester_leaves_running_is_stopped_when_it_ends(self):
+		for on_progress in (None, lambda progress, item: None):
+			with self.subTest(streams=on_progress is not None):
+				report, seconds = self.timed_run(timeout=30, on_progress=on_progress)
+				self.assertIsNone(report.error)
+				self.assertEqual(report.test_score, (3, 4))
+				self.assertLess(seconds, 5)
+				self.assertChildGone()
+
+	def test_a_failure_in_42pal_stops_the_tester_too(self):
+		(self.project / "hang").write_text("")
+		calls = []
+
+		def broken(progress, item):
+			calls.append(item)
+			# The first call comes before the tester starts; the second one after its first event.
+			if len(calls) == 2:
+				raise RuntimeError("the screen is gone")
+
+		report, seconds = self.timed_run(timeout=30, on_progress=broken)
+		self.assertIn("the screen is gone", report.error[1])
+		self.assertLess(seconds, 5)
+		self.assertChildGone()
 
 # Results whose shape is not the one of format 1: each one is an error, never an exception.
 MALFORMED = [
