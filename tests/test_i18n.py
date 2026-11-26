@@ -7,6 +7,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pal42 import i18n, settings
 from pal42.i18n import t
@@ -107,6 +108,14 @@ class TestSettings(LocalesTestCase):
 		self.assertEqual(settings.choose_language("fr", self.file, self.folder), "fr")
 		self.assertEqual(i18n.language(), "fr")
 		self.assertEqual(json.loads(self.file.read_text())["language"], "fr")
+
+	def test_a_crash_while_saving_keeps_the_settings_before(self):
+		settings.save({"language": "fr"}, self.file)
+		with mock.patch("pal42.session.os.replace", side_effect=OSError("disk full")):
+			with self.assertRaises(OSError):
+				settings.save({"language": "en"}, self.file)
+		self.assertEqual(settings.load(self.file), {"language": "fr"})
+		self.assertEqual([path.name for path in self.folder.iterdir() if path.name.startswith(".settings")], [])
 
 	def test_a_broken_settings_file_is_ignored(self):
 		self.file.write_text("[1, 2", encoding="utf-8")

@@ -8,7 +8,7 @@ import json
 import os
 
 from pal42 import i18n
-from pal42.session import STATE_DIR
+from pal42.session import STATE_DIR, write_atomic
 
 SETTINGS_FILE = STATE_DIR / "settings.json"
 LANGUAGE_VARIABLE = "PAL42_LANG"
@@ -23,10 +23,9 @@ def load(path=None):
 	return data if isinstance(data, dict) else {}
 
 def save(values, path=None):
-	"""Keep `values` in the settings file, with the settings already there."""
+	"""Keep `values` in the settings file, with the settings already there; written at once."""
 	path = path or SETTINGS_FILE
-	path.parent.mkdir(parents=True, exist_ok=True)
-	path.write_text(json.dumps({**load(path), **values}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+	write_atomic(path, json.dumps({**load(path), **values}, indent=2, ensure_ascii=False) + "\n")
 
 def apply_language(environ=None, path=None, folder=None):
 	"""At launch: the language of PAL42_LANG, else the one saved, else English; return its code."""

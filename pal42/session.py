@@ -2,10 +2,13 @@
 
 session.json holds what is needed to resume an exam after the terminal was
 closed; history.json lists the finished exams, the base of a future score.
-Like the rest of the core, this module never prints.
+Each file is written at once (write_atomic): a crash in the middle leaves
+the one before. Like the rest of the core, this module never prints.
 """
 
 import json
+import os
+import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -14,6 +17,28 @@ STATE_DIR = Path.home() / ".42pal"
 
 # The grademe kept in grades.json: enough for the progress, never a huge file.
 MAX_GRADES = 5000
+
+def write_atomic(path, text):
+	"""Write `text` in the file `path` at once: all of it, or the file as it was before.
+
+	The text goes to a temporary file of the same folder, flushed to the
+	disk, which then takes the place of `path` (os.replace, atomic): a crash
+	in the middle (Ctrl-C, a full disk, the power) leaves the old file, and
+	the temporary one is removed. Through a symbolic link, its target is
+	written, and the link stays.
+	"""
+	path = Path(os.path.realpath(path))
+	path.parent.mkdir(parents=True, exist_ok=True)
+	descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+	try:
+		with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+			file.write(text)
+			file.flush()
+			os.fsync(file.fileno())
+		os.replace(temporary, path)
+	except BaseException:
+		Path(temporary).unlink(missing_ok=True)
+		raise
 
 @dataclass
 class Session:
@@ -49,8 +74,7 @@ class SessionStore:
 
 	def save(self, session):
 		"""Write `session`, replacing the one saved before."""
-		self.folder.mkdir(parents=True, exist_ok=True)
-		self.session_file.write_text(json.dumps(asdict(session), indent="\t"), encoding="utf-8")
+		write_atomic(self.session_file, json.dumps(asdict(session), indent="\t"))
 
 	def load(self):
 		"""Return the saved session, or None if there is none or it is broken.
@@ -77,9 +101,7 @@ class SessionStore:
 
 	def add_history(self, entry):
 		"""Add a finished exam (a dict) at the end of the history."""
-		self.folder.mkdir(parents=True, exist_ok=True)
-		entries = self.history() + [entry]
-		self.history_file.write_text(json.dumps(entries, indent="\t"), encoding="utf-8")
+		write_atomic(self.history_file, json.dumps(self.history() + [entry], indent="\t"))
 
 	def grades(self):
 		"""Return each grademe kept, oldest first ([] if none, or if broken)."""
@@ -91,6 +113,4 @@ class SessionStore:
 
 	def add_grade(self, entry):
 		"""Keep a grademe (a dict: the subject, its themes, passed...), the last MAX_GRADES only."""
-		self.folder.mkdir(parents=True, exist_ok=True)
-		entries = (self.grades() + [entry])[-MAX_GRADES:]
-		self.grades_file.write_text(json.dumps(entries, indent="\t"), encoding="utf-8")
+		write_atomic(self.grades_file, json.dumps((self.grades() + [entry])[-MAX_GRADES:], indent="\t"))
