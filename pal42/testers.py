@@ -434,11 +434,13 @@ def parse(data, tester, output=""):
 	if why:
 		return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), why, output)
 	error = data.get("error")
+	log = data.get("log")
 	return Report([check_of(item) for item in data.get("conformity") or ()],
 		[test_case(item) for item in data.get("tests") or ()],
 		error=(_text(error.get("title")), _text(error.get("detail"))) if error else None,
 		notes=[_text(note) for note in data.get("notes") or () if note is not None],
-		log=data.get("log") if isinstance(data.get("log"), str) else None,
+		# Only a text that can be the path of a file: a NUL is in none.
+		log=log if isinstance(log, str) and log and "\0" not in log else None,
 		lang=data.get("lang") if isinstance(data.get("lang"), str) else "en", output=output, data=data,
 		suites=suites_of(data))
 

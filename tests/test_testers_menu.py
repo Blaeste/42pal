@@ -961,6 +961,21 @@ class TestTheReportOfATester(unittest.TestCase):
 		self.assertIn("['x']", text)
 		self.assertIn("✗ KO", text)
 
+	def test_a_log_that_is_no_path_is_shown_without_a_link(self):
+		"""A NUL in the path of the log, a loop of links: the path as it is, never a crash."""
+		libfterator = testers.find("libfterator")
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		loop = Path(folder.name)
+		(loop / "a").symlink_to(loop / "b")
+		(loop / "b").symlink_to(loop / "a")
+		report = testers.parse(results(tests=[{"name": "a\x00b/c", "status": "FAIL", "detail": "x\x00y"}]), libfterator)
+		for log, shown in (("a\x00b.log", "b.log"), (str(loop / "a" / "out.log"), "a/out.log")):
+			with self.subTest(log=log):
+				text = self.text(replace(report, log=log), libfterator)
+				self.assertIn("Full log:", text)
+				self.assertIn(shown, text)
+
 	def test_different_failures_each_shown(self):
 		tests = [{"name": f"size_5/case_{n}", "status": "FAIL", "detail": f"not sorted {n}", "ms": 0} for n in range(3)]
 		text = self.text(self.report(tests), testers.find("pushterator"))

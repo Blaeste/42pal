@@ -577,6 +577,12 @@ class TestResultsOfAnyShape(unittest.TestCase):
 		self.assertEqual(report.suites, [{"key": "a", "name": "a", "group": "", "label": "a", "tests": 0,
 			"levels": [{"key": "y", "name": "y", "under": 0}], "unit": "", "short": "a"}])
 
+	def test_a_log_kept_only_when_it_can_be_a_path(self):
+		for log in (5, "", "a\x00b", ["/tmp/a.log"], None):
+			with self.subTest(log=log):
+				self.assertIsNone(testers.parse(results(log=log), self.tester).log)
+		self.assertEqual(testers.parse(results(log="/tmp/a b.log"), self.tester).log, "/tmp/a b.log")
+
 class TestEventsOfAnyShape(unittest.TestCase):
 	"""The events of --stream are read without trusting them either."""
 

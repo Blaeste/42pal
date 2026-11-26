@@ -26,6 +26,13 @@ def short_path(path):
 		return "~/" + path.relative_to(home).as_posix()
 	return path.as_posix()
 
+def file_uri(path):
+	"""The file:// address of `path`, or None when it has none (a NUL in it, a loop of links...)."""
+	try:
+		return Path(path).resolve().as_uri()
+	except (ValueError, OSError, RuntimeError):
+		return None
+
 def path_link(path, end=""):
 	"""A path the terminal opens when it is clicked: [link=file://...]~/path[/link]."""
 	return f"[link={Path(path).resolve().as_uri()}]{escape(short_path(path))}{end}[/link]"
@@ -544,7 +551,9 @@ def tester_report(report, tester, project):
 	lines.append(tester_verdict(report))
 	if report.log:
 		log = Text(t("Full log:") + " ", style="dim")
-		log.append(short_path(report.log), style=f"link {Path(report.log).resolve().as_uri()}")
+		# The path as it is when it has no address: the log of a tester is never a crash of 42pal.
+		uri = file_uri(report.log)
+		log.append(short_path(report.log), style=f"link {uri}" if uri else "")
 		lines.append(log)
 	lines.append(Text("\n" + t(DISCLAIMER), style="dim italic"))
 	return lines
