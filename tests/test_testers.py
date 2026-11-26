@@ -111,6 +111,15 @@ for line in ("{", "[1, 2]", "null", '{"event": 5}', '{"event": "plan", "tests": 
 Path(args[args.index("--json") + 1]).write_text((Path(args[0]) / "result.json").read_text())
 """
 
+# A tester that writes the bytes of the project's result.raw as its results, whatever they are.
+RAW = """#!/usr/bin/env python3
+import sys
+from pathlib import Path
+args = sys.argv[1:]
+print("terminal output of the fake tester")
+Path(args[args.index("--json") + 1]).write_bytes((Path(args[0]) / "result.raw").read_bytes())
+"""
+
 def alive(pid):
 	"""True while the process `pid` runs: one that ended (a zombie not waited for yet) does not count."""
 	try:
@@ -347,6 +356,25 @@ class TestRun(TesterTestCase):
 		title, detail = report.error
 		self.assertIn("no results", title)
 		self.assertIn("boom", detail)
+
+	def test_results_42pal_cannot_read_say_why(self):
+		"""A results file that is there but not JSON 42pal can read: said so, with the error of the JSON."""
+		(self.tmp / "raw").mkdir()
+		tester, _ = fake_tester(self.tmp / "raw", script=RAW)
+		ok, why = testers.install(tester, self.root, environ={})
+		self.assertTrue(ok, why)
+		cases = {"not JSON": (b"{not json", "Expecting property name"),
+			"empty": (b"", "Expecting value"),
+			"a number of 5000 digits": (b'{"format": 1, "seed": ' + b"9" * 5000 + b"}", "5000 digits"),
+			"not UTF-8": (b'{"format": 1, "log": "\xff"}', "utf-8"),
+			"nested too deep": (b"[" * 100000, "recursion")}
+		for name, (raw, error) in cases.items():
+			with self.subTest(name):
+				(self.project / "result.raw").write_bytes(raw)
+				report = testers.run(tester, self.project, "en", self.root)
+				self.assertEqual(report.error[0], "libfterator gave results 42pal cannot read.")
+				self.assertIn(error, report.error[1])
+				self.assertFalse(report.passed)
 
 	def test_a_format_42pal_does_not_know(self):
 		report = self.run_tester(results(format=99))

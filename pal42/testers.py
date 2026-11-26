@@ -482,9 +482,14 @@ def _run(tester, project, lang, root, timeout, on_progress):
 		if timed_out:
 			return failed(t("{tester} took more than {seconds} s.", tester=tester.name, seconds=timeout))
 		try:
-			data = json.loads(results.read_text(encoding="utf-8"))
-		except (OSError, ValueError):
+			text = results.read_bytes()
+		except OSError:
 			return failed(t("{tester} gave no results.", tester=tester.name), _tail(output), output)
+		try:
+			data = json.loads(text.decode("utf-8"))
+		except (ValueError, RecursionError) as error:
+			# There, but not JSON 42pal can read: not UTF-8, not JSON, a number too long, nested too deep.
+			return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), str(error), output)
 	return parse(data, tester, output)
 
 def visualizer_command(tester, project, lang="en", root=None):
