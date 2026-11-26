@@ -48,7 +48,9 @@ class CRunner:
 		output = ""
 		for number, step in enumerate(steps):
 			try:
-				process = subprocess.run(step, cwd=workdir, capture_output=True, text=True)
+				# errors="replace": gcc echoes the source's own bytes in its errors,
+				# not always UTF-8 (a comment in latin-1...).
+				process = subprocess.run(step, cwd=workdir, capture_output=True, text=True, errors="replace")
 			# The command of an exam may name a compiler this machine lacks.
 			except FileNotFoundError:
 				return CompileResult(False, t("compiler not found: {name}", name=self.command[0]), None)

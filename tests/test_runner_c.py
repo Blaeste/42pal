@@ -105,6 +105,13 @@ class TestCompile(unittest.TestCase):
 		self.assertIn("not found", result.output)
 		self.assertIn("no_such_cc_42pal", result.output)
 
+	def test_a_byte_that_is_not_utf8_in_the_errors_is_shown_not_a_crash(self):
+		"""gcc echoes the source's own bytes in its errors: é in latin-1 is the byte 0xE9."""
+		compiler = fake_tool(self.work.parent, "cc_42pal", r"printf 'bad.c:1:7: error: caf\351\n' >&2; exit 1")
+		result = CRunner((str(compiler),)).compile([self.write("bad.c", HELLO)], self.work, "bad")
+		self.assertFalse(result.ok)
+		self.assertIn("bad.c:1:7: error: caf\ufffd", result.output)
+
 	def test_source_already_in_the_work_folder_compiles(self):
 		"""No copy is needed when the file is already in the work folder."""
 		source = self.work / "hello.c"
@@ -278,6 +285,13 @@ class TestRun(unittest.TestCase):
 		result = CRunner().run(self.build(ENDLESS_OUTPUT), TestCase(), max_output=10_000)
 		self.assertEqual(result.signal, "SIGXFSZ")
 		self.assertEqual(len(result.stdout), 10_000)
+
+def fake_tool(folder, name, script):
+	"""A shell script named `name` in `folder` that runs `script`: a fake compiler, nm..."""
+	path = Path(folder) / name
+	path.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+	path.chmod(0o755)
+	return path
 
 def stop_if_alive(pid):
 	"""Kill `pid` if it still exists (cleanup after a failed test)."""

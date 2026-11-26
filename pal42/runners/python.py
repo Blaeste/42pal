@@ -47,7 +47,8 @@ class PythonRunner:
 		extra_names = [name for name in _copy_into(extra, workdir) if name.endswith(".py")]
 		step = [*self.command, "-m", "py_compile", *names]
 		try:
-			process = subprocess.run(step, cwd=workdir, capture_output=True, text=True)
+			# errors="replace": a syntax error shows the line of the file as it is.
+			process = subprocess.run(step, cwd=workdir, capture_output=True, text=True, errors="replace")
 		except FileNotFoundError:
 			return CompileResult(False, t("interpreter not found: {name}", name=self.command[0]), None)
 		output = process.stdout + process.stderr

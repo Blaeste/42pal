@@ -70,7 +70,8 @@ def _symbols(files, nm, option, kind=None):
 	name is its kind. kind keeps only one kind; the @version is dropped.
 	"""
 	try:
-		process = subprocess.run([nm, option, *map(str, files)], capture_output=True, text=True)
+		process = subprocess.run([nm, option, *map(str, files)], capture_output=True, text=True,
+			errors="replace")
 	except FileNotFoundError:
 		return None
 	names = set()

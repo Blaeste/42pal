@@ -18,6 +18,7 @@ from pal42.runners.c import CRunner
 from pal42.runners.python import PythonRunner
 from pal42.subject import render
 from pal42.variant import Variant
+from tests.test_runner_c import fake_tool
 from tests.helpers import make_exercise
 
 PYTHON = (sys.executable,)
@@ -82,6 +83,12 @@ class TestPythonRunner(Folders):
 		self.assertEqual(PythonRunner(PYTHON).run(result.binary, TestCase()).exit_code, 0)
 		self.assertTrue((self.work / "written_by_the_student").is_file())
 		self.assertFalse(Path("written_by_the_student").exists())
+
+	def test_a_byte_that_is_not_utf8_from_the_interpreter_is_shown_not_a_crash(self):
+		python = fake_tool(self.tmp.name, "python_42pal", r"printf 'File \"bad.py\": caf\351\n' >&2; exit 1")
+		result = PythonRunner((str(python),)).compile([self.write("bad.py", "x = 1\n")], self.work, "bad")
+		self.assertFalse(result.ok)
+		self.assertIn("caf\ufffd", result.output)
 
 	def test_the_command_line_shown_in_a_trace(self):
 		self.assertEqual(PythonRunner(("python3",)).command_line(["a.py"], "a"),
