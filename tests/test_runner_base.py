@@ -3,14 +3,17 @@
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from pal42.runners import base
 from pal42.runners.base import run_command
 from tests.test_runner_c import gone_within, stop_if_alive
 
@@ -79,6 +82,54 @@ class TestStopped(unittest.TestCase):
 			pal.kill()
 			# The limit is 2 s of computing: the loop is gone soon after.
 			self.assertTrue(gone_within(child, seconds=10), f"the loop {child} is still running")
+
+class TestStopPrograms(unittest.TestCase):
+	"""stop_programs, for SIGHUP and SIGTERM: what runs is killed, nothing starts any more."""
+
+	def setUp(self):
+		self.addCleanup(setattr, base, "_stopping", False)
+
+	def test_the_program_of_another_thread_is_killed_and_its_test_never_counts(self):
+		"""The thread that grades in full screen gets Stopped, not the result of a killed program."""
+		raised = []
+
+		def grade():
+			try:
+				run_command(["sleep", "83.25"], timeout=30)
+			except base.Stopped:
+				raised.append("Stopped")
+
+		thread = threading.Thread(target=grade)
+		thread.start()
+		deadline = time.monotonic() + 10
+		while not base._running and time.monotonic() < deadline:
+			time.sleep(0.01)
+		program = next(iter(base._running))
+		self.addCleanup(stop_if_alive, program)
+		base.stop_programs()
+		thread.join(timeout=5)
+		self.assertEqual(raised, ["Stopped"])
+		self.assertTrue(gone_within(program, seconds=1), f"sleep {program} is still running")
+		self.assertEqual(base._running, set())
+
+	def test_no_program_starts_once_stopping(self):
+		base.stop_programs()
+		started = time.monotonic()
+		with self.assertRaises(base.Stopped):
+			run_command(["sleep", "83.25"], timeout=30)
+		self.assertLess(time.monotonic() - started, 5)
+		self.assertEqual(base._running, set())
+
+	def test_stopped_goes_through_the_net_of_the_internal_errors(self):
+		"""A BaseException: except Exception does not keep it, the grademe never counts."""
+		self.assertFalse(issubclass(base.Stopped, Exception))
+
+	def test_the_program_gets_the_signal_mask_of_42pal(self):
+		"""The stop signals are blocked only in 42pal, for an instant: the program can still get them."""
+		code = "import signal; print(sorted(signal.pthread_sigmask(signal.SIG_BLOCK, [])))"
+		before = signal.pthread_sigmask(signal.SIG_BLOCK, [])
+		self.assertEqual(run_command([sys.executable, "-c", code]).stdout, b"[]\n")
+		self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, []), before)
 
 def wait_for_pid(path, seconds):
 	"""The number a program wrote in `path` once started, or None after `seconds`."""

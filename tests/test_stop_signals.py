@@ -1,0 +1,229 @@
+"""Tests of 42pal stopped by its terminal closed (SIGHUP) or by SIGTERM.
+
+The student program runs in its own session: the SIGHUP of the terminal
+never reaches it, and asleep it never reaches its CPU limit. 42pal must
+kill it, and its children, before it ends, in the text shell and in the
+full screen (where the grading runs in a thread). Outside a grademe, 42pal
+ends cleanly, the exam kept to be resumed, and Ctrl-C works as before.
+
+Run all the tests from the project root with: python3 -m unittest -v
+"""
+
+import json
+import os
+import pty
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from tests.test_runner_c import gone_within, stop_if_alive
+
+ROOT = Path(__file__).resolve().parent.parent
+
+class PseudoTerminalTest(unittest.TestCase):
+	"""A program in a pseudo-terminal, HOME in a temporary folder."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.folder = Path(self.tmp.name)
+		self.screen = b""
+		self.fd = None
+
+	def launch(self, path, argv, cwd=None):
+		"""Run the program `path` with `argv` in a pseudo-terminal."""
+		self.pid, self.fd = pty.fork()
+		if self.pid == 0:
+			os.environ.update(HOME=str(self.folder), PAL42_NO_UPDATE="1")
+			if cwd:
+				os.chdir(cwd)
+			os.execv(path, argv)
+		self.addCleanup(stop_if_alive, self.pid)
+
+	def read_screen(self, wait=0.05):
+		"""Read what the program shows: a full pseudo-terminal would block it."""
+		if self.fd is None:
+			time.sleep(wait)
+		elif select.select([self.fd], [], [], wait)[0]:
+			try:
+				self.screen += os.read(self.fd, 65536)
+			except OSError:
+				time.sleep(wait)
+
+	def wait_for(self, text, seconds=15):
+		"""Wait until the screen shows `text`, from what it has not shown yet."""
+		start = len(self.screen)
+		deadline = time.monotonic() + seconds
+		while text.encode() not in self.screen[start:] and time.monotonic() < deadline:
+			self.read_screen()
+		self.assertIn(text.encode(), self.screen[start:], self.shown())
+
+	def shown(self):
+		"""The end of what the screen shows, as text, without its color codes."""
+		return re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", self.screen.decode(errors="replace"))[-2000:]
+
+	def close_terminal(self):
+		"""What closing the window does: the kernel sends SIGHUP (and SIGCONT) to 42pal."""
+		os.close(self.fd)
+		self.fd = None
+
+	def exit_code(self, seconds=5):
+		"""The exit code of the program once ended, or None if it still runs after `seconds`."""
+		deadline = time.monotonic() + seconds
+		while time.monotonic() < deadline:
+			pid, status = os.waitpid(self.pid, os.WNOHANG)
+			if pid:
+				# What it showed last may still wait in the pseudo-terminal.
+				while self.fd is not None and select.select([self.fd], [], [], 0.1)[0]:
+					try:
+						self.screen += os.read(self.fd, 65536)
+					except OSError:
+						break
+				return os.waitstatus_to_exitcode(status)
+			self.read_screen()
+		return None
+
+@unittest.skipUnless(hasattr(os, "fork") and shutil.which("cc"), "needs a pseudo-terminal and cc")
+class TestStoppedDuringAGrademe(PseudoTerminalTest):
+	"""SIGHUP or SIGTERM while the program of the student sleeps: nothing of it stays."""
+
+	def start(self, mode):
+		"""tests/signal_driver.py grading in `mode`; return the pids of the program and of its child."""
+		self.launch(sys.executable, [sys.executable, "-m", "tests.signal_driver", mode, str(self.folder)], cwd=ROOT)
+		pids = self.folder / "pids"
+		deadline = time.monotonic() + 20
+		while not pids.exists() and time.monotonic() < deadline:
+			self.read_screen()
+		self.assertTrue(pids.exists(), "the program never started:\n" + self.shown())
+		program, child = map(int, pids.read_text(encoding="utf-8").split())
+		self.addCleanup(stop_if_alive, program)
+		self.addCleanup(stop_if_alive, child)
+		return program, child
+
+	def check_stopped(self, program, child, code):
+		# The driver gives 42pal a long grace: this is the end it makes by itself.
+		self.assertEqual(self.exit_code(), code, self.shown())
+		self.assertTrue(gone_within(program, seconds=1), f"the program {program} is still running")
+		self.assertTrue(gone_within(child, seconds=1), f"its child {child} is still running")
+		self.assertNotIn(b"Traceback", self.screen)
+		# The grademe stopped this way never counts: no KO, no grade.
+		session = json.loads((self.folder / ".42pal" / "session.json").read_text(encoding="utf-8"))
+		self.assertEqual((session["attempts"], session["failures"]), (0, 0))
+		self.assertFalse((self.folder / ".42pal" / "grades.json").exists())
+
+	def test_terminal_closed_in_the_text_shell(self):
+		program, child = self.start("plain")
+		self.close_terminal()
+		self.check_stopped(program, child, 128 + signal.SIGHUP)
+
+	def test_sigterm_in_the_text_shell(self):
+		program, child = self.start("plain")
+		os.kill(self.pid, signal.SIGTERM)
+		self.check_stopped(program, child, 128 + signal.SIGTERM)
+
+	def test_terminal_closed_in_the_full_screen(self):
+		program, child = self.start("full")
+		self.close_terminal()
+		self.check_stopped(program, child, 128 + signal.SIGHUP)
+
+	def test_sigterm_in_the_full_screen(self):
+		program, child = self.start("full")
+		os.kill(self.pid, signal.SIGTERM)
+		self.check_stopped(program, child, 128 + signal.SIGTERM)
+		# The terminal is given back: out of the full screen, the cursor shown.
+		self.assertIn(b"\x1b[?1049l", self.screen)
+		self.assertIn(b"\x1b[?25h", self.screen)
+
+@unittest.skipUnless(hasattr(os, "fork"), "needs a pseudo-terminal (Linux, macOS)")
+class TestStoppedOutsideAGrademe(PseudoTerminalTest):
+	"""./42pal itself, stopped at its prompt: it ends cleanly, the exam kept to be resumed."""
+
+	# As in tests/test_cli.py TestRealTerminal: the Exam Rank 02, at its prompt.
+	TO_THE_PROMPT = [("login:", ""), ("password:", "x"), ("choice:", "2"), ("Exam:", "1"), ("Mode:", ""),
+		("level:", ""), ("examshell>", "")]
+
+	def at_the_prompt(self):
+		self.launch(str(ROOT / "42pal"), ["42pal", "--plain"])
+		for prompt, answer in self.TO_THE_PROMPT:
+			self.wait_for(prompt)
+			os.write(self.fd, answer.encode() + b"\r")
+		self.wait_for("examshell>")
+
+	def saved_exam(self):
+		return json.loads((self.folder / ".42pal" / "session.json").read_text(encoding="utf-8"))["exam"]
+
+	def test_terminal_closed_at_the_prompt(self):
+		self.at_the_prompt()
+		self.close_terminal()
+		self.assertEqual(self.exit_code(), 128 + signal.SIGHUP)
+		self.assertEqual(self.saved_exam(), "rank02")
+
+	def test_sigterm_at_the_prompt(self):
+		self.at_the_prompt()
+		os.kill(self.pid, signal.SIGTERM)
+		self.assertEqual(self.exit_code(), 128 + signal.SIGTERM, self.shown())
+		self.assertNotIn(b"Traceback", self.screen)
+		self.assertEqual(self.saved_exam(), "rank02")
+
+	def test_ctrl_c_at_the_prompt_as_before(self):
+		self.at_the_prompt()
+		os.write(self.fd, b"\x03")
+		self.assertEqual(self.exit_code(), 130, self.shown())
+		self.assertIn("Exam stopped (Ctrl-C): run ./42pal again to resume it.", self.shown())
+		self.assertNotIn(b"Traceback", self.screen)
+		self.assertEqual(self.saved_exam(), "rank02")
+
+	def test_sigterm_in_the_full_screen_gives_the_terminal_back(self):
+		self.launch(str(ROOT / "42pal"), ["42pal"])
+		self.wait_for("login")
+		os.kill(self.pid, signal.SIGTERM)
+		self.assertEqual(self.exit_code(), 128 + signal.SIGTERM, self.shown())
+		self.assertNotIn(b"Traceback", self.screen)
+		self.assertIn(b"\x1b[?1049l", self.screen)
+
+	def test_terminal_closed_in_the_full_screen(self):
+		self.launch(str(ROOT / "42pal"), ["42pal"])
+		self.wait_for("login")
+		self.close_terminal()
+		self.assertEqual(self.exit_code(), 128 + signal.SIGHUP)
+
+class TestTheEndAfterTheSignal(unittest.TestCase):
+	"""stop_on_signals: 42pal ends, even if something of it goes on."""
+
+	# A thread that goes on 30 s (not a daemon: Python waits for it at the end).
+	GOES_ON = ("import sys, threading, time; from pal42.__main__ import stop_on_signals; "
+		"stop_on_signals(grace={grace}); threading.Thread(target=time.sleep, args=(30,)).start(); "
+		"print('ready', flush=True); time.sleep(30)")
+
+	def start(self, grace):
+		process = subprocess.Popen([sys.executable, "-c", self.GOES_ON.format(grace=grace)], cwd=ROOT,
+			stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+		self.addCleanup(process.communicate)
+		self.addCleanup(stop_if_alive, process.pid)
+		self.assertEqual(process.stdout.readline(), b"ready\n")
+		return process
+
+	def test_ended_after_the_grace(self):
+		process = self.start(grace=0.5)
+		started = time.monotonic()
+		process.send_signal(signal.SIGTERM)
+		self.assertEqual(process.wait(timeout=10), 128 + signal.SIGTERM)
+		self.assertLess(time.monotonic() - started, 5)
+
+	def test_a_second_signal_ends_it_at_once(self):
+		process = self.start(grace=60)
+		process.send_signal(signal.SIGTERM)
+		time.sleep(0.3)
+		self.assertIsNone(process.poll())
+		process.send_signal(signal.SIGHUP)
+		self.assertEqual(process.wait(timeout=5), 128 + signal.SIGHUP)
+
+if __name__ == "__main__":
+	unittest.main()

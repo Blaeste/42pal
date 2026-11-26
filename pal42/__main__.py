@@ -1,9 +1,15 @@
 """Command-line entry point, run by `python3 -m pal42` (see the ./42pal launcher)."""
 
 import argparse
+import os
+import signal
 import sys
+import threading
 
 from pal42 import __version__
+
+# Seconds 42pal has to end by itself after SIGHUP or SIGTERM, before it is ended at once.
+STOP_GRACE = 2.0
 
 def full_screen(plain, stdin_tty, stdout_tty):
 	"""True for the full-screen interface: a real terminal, and no --plain.
@@ -11,6 +17,53 @@ def full_screen(plain, stdin_tty, stdout_tty):
 	Answers sent through a pipe (scripts, tests) get the text interface.
 	"""
 	return not plain and stdin_tty and stdout_tty
+
+def _nothing(signum, frame):
+	"""A signal handler that does nothing."""
+
+def stop_on_signals(grace=STOP_GRACE):
+	"""On SIGHUP (its terminal closed) and SIGTERM, stop the student programs, then 42pal.
+
+	By default these signals end 42pal on the spot, and nothing kills the
+	student program it is testing: it runs in its own session, so the SIGHUP
+	of the terminal never reaches it, and asleep it never reaches its CPU
+	limit. The handler kills them all first (stop_programs), then raises
+	SystemExit: the finally blocks run, and the exit code is 128 + the
+	signal, as a shell gives it. A second signal, or an end that takes more
+	than `grace` seconds (a thread that goes on), ends 42pal at once.
+	"""
+	from pal42.runners.base import stop_programs
+	stopping = []
+	# The terminals 42pal writes to: a closed one is a terminal no more.
+	terminals = [fd for fd in (1, 2) if os.isatty(fd)]
+
+	def stop(signum, frame):
+		stop_programs()
+		code = 128 + signum
+		if stopping:
+			os._exit(code)
+		stopping.append(signum)
+		# Each write to a closed terminal fails (EIO): what 42pal still writes on its way out goes nowhere.
+		closed = [fd for fd in terminals if not os.isatty(fd)]
+		if closed:
+			nowhere = os.open(os.devnull, os.O_WRONLY)
+			for fd in closed:
+				os.dup2(nowhere, fd)
+			os.close(nowhere)
+		# No screen to draw again: the SIGCONT that comes with the SIGHUP of a
+		# closed terminal, or a resize, would start the full screen again with
+		# no loop to run it. A function, not SIG_IGN: one already on its way
+		# would be said "ignored due to race condition".
+		for other in (signal.SIGCONT, signal.SIGWINCH):
+			signal.signal(other, _nothing)
+		# daemon: this timer never keeps 42pal running, it only ends it.
+		watchdog = threading.Timer(grace, os._exit, (code,))
+		watchdog.daemon = True
+		watchdog.start()
+		raise SystemExit(code)
+
+	for signum in (signal.SIGHUP, signal.SIGTERM):
+		signal.signal(signum, stop)
 
 def main(argv=None):
 	"""Parse the command-line arguments and return the process exit code.
@@ -63,5 +116,7 @@ def main(argv=None):
 	return shell_main(full_screen=screen, update_check=update_check)
 
 if __name__ == "__main__":
+	# Here, not in main(): a test that calls main() keeps its own handlers.
+	stop_on_signals()
 	# SystemExit turns the value returned by main() into the process exit code.
 	raise SystemExit(main())
