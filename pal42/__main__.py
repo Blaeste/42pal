@@ -30,7 +30,8 @@ def stop_on_signals(grace=STOP_GRACE):
 	limit. The handler kills them all first (stop_programs), then raises
 	SystemExit: the finally blocks run, and the exit code is 128 + the
 	signal, as a shell gives it. A second signal, or an end that takes more
-	than `grace` seconds (a thread that goes on), ends 42pal at once.
+	than `grace` seconds (a thread that goes on), ends 42pal at once. A
+	signal ignored by whoever started 42pal (nohup) stays ignored.
 	"""
 	from pal42.runners.base import stop_programs
 	stopping = []
@@ -63,7 +64,8 @@ def stop_on_signals(grace=STOP_GRACE):
 		raise SystemExit(code)
 
 	for signum in (signal.SIGHUP, signal.SIGTERM):
-		signal.signal(signum, stop)
+		if signal.getsignal(signum) is not signal.SIG_IGN:
+			signal.signal(signum, stop)
 
 def main(argv=None):
 	"""Parse the command-line arguments and return the process exit code.

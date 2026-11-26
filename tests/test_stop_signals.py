@@ -223,6 +223,19 @@ class TestTheEndAfterTheSignal(unittest.TestCase):
 		self.assertEqual(process.wait(timeout=10), 128 + signal.SIGTERM)
 		self.assertLess(time.monotonic() - started, 5)
 
+	def test_a_sighup_ignored_by_nohup_stays_ignored(self):
+		"""nohup ./42pal: whoever started it asked for it to outlive its terminal."""
+		def nohup():
+			default_signals()
+			signal.signal(signal.SIGHUP, signal.SIG_IGN)
+
+		process = self.start(grace=0.5, before=nohup)
+		process.send_signal(signal.SIGHUP)
+		time.sleep(1)
+		self.assertIsNone(process.poll())
+		process.send_signal(signal.SIGTERM)
+		self.assertEqual(process.wait(timeout=10), 128 + signal.SIGTERM)
+
 	def test_a_second_signal_ends_it_at_once(self):
 		process = self.start(grace=60)
 		process.send_signal(signal.SIGTERM)
