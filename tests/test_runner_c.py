@@ -192,6 +192,17 @@ int	main(void)
 }
 """
 
+# Writes a file where it runs: in its work folder, not where 42pal was started.
+WRITE_A_FILE = r"""#include <fcntl.h>
+#include <unistd.h>
+
+int	main(void)
+{
+	close(open("written_by_the_student", O_CREAT | O_WRONLY, 0644));
+	return (0);
+}
+"""
+
 class TestRun(unittest.TestCase):
 	"""CRunner.run(program, test) runs the student's program on one test."""
 
@@ -253,6 +264,14 @@ class TestRun(unittest.TestCase):
 		self.assertEqual(result.exit_code, 0)
 		self.assertFalse(result.timed_out)
 		self.assertTrue(gone_within(child, seconds=2), f"the child {child} is still running")
+
+	def test_the_program_runs_in_its_work_folder(self):
+		"""A file the program writes lands in its work folder, not where 42pal was started."""
+		program = self.build(WRITE_A_FILE)
+		self.addCleanup(Path("written_by_the_student").unlink, missing_ok=True)
+		self.assertEqual(CRunner().run(program, TestCase()).exit_code, 0)
+		self.assertTrue((program.parent / "written_by_the_student").is_file())
+		self.assertFalse(Path("written_by_the_student").exists())
 
 	def test_endless_output_is_cut(self):
 		"""Printing forever fills no memory: stopped past the size limit."""

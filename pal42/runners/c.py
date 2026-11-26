@@ -60,8 +60,12 @@ class CRunner:
 		return CompileResult(True, output, workdir / name, objects)
 
 	def run(self, program, test, max_output=MAX_OUTPUT):
-		"""Run the compiled `program` on `test`: its arguments and standard input."""
-		return run_command([str(program), *test.args], test.stdin, self.timeout, max_output)
+		"""Run the compiled `program` on `test`: its arguments and standard input.
+
+		It runs in its work folder: a file it writes is removed with that folder.
+		"""
+		return run_command([str(program), *test.args], test.stdin, self.timeout, max_output,
+			cwd=Path(program).parent)
 
 def _copy_into(files, workdir):
 	"""Copy `files` into workdir (unless already there) and return their names."""

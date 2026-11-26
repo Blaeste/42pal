@@ -74,6 +74,15 @@ class TestPythonRunner(Folders):
 		result = runner.compile([source], self.work, "loop")
 		self.assertTrue(runner.run(result.binary, TestCase()).timed_out)
 
+	def test_the_file_runs_in_its_work_folder(self):
+		"""A file the student's code writes lands in the work folder, not where 42pal was started."""
+		source = self.write("writer.py", "open('written_by_the_student', 'w').close()\n")
+		result = PythonRunner(PYTHON).compile([source], self.work, "writer")
+		self.addCleanup(Path("written_by_the_student").unlink, missing_ok=True)
+		self.assertEqual(PythonRunner(PYTHON).run(result.binary, TestCase()).exit_code, 0)
+		self.assertTrue((self.work / "written_by_the_student").is_file())
+		self.assertFalse(Path("written_by_the_student").exists())
+
 	def test_the_command_line_shown_in_a_trace(self):
 		self.assertEqual(PythonRunner(("python3",)).command_line(["a.py"], "a"),
 			"python3 -m py_compile a.py")

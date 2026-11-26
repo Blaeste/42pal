@@ -90,5 +90,14 @@ def wait_for_pid(path, seconds):
 			time.sleep(0.05)
 	return None
 
+class TestFolder(unittest.TestCase):
+	"""The student's program runs in the folder it is given."""
+
+	def test_the_program_runs_in_the_folder_given(self):
+		"""What it writes lands there, not where 42pal was started."""
+		with tempfile.TemporaryDirectory() as tmp:
+			result = run_command([sys.executable, "-c", "import os; print(os.getcwd())"], cwd=tmp)
+			self.assertEqual(result.stdout.decode().strip(), str(Path(tmp).resolve()))
+
 if __name__ == "__main__":
 	unittest.main()

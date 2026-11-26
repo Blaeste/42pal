@@ -57,6 +57,9 @@ class PythonRunner:
 		return CompileResult(True, output, workdir / (extra_names or names)[0])
 
 	def run(self, program, test, max_output=MAX_OUTPUT):
-		"""Run the file `program` on `test`: its arguments and standard input."""
+		"""Run the file `program` on `test`: its arguments and standard input.
+
+		It runs in its work folder: a file it writes is removed with that folder.
+		"""
 		argv = [*self.command, *RUN_FLAGS, str(program), *test.args]
-		return run_command(argv, test.stdin, self.timeout, max_output)
+		return run_command(argv, test.stdin, self.timeout, max_output, cwd=Path(program).parent)

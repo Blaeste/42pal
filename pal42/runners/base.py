@@ -41,8 +41,8 @@ DEFAULT_TIMEOUT = 5.0
 # (signal SIGXFSZ), so that printing forever cannot fill the memory.
 MAX_OUTPUT = 1_000_000
 
-def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT):
-	"""Run `argv` with `stdin` as its standard input; return a RunResult.
+def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT, cwd=None):
+	"""Run `argv` with `stdin` as its standard input, in the folder `cwd`; return a RunResult.
 
 	The input and output go through temporary files, not pipes: we wait for
 	the program itself, so a child that keeps a pipe open cannot block us.
@@ -65,7 +65,7 @@ def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT):
 		stdin_file.write(stdin.encode())
 		stdin_file.seek(0)
 		process = subprocess.Popen(
-			argv, stdin=stdin_file, stdout=stdout_file, stderr=subprocess.DEVNULL,
+			argv, stdin=stdin_file, stdout=stdout_file, stderr=subprocess.DEVNULL, cwd=cwd,
 			start_new_session=True, preexec_fn=limits,
 		)
 		try:

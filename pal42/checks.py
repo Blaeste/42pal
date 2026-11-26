@@ -103,7 +103,8 @@ def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 			str(program), *test.args,
 		]
 		try:
-			result = run_command(argv, test.stdin, timeout)
+			# In the program's work folder, like its runs without valgrind.
+			result = run_command(argv, test.stdin, timeout, cwd=Path(program).parent)
 		except FileNotFoundError:
 			return None
 		if result.exit_code != VALGRIND_ERROR:
