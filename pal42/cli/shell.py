@@ -881,8 +881,8 @@ class Shell:
 			path.write_text(details, encoding="utf-8")
 		except OSError:
 			path = None
-		self.console.print(f"[bold red]{escape(t('Internal error of 42pal: this grademe was not graded. '
-			'Run ./42pal --report and open an issue.'))}[/]")
+		message = t("Internal error of 42pal: this grademe was not graded. Run ./42pal --report and open an issue.")
+		self.console.print(f"[bold red]{escape(message)}[/]")
 		if path is not None:
 			self.console.print(f"{escape(t('Details:'))} {display.path_link(path)}")
 
