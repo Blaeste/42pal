@@ -120,3 +120,21 @@ class TestSettings(LocalesTestCase):
 	def test_a_broken_settings_file_is_ignored(self):
 		self.file.write_text("[1, 2", encoding="utf-8")
 		self.assertEqual(settings.load(self.file), {})
+
+	def test_a_broken_settings_file_is_set_aside_not_written_over(self):
+		self.addCleanup(settings.moved_aside.clear)
+		for content in (b"[1, 2", b'["a list"]', b"\xff\xfe{}"):
+			with self.subTest(content=content):
+				self.file.write_bytes(content)
+				moved = settings.save({"language": "fr"}, self.file)
+				self.assertRegex(moved.name, r"^settings\.json\.broken-\d{8}-\d{6}(-\d+)?$")
+				self.assertEqual(moved.read_bytes(), content)
+				self.assertIn(moved, settings.moved_aside)
+				self.assertEqual(settings.load(self.file), {"language": "fr"})
+				self.file.unlink()
+
+	def test_no_settings_file_is_set_aside_for_nothing(self):
+		self.assertIsNone(settings.save({"language": "fr"}, self.file))
+		self.assertIsNone(settings.save({"testers": {}}, self.file))
+		self.assertEqual(settings.load(self.file), {"language": "fr", "testers": {}})
+		self.assertEqual(list(self.folder.glob("settings.json.broken-*")), [])

@@ -3,13 +3,16 @@
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from pal42.session import Session, SessionStore, write_atomic
+from datetime import datetime
+
+from pal42.session import Session, SessionStore, set_aside, write_atomic
 
 SESSION = Session(
 	exam="rank02", level=2, variant="char_filter#17", started_at=1_700_000_000.0,
@@ -58,6 +61,71 @@ class TestSessionStore(unittest.TestCase):
 		self.store.folder.mkdir(parents=True)
 		(self.store.folder / "history.json").write_text("[{", encoding="utf-8")
 		self.assertEqual(self.store.history(), [])
+
+class TestAFileThatCannotBeRead(unittest.TestCase):
+	"""Never written over: set aside to <name>.broken-<date> first, and read as nothing meanwhile."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
+		self.store.folder.mkdir(parents=True)
+
+	def write(self, name, content):
+		(self.store.folder / name).write_bytes(content)
+
+	def broken(self, name):
+		"""The files set aside from `name`, with what they hold."""
+		return {path.name: path.read_bytes() for path in self.store.folder.glob(f"{name}.broken-*")}
+
+	def test_a_history_cut_in_the_middle_is_kept_aside(self):
+		"""The finding: 5 bytes cut off, then a new exam; before, every past exam was lost."""
+		whole = json.dumps([{"exam": "rank02", "grade": 100}] * 3, indent="\t").encode()
+		self.write("history.json", whole[:-5])
+		self.assertEqual(self.store.history(), [])
+		self.store.add_history({"exam": "rank03"})
+		self.assertEqual(self.store.history(), [{"exam": "rank03"}])
+		kept = self.broken("history.json")
+		self.assertEqual(list(kept.values()), [whole[:-5]])
+		self.assertRegex(next(iter(kept)), r"^history\.json\.broken-\d{8}-\d{6}$")
+		self.assertEqual([path.name for path in self.store.moved_aside], list(kept))
+
+	def test_wrong_root_and_wrong_encoding(self):
+		self.write("history.json", b'{"exam": "rank02"}')
+		self.write("grades.json", b"\xff\xfe[]")
+		self.store.add_history({"exam": "rank03"})
+		self.store.add_grade({"passed": True})
+		self.assertEqual(list(self.broken("history.json").values()), [b'{"exam": "rank02"}'])
+		self.assertEqual(list(self.broken("grades.json").values()), [b"\xff\xfe[]"])
+		self.assertEqual(self.store.grades(), [{"passed": True}])
+
+	def test_a_broken_session_is_set_aside_by_save_and_by_clear(self):
+		self.write("session.json", b'{"exam": "rank02", "unknown": 1}')
+		self.assertIsNone(self.store.load())
+		self.store.save(SESSION)
+		self.assertEqual(self.store.load(), SESSION)
+		self.assertEqual(list(self.broken("session.json").values()), [b'{"exam": "rank02", "unknown": 1}'])
+		self.write("session.json", b"{not json")
+		self.store.clear()
+		self.assertFalse(self.store.session_file.exists())
+		self.assertIn(b"{not json", self.broken("session.json").values())
+
+	def test_a_file_set_aside_before_is_never_written_over(self):
+		when = datetime(2026, 11, 26, 15, 30, 12)
+		for content in (b"[1", b"[2", b"[3"):
+			self.write("history.json", content)
+			set_aside(self.store.history_file, when)
+		self.assertEqual(self.broken("history.json"), {"history.json.broken-20261126-153012": b"[1",
+			"history.json.broken-20261126-153012-2": b"[2", "history.json.broken-20261126-153012-3": b"[3"})
+
+	def test_no_file_and_a_good_file_are_never_set_aside(self):
+		self.store.add_history({"exam": "rank02"})
+		self.store.add_history({"exam": "rank03"})
+		self.store.add_grade({"passed": True})
+		self.store.save(SESSION)
+		self.store.clear()
+		self.assertEqual(sorted(path.name for path in self.store.folder.iterdir()), ["grades.json", "history.json"])
+		self.assertEqual(self.store.moved_aside, [])
 
 class TestWrittenAtOnce(unittest.TestCase):
 	"""A crash in the middle of a write leaves the file as it was, and no temporary file."""
