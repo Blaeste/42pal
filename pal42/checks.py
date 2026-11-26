@@ -70,7 +70,8 @@ def _symbols(files, nm, option, kind=None):
 	name is its kind. kind keeps only one kind; the @version is dropped.
 	"""
 	try:
-		process = subprocess.run([nm, option, *map(str, files)], capture_output=True, text=True)
+		process = subprocess.run([nm, option, *map(str, files)], capture_output=True, text=True,
+			errors="replace")
 	except FileNotFoundError:
 		return None
 	names = set()
@@ -103,7 +104,8 @@ def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 			str(program), *test.args,
 		]
 		try:
-			result = run_command(argv, test.stdin, timeout)
+			# In the program's work folder, like its runs without valgrind.
+			result = run_command(argv, test.stdin, timeout, cwd=Path(program).parent)
 		except FileNotFoundError:
 			return None
 		if result.exit_code != VALGRIND_ERROR:
@@ -127,12 +129,13 @@ def python_violations(sources, allowed_imports=(), forbidden_calls=()):
 	forbidden_calls, as a function (sorted(x)) or as a method (x.sort()),
 	and of __import__, exec, eval or compile. The source is read, not run:
 	comments and strings do not count. The sources must parse (the runner
-	checked their syntax first).
+	checked their syntax first). They are parsed from their bytes, like
+	python3 does: a coding line (# -*- coding: latin-1 -*-) is honored.
 	"""
 	allowed = set(allowed_imports) | ALWAYS_IMPORTABLE
 	found = set()
 	for source in sources:
-		tree = ast.parse(Path(source).read_text(encoding="utf-8"))
+		tree = ast.parse(Path(source).read_bytes())
 		for node in ast.walk(tree):
 			if isinstance(node, ast.Import):
 				found.update(f"import {alias.name}" for alias in node.names

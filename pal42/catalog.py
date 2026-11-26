@@ -41,7 +41,8 @@ class Catalog:
 		exam finds its subject again.
 		"""
 		name, _, seed = variant_id.partition("#")
-		if name not in self.exercises or not seed.isdigit():
+		# ASCII digits only: "²" passes str.isdigit(), then int() refuses it.
+		if name not in self.exercises or not (seed.isascii() and seed.isdigit()):
 			return None
 		return draw(self.exercises[name], int(seed))
 

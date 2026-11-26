@@ -48,7 +48,9 @@ class CRunner:
 		output = ""
 		for number, step in enumerate(steps):
 			try:
-				process = subprocess.run(step, cwd=workdir, capture_output=True, text=True)
+				# errors="replace": gcc echoes the source's own bytes in its errors,
+				# not always UTF-8 (a comment in latin-1...).
+				process = subprocess.run(step, cwd=workdir, capture_output=True, text=True, errors="replace")
 			# The command of an exam may name a compiler this machine lacks.
 			except FileNotFoundError:
 				return CompileResult(False, t("compiler not found: {name}", name=self.command[0]), None)
@@ -60,8 +62,12 @@ class CRunner:
 		return CompileResult(True, output, workdir / name, objects)
 
 	def run(self, program, test, max_output=MAX_OUTPUT):
-		"""Run the compiled `program` on `test`: its arguments and standard input."""
-		return run_command([str(program), *test.args], test.stdin, self.timeout, max_output)
+		"""Run the compiled `program` on `test`: its arguments and standard input.
+
+		It runs in its work folder: a file it writes is removed with that folder.
+		"""
+		return run_command([str(program), *test.args], test.stdin, self.timeout, max_output,
+			cwd=Path(program).parent)
 
 def _copy_into(files, workdir):
 	"""Copy `files` into workdir (unless already there) and return their names."""

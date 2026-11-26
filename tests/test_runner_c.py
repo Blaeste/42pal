@@ -105,6 +105,13 @@ class TestCompile(unittest.TestCase):
 		self.assertIn("not found", result.output)
 		self.assertIn("no_such_cc_42pal", result.output)
 
+	def test_a_byte_that_is_not_utf8_in_the_errors_is_shown_not_a_crash(self):
+		"""gcc echoes the source's own bytes in its errors: é in latin-1 is the byte 0xE9."""
+		compiler = fake_tool(self.work.parent, "cc_42pal", r"printf 'bad.c:1:7: error: caf\351\n' >&2; exit 1")
+		result = CRunner((str(compiler),)).compile([self.write("bad.c", HELLO)], self.work, "bad")
+		self.assertFalse(result.ok)
+		self.assertIn("bad.c:1:7: error: caf\ufffd", result.output)
+
 	def test_source_already_in_the_work_folder_compiles(self):
 		"""No copy is needed when the file is already in the work folder."""
 		source = self.work / "hello.c"
@@ -192,6 +199,17 @@ int	main(void)
 }
 """
 
+# Writes a file where it runs: in its work folder, not where 42pal was started.
+WRITE_A_FILE = r"""#include <fcntl.h>
+#include <unistd.h>
+
+int	main(void)
+{
+	close(open("written_by_the_student", O_CREAT | O_WRONLY, 0644));
+	return (0);
+}
+"""
+
 class TestRun(unittest.TestCase):
 	"""CRunner.run(program, test) runs the student's program on one test."""
 
@@ -254,11 +272,26 @@ class TestRun(unittest.TestCase):
 		self.assertFalse(result.timed_out)
 		self.assertTrue(gone_within(child, seconds=2), f"the child {child} is still running")
 
+	def test_the_program_runs_in_its_work_folder(self):
+		"""A file the program writes lands in its work folder, not where 42pal was started."""
+		program = self.build(WRITE_A_FILE)
+		self.addCleanup(Path("written_by_the_student").unlink, missing_ok=True)
+		self.assertEqual(CRunner().run(program, TestCase()).exit_code, 0)
+		self.assertTrue((program.parent / "written_by_the_student").is_file())
+		self.assertFalse(Path("written_by_the_student").exists())
+
 	def test_endless_output_is_cut(self):
 		"""Printing forever fills no memory: stopped past the size limit."""
 		result = CRunner().run(self.build(ENDLESS_OUTPUT), TestCase(), max_output=10_000)
 		self.assertEqual(result.signal, "SIGXFSZ")
 		self.assertEqual(len(result.stdout), 10_000)
+
+def fake_tool(folder, name, script):
+	"""A shell script named `name` in `folder` that runs `script`: a fake compiler, nm..."""
+	path = Path(folder) / name
+	path.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+	path.chmod(0o755)
+	return path
 
 def stop_if_alive(pid):
 	"""Kill `pid` if it still exists (cleanup after a failed test)."""

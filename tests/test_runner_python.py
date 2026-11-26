@@ -18,6 +18,7 @@ from pal42.runners.c import CRunner
 from pal42.runners.python import PythonRunner
 from pal42.subject import render
 from pal42.variant import Variant
+from tests.test_runner_c import fake_tool
 from tests.helpers import make_exercise
 
 PYTHON = (sys.executable,)
@@ -73,6 +74,21 @@ class TestPythonRunner(Folders):
 		runner = PythonRunner(PYTHON, timeout=0.5)
 		result = runner.compile([source], self.work, "loop")
 		self.assertTrue(runner.run(result.binary, TestCase()).timed_out)
+
+	def test_the_file_runs_in_its_work_folder(self):
+		"""A file the student's code writes lands in the work folder, not where 42pal was started."""
+		source = self.write("writer.py", "open('written_by_the_student', 'w').close()\n")
+		result = PythonRunner(PYTHON).compile([source], self.work, "writer")
+		self.addCleanup(Path("written_by_the_student").unlink, missing_ok=True)
+		self.assertEqual(PythonRunner(PYTHON).run(result.binary, TestCase()).exit_code, 0)
+		self.assertTrue((self.work / "written_by_the_student").is_file())
+		self.assertFalse(Path("written_by_the_student").exists())
+
+	def test_a_byte_that_is_not_utf8_from_the_interpreter_is_shown_not_a_crash(self):
+		python = fake_tool(self.tmp.name, "python_42pal", r"printf 'File \"bad.py\": caf\351\n' >&2; exit 1")
+		result = PythonRunner((str(python),)).compile([self.write("bad.py", "x = 1\n")], self.work, "bad")
+		self.assertFalse(result.ok)
+		self.assertIn("caf\ufffd", result.output)
 
 	def test_the_command_line_shown_in_a_trace(self):
 		self.assertEqual(PythonRunner(("python3",)).command_line(["a.py"], "a"),
@@ -169,6 +185,12 @@ class TestViolations(Folders):
 			"# sorted() in a comment does not count\ns = 'sorted()'\n")
 		self.assertEqual(python_violations([source], forbidden_calls=("sorted", "sort")),
 			["sort()", "sorted()"])
+
+	def test_a_file_in_latin1_with_its_coding_line(self):
+		"""The coding line of the file is honored, like python3 does (PEP 263)."""
+		source = self.rendu / "a.py"
+		source.write_bytes("# -*- coding: latin-1 -*-\nimport os\nprint('café')\n".encode("latin-1"))
+		self.assertEqual(python_violations([source]), ["import os"])
 
 	def test_dunder_import_eval_and_exec_count_as_imports(self):
 		source = self.write("a.py", "os = __import__('os')\nexec('import sys')\n")
