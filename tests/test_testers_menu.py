@@ -22,8 +22,17 @@ from pal42.cli.tui import FolderScreen, MenuScreen, TesterScreen
 from pal42.cli.workspace import Workspace
 from rich.console import Console
 from tests.test_cli import ECHO_CATALOG, ECHO_THEMES, FakeClock, Script
-from tests.test_testers import fake_tester, new_tag, results
+from tests.test_testers import DefaultState, fake_tester, new_tag, results
 from tests.test_tui import FullScreenTest, log_text, screen_test
+
+# Never the real ~/.42pal: a test that forgets its settings_file or its testers root fails loudly (tests/test_testers.py).
+DEFAULT_STATE = DefaultState()
+
+def setUpModule():
+	DEFAULT_STATE.start()
+
+def tearDownModule():
+	DEFAULT_STATE.stop()
 
 # The first menu with the catalog of the tests: 1 the students, 2 Practice,
 # 3 Testers, 4 Settings, 5 Quit. The menu of the testers: 1 libfterator, 2 Back.
@@ -515,6 +524,30 @@ class TestLive(FullScreenTest, TestersTestCase):
 					break
 			self.assertIn("✗ KO  subject 1/2 · tests 3/4", log_text(screen))
 
+	@screen_test
+	async def test_odd_values_end_in_a_report_never_a_crash(self):
+		"""Values of every type, a NUL in the log and in the texts, no title to the error: a report on the screen."""
+		def run(tester, project, on_progress):
+			data = results(conformity=[{"key": 1, "group": None, "label": 5, "status": "KO", "detail": ["x"]}],
+				tests=[{"name": "a\x00b/c", "status": 3, "detail": "x\x00y"}], notes=[1, None], error={"title": ""},
+				suites=[{"key": "a", "tests": True, "levels": [{"key": "y", "under": 0}]}, "x"])
+			return replace(testers.parse(data, tester), log="/tmp/a\x00b.log")
+
+		app = self.exam_app()
+		async with app.run_test(size=(100, 40)) as pilot:
+			await self.login(pilot)
+			screen = TesterScreen(self.tester, self.project, run)
+			app.push_screen(screen)
+			for _ in range(100):
+				await pilot.pause(0.05)
+				if not screen.busy:
+					break
+			self.assertFalse(screen.busy)
+			text = log_text(screen)
+			self.assertIn("✗ libfterator stopped before the end.", text)
+			self.assertIn("['x']", text)
+			self.assertIn("Full log:", text)
+
 # The suites as a tester like Linerator names and draws them.
 GNL_SUITES = [
 	{"key": "buffer_1", "name": "BUFFER_SIZE=1", "group": "BUFFER_SIZE", "label": "1", "tests": 3},
@@ -582,6 +615,20 @@ class TestTheBenchmarksOfATester(unittest.TestCase):
 		self.assertIn(" 100 numbers   good", lines)
 		self.assertIn(" excellent <700 · good <1500 · pass <2000", lines)
 		self.assertIn("waiting…", display.tester_panel([BENCH_ROW], {}).plain)
+
+	def test_levels_of_any_limit_are_drawn(self):
+		"""A level under 0 or below, levels in any order, runs of 0 or fewer operations: drawn, never a crash."""
+		from pal42.cli import display
+		tests = [{"name": f"bench_100/run_{ops}", "status": "PASS", "detail": "", "ms": 1, "ops": ops}
+			for ops in (0, 5, -3, 50)]
+		for levels in ([{"key": "zero", "under": 0}], [{"key": "below", "under": -5}],
+				[{"key": "a", "under": 0}, {"key": "b", "under": 10}], [{"key": "b", "under": 10}, {"key": "a", "under": 1}]):
+			with self.subTest(levels=levels):
+				report = testers.parse(results(conformity=[], tests=tests, suites=[{**BENCH_ROW, "levels": levels}]),
+					testers.find("pushterator"))
+				done = {"bench_100": [(True, test.ops) for test in report.tests]}
+				self.assertIn("100 numbers", display.tester_panel(report.suites, done).plain)
+				self.assertIn("100:", self.text(display.tester_report(report, testers.find("pushterator"), Path("/tmp/p"))))
 
 class TestTheSuitesOfATester(FullScreenTest, TestersTestCase):
 	"""A tester that names and draws its suites: 42pal shows the same names and the same panel as the tester."""
@@ -760,6 +807,12 @@ class TestTheProgressText(unittest.TestCase):
 		self.assertIn("0 KO", text)
 		self.assertIn("━", text)
 
+	def test_the_bar_stays_its_width(self):
+		from pal42.cli import display
+		for done, total in ((0, 0), (3, -1), (5, 2), (-1, 4), (2, 4)):
+			with self.subTest(done=done, total=total):
+				self.assertEqual(len(display.progress_bar(done, total, width=10)), 10)
+
 class TestTheCompletionOfAFolder(unittest.TestCase):
 
 	def test_the_folders_that_start_with_what_is_typed(self):
@@ -819,6 +872,7 @@ class TestTheVisualizerOfATester(FullScreenTest, TestersTestCase):
 		self.tester = replace(self.tester, visualizer=())
 		app = self.exam_app()
 		self.configure(app.shell, self.tester)
+		app.settings_file = self.settings
 		commands = []
 		app.run_in_terminal = commands.append
 		async with app.run_test(size=(100, 40)) as pilot:
@@ -903,6 +957,71 @@ class TestTheReportOfATester(unittest.TestCase):
 			{"key": "b", "name": "b", "group": "", "label": "b", "tests": 0}])
 		self.assertEqual(testers.suites_of({"suites": "nonsense"}), [])
 		self.assertEqual(testers.suites_of({}), [])
+
+	def test_an_error_with_the_results_before_it(self):
+		"""A tester stopped before the end: its error as it says it, then the results it gave (never "could not run")."""
+		libfterator = testers.find("libfterator")
+		data = results(conformity=[], tests=results()["tests"][:2], error={
+			"title": "The tests stopped before the end: 2 result(s) for 10 test(s).",
+			"detail": "The test runner: killed by SIGKILL."})
+		text = self.text(testers.parse(data, libfterator), libfterator)
+		self.assertIn("✗ The tests stopped before the end: 2 result(s) for 10 test(s).", text)
+		self.assertIn("killed by SIGKILL", text)
+		self.assertIn("ft_isalpha", text)
+		self.assertNotIn("could not run", text)
+
+	def test_an_error_of_42pal_as_it_is(self):
+		libfterator = testers.find("libfterator")
+		text = self.text(testers.failed("libfterator gave no results.", "boom"), libfterator)
+		self.assertIn("✗ libfterator gave no results.", text)
+
+	def test_odd_values_are_shown(self):
+		"""Results of format 1 with values of every type: shown as texts, never a crash."""
+		libfterator = testers.find("libfterator")
+		data = results(conformity=[{"key": 1, "group": None, "label": 5, "status": "KO", "detail": ["x"]}],
+			tests=[{"name": None, "status": 3, "detail": None}, {"name": "a/b", "status": "FAIL", "ops": "12"}],
+			notes=[1, None], log=5, suites=[{"key": "a", "tests": True, "levels": [{"key": "y", "under": 0}]}, "x"])
+		text = self.text(testers.parse(data, libfterator), libfterator)
+		self.assertIn("['x']", text)
+		self.assertIn("✗ KO", text)
+
+	def test_a_log_that_is_no_path_is_shown_without_a_link(self):
+		"""A NUL in the path of the log, a loop of links: the path as it is, never a crash."""
+		libfterator = testers.find("libfterator")
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		loop = Path(folder.name)
+		(loop / "a").symlink_to(loop / "b")
+		(loop / "b").symlink_to(loop / "a")
+		report = testers.parse(results(tests=[{"name": "a\x00b/c", "status": "FAIL", "detail": "x\x00y"}]), libfterator)
+		for log, shown in (("a\x00b.log", "b.log"), (str(loop / "a" / "out.log"), "a/out.log")):
+			with self.subTest(log=log):
+				text = self.text(replace(report, log=log), libfterator)
+				self.assertIn("Full log:", text)
+				self.assertIn(shown, text)
+
+	def test_a_lone_surrogate_on_a_strict_terminal(self):
+		"""The terminal of the shell writes UTF-8 strictly: a surrogate of the JSON ("caf\\udce9") never reaches it."""
+		from pal42.cli import display
+		libfterator = testers.find("libfterator")
+		data = json.loads(json.dumps(results(error={"title": "stopped at caf\udce9.c"}, log="/tmp/caf\udce9.log",
+			conformity=[{"key": "k", "group": "G", "label": "caf\udce9.c", "status": "KO", "detail": "caf\udce9"}])))
+		event = testers._event(json.dumps({"event": "check", "group": "G", "label": "caf\udce9.h", "status": "KO"}))
+		live, _ = display.tester_live_lines(libfterator, testers.Progress().update(event), None)
+		stream = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="strict")
+		console = Console(file=stream, width=100, color_system=None)
+		for line in live + display.tester_report(testers.parse(data, libfterator), libfterator, Path("/tmp/p")):
+			console.print(line)
+		stream.flush()
+		text = stream.buffer.getvalue().decode("utf-8")
+		for shown in ("caf?.h", "✗ stopped at caf?.c", "caf?.c", "Full log: /tmp/caf?.log"):
+			self.assertIn(shown, text)
+
+	def test_an_error_without_a_title(self):
+		libfterator = testers.find("libfterator")
+		text = self.text(testers.parse({"format": 1, "error": {"title": ""}}, libfterator), libfterator)
+		self.assertIn("✗ libfterator stopped before the end.", text)
+		self.assertNotIn("✗ \n", text)
 
 	def test_different_failures_each_shown(self):
 		tests = [{"name": f"size_5/case_{n}", "status": "FAIL", "detail": f"not sorted {n}", "ms": 0} for n in range(3)]

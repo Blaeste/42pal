@@ -4,15 +4,51 @@ No network: the tester cloned is a fake one, in a git repository made in a
 temporary folder (docs/plans/testers.md).
 """
 
+import gc
 import json
 import os
 import subprocess
 import tempfile
+import time
 import unittest
-from dataclasses import replace
+import warnings
+from dataclasses import asdict, replace
 from pathlib import Path
+from unittest import mock
 
-from pal42 import testers
+from pal42 import settings, testers
+
+class DefaultState:
+	"""The settings file and the testers folder of 42pal moved to a temporary folder, for a module of tests.
+
+	Each test gives its own (settings_file, root): one that forgets writes
+	here, never in the real ~/.42pal, and the module fails loudly at its end.
+	"""
+
+	def start(self):
+		self.folder = tempfile.TemporaryDirectory(prefix="42pal-default-state-")
+		root = Path(self.folder.name)
+		self.patches = [mock.patch.object(settings, "SETTINGS_FILE", root / "settings.json"),
+			mock.patch.object(testers, "TESTERS_DIR", root / "testers")]
+		for patch in self.patches:
+			patch.start()
+
+	def stop(self):
+		for patch in self.patches:
+			patch.stop()
+		written = sorted(path.name for path in Path(self.folder.name).iterdir())
+		self.folder.cleanup()
+		if written:
+			raise AssertionError(f"a test wrote the default state of 42pal ({', '.join(written)}), the real one "
+				"outside the tests: give it its own settings_file and testers root")
+
+DEFAULT_STATE = DefaultState()
+
+def setUpModule():
+	DEFAULT_STATE.start()
+
+def tearDownModule():
+	DEFAULT_STATE.stop()
 
 # The fake tester: it gives back the results written in the project
 # (result.json), with the language it was asked for, and prints a line.
@@ -49,6 +85,52 @@ Path(args[args.index("--json") + 1]).write_text(json.dumps(data))
 sys.exit(1)
 """
 
+# A tester that starts a child keeping its output open, long after it; it hangs when the project has a file hang.
+LINGERING = """#!/usr/bin/env python3
+import json, subprocess, sys, time
+from pathlib import Path
+args = sys.argv[1:]
+project = Path(args[0])
+child = subprocess.Popen(["sleep", "60"])
+(project / "child.pid").write_text(str(child.pid))
+print(json.dumps({"event": "start"}), flush=True)
+if (project / "hang").exists():
+	time.sleep(60)
+Path(args[args.index("--json") + 1]).write_text((project / "result.json").read_text())
+"""
+
+# A tester whose output is garbage and events of every wrong shape, then good results.
+GARBAGE = """#!/usr/bin/env python3
+import sys
+from pathlib import Path
+args = sys.argv[1:]
+for line in ("{", "[1, 2]", "null", '{"event": 5}', '{"event": "plan", "tests": "many", "suites": "x"}',
+		'{"event": "step", "step": ["a"]}', '{"event": "check", "label": 5, "status": null}',
+		'{"event": "test", "name": null, "status": [], "ops": "x"}', '{"event": "plan", "tests": -1}', "plain text"):
+	print(line, flush=True)
+Path(args[args.index("--json") + 1]).write_text((Path(args[0]) / "result.json").read_text())
+"""
+
+# A tester that writes the bytes of the project's result.raw as its results, whatever they are.
+RAW = """#!/usr/bin/env python3
+import sys
+from pathlib import Path
+args = sys.argv[1:]
+print("terminal output of the fake tester")
+Path(args[args.index("--json") + 1]).write_bytes((Path(args[0]) / "result.raw").read_bytes())
+"""
+
+def alive(pid):
+	"""True while the process `pid` runs: one that ended (a zombie not waited for yet) does not count."""
+	try:
+		os.kill(pid, 0)
+	except (ProcessLookupError, PermissionError):
+		return False
+	try:
+		return Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[-1][:1] != "Z"
+	except OSError:
+		return True
+
 def git(folder, *args):
 	return subprocess.run(["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t", *args],
 		capture_output=True, text=True, check=True).stdout.strip()
@@ -76,19 +158,20 @@ def results(**fields):
 	data.update(fields)
 	return data
 
-def fake_tester(folder, shell=False):
+def fake_tester(folder, shell=False, script=LAUNCHER):
 	"""The fake tester in a git repository in `folder`, tagged v9.9.9; return (tester, repository).
 
 	shell: its launcher is a shell script (like the one of pushterator), not a Python one.
+	script: the Python program of the tester.
 	"""
 	repo = Path(folder) / "repo"
 	repo.mkdir()
 	launcher = repo / "libfterator"
 	if shell:
-		(repo / "fake.py").write_text(LAUNCHER)
+		(repo / "fake.py").write_text(script)
 		launcher.write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/fake.py" "$@"\n')
 	else:
-		launcher.write_text(LAUNCHER)
+		launcher.write_text(script)
 	launcher.chmod(0o755)
 	git(repo, "init", "-q")
 	git(repo, "add", ".")
@@ -274,6 +357,27 @@ class TestRun(TesterTestCase):
 		self.assertIn("no results", title)
 		self.assertIn("boom", detail)
 
+	def test_results_42pal_cannot_read_say_why(self):
+		"""A results file that is there but not JSON 42pal can read: said so, with the error of the JSON."""
+		(self.tmp / "raw").mkdir()
+		tester, _ = fake_tester(self.tmp / "raw", script=RAW)
+		ok, why = testers.install(tester, self.root, environ={})
+		self.assertTrue(ok, why)
+		cases = {"not JSON": (b"{not json", "Expecting property name"),
+			"empty": (b"", "Expecting value"),
+			"a number of 5000 digits": (b'{"format": 1, "seed": ' + b"9" * 5000 + b"}", "5000 digits"),
+			"not UTF-8": (b'{"format": 1, "log": "\xff"}', "utf-8"),
+			"nested too deep": (b"[" * 100000, "recursion")}
+		for name, (raw, error) in cases.items():
+			with self.subTest(name):
+				(self.project / "result.raw").write_bytes(raw)
+				report = testers.run(tester, self.project, "en", self.root)
+				self.assertEqual(report.error[0], "libfterator gave results 42pal cannot read.")
+				self.assertIn(error, report.error[1])
+				# What the tester printed comes after: a traceback says why its results are broken.
+				self.assertTrue(report.error[1].endswith("terminal output of the fake tester"), report.error[1])
+				self.assertFalse(report.passed)
+
 	def test_a_format_42pal_does_not_know(self):
 		report = self.run_tester(results(format=99))
 		self.assertIn("format 99", report.error[0])
@@ -354,6 +458,225 @@ class TestRun(TesterTestCase):
 	def test_not_installed(self):
 		report = testers.run(self.tester, self.project, "en", self.root)
 		self.assertIn("not installed", report.error[0])
+
+	def test_results_of_a_wrong_shape_are_an_error(self):
+		report = self.run_tester(results(tests=5))
+		self.assertIn("libfterator gave results 42pal cannot read.", report.error[0])
+		self.assertIn('"tests" is not a list.', report.error[1])
+		self.assertFalse(report.passed)
+
+	def test_garbage_and_events_of_any_shape_while_it_streams(self):
+		(self.tmp / "garbage").mkdir()
+		tester, _ = fake_tester(self.tmp / "garbage", script=GARBAGE)
+		(self.project / "result.json").write_text(json.dumps(results()))
+		ok, why = testers.install(tester, self.root, environ={})
+		self.assertTrue(ok, why)
+		seen = []
+		report = testers.run(tester, self.project, "en", self.root, on_progress=lambda progress, item: seen.append(
+			(progress.step, progress.tests_total, item)))
+		self.assertIsNone(report.error)
+		self.assertEqual(report.test_score, (3, 4))
+		self.assertTrue(all(isinstance(step, str) and isinstance(total, int) for step, total, _ in seen))
+		self.assertEqual([item.status for _, _, item in seen if item is not None], ["", "[]"])
+		self.assertIn("plain text", report.output)
+
+	def test_a_failure_in_42pal_while_it_runs_is_an_error(self):
+		(self.project / "result.json").write_text(json.dumps(results()))
+		self.install()
+
+		def broken(progress, item):
+			raise RuntimeError("the screen is gone")
+
+		report = testers.run(self.tester, self.project, "en", self.root, on_progress=broken)
+		self.assertIn("libfterator failed in an unexpected way.", report.error[0])
+		self.assertIn("the screen is gone", report.error[1])
+
+	def test_no_file_left_open(self):
+		(self.project / "result.json").write_text(json.dumps(results()))
+		self.install()
+		with warnings.catch_warnings(record=True) as caught:
+			warnings.simplefilter("always")
+			for on_progress in (None, lambda progress, item: None):
+				testers.run(self.tester, self.project, "en", self.root, on_progress=on_progress)
+			gc.collect()
+		self.assertEqual([str(warning.message) for warning in caught if warning.category is ResourceWarning], [])
+
+class TestTheProcessesOfATester(TesterTestCase):
+	"""A tester runs in a session of its own: when it ends, takes too long or 42pal fails, nothing it started is left."""
+
+	def setUp(self):
+		super().setUp()
+		(self.tmp / "lingering").mkdir()
+		self.tester, _ = fake_tester(self.tmp / "lingering", script=LINGERING)
+		(self.project / "result.json").write_text(json.dumps(results()))
+		self.install()
+
+	def timed_run(self, **options):
+		start = time.monotonic()
+		report = testers.run(self.tester, self.project, "en", self.root, **options)
+		return report, time.monotonic() - start
+
+	def assertChildGone(self):
+		pid = int((self.project / "child.pid").read_text())
+		for _ in range(100):
+			if not alive(pid):
+				return
+			time.sleep(0.02)
+		self.fail(f"the child {pid} of the tester still runs")
+
+	def test_a_tester_that_takes_too_long_is_stopped_with_what_it_started(self):
+		(self.project / "hang").write_text("")
+		for on_progress in (None, lambda progress, item: None):
+			with self.subTest(streams=on_progress is not None):
+				report, seconds = self.timed_run(timeout=2, on_progress=on_progress)
+				self.assertIn("libfterator took more than 2 s.", report.error[0])
+				self.assertLess(seconds, 3.5)
+				self.assertChildGone()
+
+	def test_what_a_tester_leaves_running_is_stopped_when_it_ends(self):
+		for on_progress in (None, lambda progress, item: None):
+			with self.subTest(streams=on_progress is not None):
+				report, seconds = self.timed_run(timeout=30, on_progress=on_progress)
+				self.assertIsNone(report.error)
+				self.assertEqual(report.test_score, (3, 4))
+				self.assertLess(seconds, 5)
+				self.assertChildGone()
+
+	def test_a_failure_in_42pal_stops_the_tester_too(self):
+		(self.project / "hang").write_text("")
+		calls = []
+
+		def broken(progress, item):
+			calls.append(item)
+			# The first call comes before the tester starts; the second one after its first event.
+			if len(calls) == 2:
+				raise RuntimeError("the screen is gone")
+
+		report, seconds = self.timed_run(timeout=30, on_progress=broken)
+		self.assertIn("the screen is gone", report.error[1])
+		self.assertLess(seconds, 5)
+		self.assertChildGone()
+
+# Results whose shape is not the one of format 1: each one is an error, never an exception.
+MALFORMED = [
+	("a list", [1, 2]),
+	("a string", "results"),
+	("null", None),
+	("a number", 42),
+	("conformity not a list", {"format": 1, "conformity": {"files.layout": "OK"}}),
+	("conformity of strings", {"format": 1, "conformity": ["oops"]}),
+	("a check that is null", {"format": 1, "conformity": [None]}),
+	("tests not a list", {"format": 1, "tests": 5}),
+	("tests a string", {"format": 1, "tests": "PASS"}),
+	("a test that is a list", {"format": 1, "tests": [["strlen/basic", "PASS"]]}),
+	("notes not a list", {"format": 1, "notes": "abc"}),
+	("error a string", {"format": 1, "error": "boom"}),
+	("error a list", {"format": 1, "error": ["boom"]}),
+	("suites not a list", {"format": 1, "suites": {"key": "a"}}),
+]
+
+class TestResultsOfAnyShape(unittest.TestCase):
+	"""The JSON of a tester is read without trusting it: a wrong shape is said, never a crash of 42pal."""
+
+	tester = testers.find("libfterator")
+
+	def test_a_wrong_shape_is_an_error(self):
+		for name, data in MALFORMED:
+			with self.subTest(name):
+				report = testers.parse(data, self.tester)
+				self.assertEqual(report.error[0], "libfterator gave results 42pal cannot read.")
+				self.assertTrue(report.error[1])
+				self.assertFalse(report.passed)
+
+	def test_a_format_unknown_is_still_an_update_to_do(self):
+		self.assertIn("format 2: update 42pal", testers.parse({"format": 2}, self.tester).error[0])
+		self.assertIn("cannot read", testers.parse(["format", 2], self.tester).error[0])
+
+	def test_odd_values_are_read_as_text(self):
+		data = results(conformity=[{"key": 1, "group": None, "label": 5, "status": "OK", "detail": ["x"]}],
+			tests=[{"name": None, "status": 3, "detail": None, "ops": "12"}, {"name": "a/b", "status": "PASS", "ops": True}],
+			log=5, lang=["en"], notes=[1, None], error={"title": 7},
+			suites=[{"key": "a", "tests": True, "levels": [{"key": "x", "under": True}, "nonsense", {"key": "y", "under": 0}]},
+				"nonsense"])
+		report = testers.parse(data, self.tester)
+		check = report.checks[0]
+		self.assertEqual((check.key, check.group, check.label, check.status, check.detail), ("1", "", "5", "OK", "['x']"))
+		self.assertEqual([(test.name, test.status, test.detail, test.ops) for test in report.tests],
+			[("", "3", "", None), ("a/b", "PASS", "", None)])
+		self.assertEqual((report.log, report.lang, report.notes, report.error), (None, "en", ["1"], ("7", "")))
+		self.assertEqual(report.suites, [{"key": "a", "name": "a", "group": "", "label": "a", "tests": 0,
+			"levels": [{"key": "y", "name": "y", "under": 0}], "unit": "", "short": "a"}])
+
+	def test_a_log_kept_only_when_it_can_be_a_path(self):
+		for log in (5, "", "a\x00b", ["/tmp/a.log"], None):
+			with self.subTest(log=log):
+				self.assertIsNone(testers.parse(results(log=log), self.tester).log)
+		self.assertEqual(testers.parse(results(log="/tmp/a b.log"), self.tester).log, "/tmp/a b.log")
+
+	def test_an_error_without_a_title_still_says_the_tester_stopped(self):
+		for error in ({"title": ""}, {"title": "  ", "detail": "killed"}, {"title": None}, {"detail": "killed"}):
+			with self.subTest(error=error):
+				report = testers.parse({"format": 1, "error": error}, self.tester)
+				self.assertEqual(report.error[0], "libfterator stopped before the end.")
+				self.assertEqual(report.error[1], error.get("detail", ""))
+				self.assertFalse(report.passed)
+
+	def test_a_lone_surrogate_becomes_a_question_mark(self):
+		"""A file name decoded with surrogateescape then written in JSON ("caf\\udce9.c"): never a text UTF-8 cannot write."""
+		data = json.loads(json.dumps(results(
+			conformity=[{"key": "caf\udce9", "group": "caf\udce9", "label": "caf\udce9.c", "status": "KO\udce9",
+				"detail": "caf\udce9"}],
+			tests=[{"name": "caf\udce9/c", "status": "FAIL", "detail": "caf\udce9"}], notes=["caf\udce9"],
+			error={"title": "stopped at caf\udce9.c", "detail": "caf\udce9"}, log="/tmp/caf\udce9.log", lang="caf\udce9",
+			suites=[{"key": "caf\udce9", "name": "caf\udce9", "group": "caf\udce9", "unit": "caf\udce9",
+				"levels": [{"key": "caf\udce9", "name": "caf\udce9", "under": 5}]}])))
+		self.assertIn("\udce9", data["error"]["title"])
+		report = testers.parse(data, self.tester)
+		# Every text of the report can be written in UTF-8.
+		json.dumps(asdict(replace(report, data=None)), ensure_ascii=False).encode("utf-8")
+		self.assertEqual((report.checks[0].label, report.error[0], report.log), ("caf?.c", "stopped at caf?.c", "/tmp/caf?.log"))
+		# The suite and its tests still go together.
+		self.assertEqual((report.names, report.tests[0].function), ({"caf?": "caf?"}, "caf?"))
+		testers.parse({"format": "caf\udce9"}, self.tester).error[0].encode("utf-8")
+
+	def test_nothing_in_the_results_is_still_no_error(self):
+		"""{"format": 1} alone, as before: no error, nothing tested."""
+		report = testers.parse({"format": 1}, self.tester)
+		self.assertIsNone(report.error)
+		self.assertEqual((report.checks, report.tests), ([], []))
+
+class TestEventsOfAnyShape(unittest.TestCase):
+	"""The events of --stream are read without trusting them either."""
+
+	def test_the_progress_keeps_its_types(self):
+		progress = testers.Progress()
+		events = (None, [], "plan", 5, {}, {"event": None}, {"event": 5}, {"event": "plan", "tests": "many"},
+			{"event": "plan", "tests": True}, {"event": "plan", "tests": -3}, {"event": "plan", "tests": 2.5},
+			{"event": "plan", "suites": "x"}, {"event": "plan", "suites": [1, {"key": 2}]}, {"event": "step", "step": ["a"]},
+			{"event": "step"}, {"event": "check", "label": 5, "status": None},
+			{"event": "test", "name": None, "status": [], "detail": 3, "ops": "x"})
+		for event in events:
+			with self.subTest(event=event):
+				progress.update(event)
+		self.assertEqual((progress.step, progress.tests_total, progress.tests_done, progress.suites), ("", 0, 1, []))
+		self.assertEqual([(check.label, check.status) for check in progress.checks], [("5", "")])
+		self.assertEqual([(test.name, test.status, test.detail) for test in progress.bad], [("", "[]", "3")])
+
+	def test_a_line_is_an_event_only_when_it_is_an_object_with_an_event(self):
+		lines = ["{", "{}", "[1]", "null", '{"event": "x"', '{"no": "event"}', ' {"event": "x"}', "plain"]
+		self.assertEqual([testers._event(line) for line in lines], [None] * len(lines))
+		self.assertEqual(testers._event('{"event": "x", "n": 1}\n'), {"event": "x", "n": 1})
+		# Nested too deep for Python: skipped like any other line that is no event.
+		self.assertIsNone(testers._event('{"event": ' + "[" * 100000 + "\n"))
+
+	def test_a_lone_surrogate_in_an_event_becomes_a_question_mark(self):
+		progress = testers.Progress()
+		for event in ({"event": "step", "step": "caf\udce9"}, {"event": "plan", "tests": 1, "suites": [{"key": "caf\udce9"}]},
+				{"event": "check", "group": "caf\udce9", "label": "caf\udce9", "status": "KO", "detail": "caf\udce9"},
+				{"event": "test", "name": "caf\udce9/c", "status": "FAIL\udce9", "detail": "caf\udce9"}):
+			progress.update(testers._event(json.dumps(event)))
+		json.dumps(asdict(progress), ensure_ascii=False).encode("utf-8")
+		self.assertEqual((progress.checks[0].label, progress.bad[0].name, list(progress.results)), ("caf?", "caf?/c", ["caf?"]))
 
 class TestTheMarker(unittest.TestCase):
 	"""A folder is a project of the tester when it has its marker file (with its text, when there is one)."""

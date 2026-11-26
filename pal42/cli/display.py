@@ -26,6 +26,13 @@ def short_path(path):
 		return "~/" + path.relative_to(home).as_posix()
 	return path.as_posix()
 
+def file_uri(path):
+	"""The file:// address of `path`, or None when it has none (a NUL in it, a loop of links...)."""
+	try:
+		return Path(path).resolve().as_uri()
+	except (ValueError, OSError, RuntimeError):
+		return None
+
 def path_link(path, end=""):
 	"""A path the terminal opens when it is clicked: [link=file://...]~/path[/link]."""
 	return f"[link={Path(path).resolve().as_uri()}]{escape(short_path(path))}{end}[/link]"
@@ -468,8 +475,9 @@ def tester_report(report, tester, project):
 	head.append(f" · {short_path(project)}", style="dim")
 	lines = [head]
 	if report.error is not None:
+		# As the tester (or 42pal) says it: the tests may not have run, or stopped before the end.
 		title, detail = report.error
-		lines.append(Text("✗ " + t("The tests could not run: {why}", why=title), style="bold red"))
+		lines.append(Text("✗ " + title, style="bold red"))
 		if detail:
 			lines.append(Panel(Text(detail), border_style="red"))
 	if report.checks:
@@ -543,7 +551,9 @@ def tester_report(report, tester, project):
 	lines.append(tester_verdict(report))
 	if report.log:
 		log = Text(t("Full log:") + " ", style="dim")
-		log.append(short_path(report.log), style=f"link {Path(report.log).resolve().as_uri()}")
+		# The path as it is when it has no address: the log of a tester is never a crash of 42pal.
+		uri = file_uri(report.log)
+		log.append(short_path(report.log), style=f"link {uri}" if uri else "")
 		lines.append(log)
 	lines.append(Text("\n" + t(DISCLAIMER), style="dim italic"))
 	return lines
@@ -562,6 +572,15 @@ def level_color(row, level):
 		return CELL_BAD
 	index = [other["key"] for other in row["levels"]].index(level["key"])
 	return LEVEL_COLORS[min(index, len(LEVEL_COLORS) - 1)]
+
+def _full_bar(row, counts):
+	"""The count a full bar stands for: the limit of the lowest level, or the worst run when no limit is above 0."""
+	limit = max(level["under"] for level in row["levels"])
+	return limit if limit > 0 else max(max(counts, default=0), 1)
+
+def _bar(count, limit):
+	"""The bar of a run of `count` operations, a full one being `limit`."""
+	return BARS[max(0, min(len(BARS) - 1, count * len(BARS) // limit))]
 
 def _cells(text, row, results, width, label_room):
 	"""A row of cells: its label, a cell a test (green, red, or waiting), its score."""
@@ -596,10 +615,10 @@ def _bars(text, row, results, width):
 		return
 	level = row_level(row, max(counts))
 	text.append("   " + (level["name"] if level else t("not validated")), style=f"bold {level_color(row, level)}")
-	limit = row["levels"][-1]["under"]
+	limit = _full_bar(row, counts)
 	text.append("\n ")
 	for count in counts[-(width - 2):]:
-		text.append(BARS[min(len(BARS) - 1, count * len(BARS) // limit)], style=level_color(row, row_level(row, count)))
+		text.append(_bar(count, limit), style=level_color(row, row_level(row, count)))
 	text.append("\n " + t("best {best} · average {average} · worst {worst}", best=min(counts),
 		average=round(sum(counts) / len(counts)), worst=max(counts)), style="#9ca3af")
 	text.append("\n " + limits, style="#4b5563")
@@ -654,7 +673,7 @@ def bars_lines(rows, tests):
 				average=round(sum(counts) / len(counts)), worst=worst))
 			lines.append(line)
 			target = Text(" " * 16)
-			filled = min(12, round(12 * worst / row["levels"][-1]["under"]))
+			filled = max(0, min(12, round(12 * worst / _full_bar(row, counts))))
 			target.append("━" * filled, style=level_color(row, level))
 			target.append("─" * (12 - filled), style="dim")
 			better = row["levels"][:row["levels"].index(level)] if level else row["levels"]
@@ -673,7 +692,7 @@ def bars_lines(rows, tests):
 
 def progress_bar(done, total, width=24):
 	"""A bar of `width` characters, filled as `done` goes to `total`."""
-	filled = round(width * done / total) if total else 0
+	filled = max(0, min(width, round(width * done / total))) if total > 0 else 0
 	return "━" * filled + "─" * (width - filled)
 
 def tester_progress(tester, progress):
