@@ -872,17 +872,24 @@ class Shell:
 		return result
 
 	def _internal_error(self, rendu):
-		"""Say that 42pal failed while grading; keep its traceback in traces/ for an issue."""
+		"""Say that 42pal failed while grading; keep its traceback in traces/ for an issue.
+
+		It becomes the last trace: report, as the student is told, puts it
+		in the file for the issue, with the system, the subject and the code.
+		"""
 		stamp = datetime.fromtimestamp(self.clock()).strftime("%Y%m%d-%H%M%S")
 		# The student is asked to send it in an issue: nothing personal in it.
 		details = without_personal(f"Internal error of 42pal while grading {self.variant.id} ({self.variant.name})\n"
 			f"rendu: {rendu}\n\n{traceback.format_exc()}")
 		try:
 			self.workspace.traces.mkdir(parents=True, exist_ok=True)
-			path = write_new(self.workspace.traces, f"internal_error_{stamp}_{self.variant.name}", ".trace", details)
+			# -2, -3... after the time: the name still ends with the subject, as report wants.
+			path = write_new(self.workspace.traces, f"internal_error_{stamp}", f"_{self.variant.name}.trace", details)
+			self.last_trace = path
 		except OSError:
 			path = None
-		message = t("Internal error of 42pal: this grademe was not graded. Run ./42pal --report and open an issue.")
+		message = t("Internal error of 42pal: this grademe was not graded. "
+			"Type report, then open an issue with the file it writes.")
 		self.console.print(f"[bold red]{escape(message)}[/]")
 		if path is not None:
 			self.console.print(f"{escape(t('Details:'))} {display.path_link(path)}")
@@ -1091,7 +1098,10 @@ def without_personal(text):
 	return text
 
 def write_new(folder, stem, suffix, text):
-	"""Write `text` in a new file of `folder` and return its path: stem-2, stem-3... when taken, never over one."""
+	"""Write `text` in a new file of `folder`, stem then suffix; return its path.
+
+	When the name is taken: stem-2 then suffix, stem-3... never over a file.
+	"""
 	number = 1
 	while True:
 		path = Path(folder) / (f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}")

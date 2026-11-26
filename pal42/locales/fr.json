@@ -152,7 +152,7 @@
 	"If KO": "Si KO",
 	"If KO: next grademe {when}": "Si KO : prochain grademe {when}",
 	"If you start higher, the levels before it give no points.": "Si tu commences plus haut, les niveaux d'avant ne rapportent aucun point.",
-	"Internal error of 42pal: this grademe was not graded. Run ./42pal --report and open an issue.": "Erreur interne de 42pal : ce grademe n'a pas été corrigé. Lance ./42pal --report et ouvre une issue.",
+	"Internal error of 42pal: this grademe was not graded. Type report, then open an issue with the file it writes.": "Erreur interne de 42pal : ce grademe n'a pas été corrigé. Tape report, puis ouvre une issue avec le fichier qu'il écrit.",
 	"Intersect sorted lists": "Croiser des listes triées",
 	"Invalid choice: type one of these numbers: {choices}.": "Choix invalide : tape un de ces nombres : {choices}.",
 	"It is kept in the history as abandoned.": "Il est gardé dans l'historique comme abandonné.",

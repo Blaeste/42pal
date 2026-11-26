@@ -54,7 +54,8 @@ class TestPlainShell(unittest.TestCase):
 			self.assertFalse(self.shell.handle("grademe"))
 		text = output(self.shell)
 		self.assertIn("Internal error of 42pal: this grademe was not graded.", text)
-		self.assertIn("./42pal --report", text)
+		# The console wraps it at 100 columns.
+		self.assertIn("Type report, then open an issue with the file it writes.", " ".join(text.split()))
 		self.assertNotIn("KO", text.split("Internal error")[1])
 
 	def test_the_grademe_does_not_count(self):
@@ -121,14 +122,29 @@ class TestPlainShell(unittest.TestCase):
 		self.assertEqual(text, "/goinfre/<login>-exam /tmp/42pal_<login>/ <login>.trace <login>@student jdoe2 xjdoe")
 
 	def test_two_errors_in_the_same_second_keep_both_files(self):
+		"""The second one gets -2 after the time: its name still ends with the subject, as report wants."""
 		with mock.patch("pal42.cli.shell.grade", broken_grade):
 			self.shell.handle("grademe")
 			self.shell.handle("grademe")
 		traces = list((self.root / "traces").glob("internal_error_*.trace"))
 		first = min(traces, key=lambda trace: len(trace.name))
-		self.assertEqual({trace.name for trace in traces}, {first.name, f"{first.stem}-2.trace"})
+		stamp = first.name.removesuffix("_echo_first.trace")
+		self.assertEqual({trace.name for trace in traces}, {first.name, f"{stamp}-2_echo_first.trace"})
 		for trace in traces:
 			self.assertIn("RuntimeError: a bug of 42pal", trace.read_text(encoding="utf-8"))
+
+	def test_report_then_holds_the_traceback(self):
+		"""report, as the student is told: the file for the issue has the traceback as its last trace."""
+		with mock.patch("pal42.cli.shell.grade", broken_grade):
+			self.shell.handle("grademe")
+		self.shell.handle("report")
+		text = self.shell.last_report.read_text(encoding="utf-8")
+		last_trace = text.split("## Last trace", 1)[1]
+		self.assertIn("Internal error of 42pal while grading", last_trace)
+		self.assertIn("RuntimeError: a bug of 42pal", last_trace)
+		# The text of the file, nothing personal in it: the report adds nothing to it.
+		trace = next((self.root / "traces").glob("internal_error_*.trace"))
+		self.assertIn(trace.read_text(encoding="utf-8").rstrip("\n"), last_trace)
 
 	def test_ctrl_c_still_stops_the_exam(self):
 		"""Only the errors of 42pal are caught: Ctrl-C still stops it, to be resumed later."""
