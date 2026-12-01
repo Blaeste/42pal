@@ -26,9 +26,12 @@ in <folder>/pal, and the modes of its terminal at its end in
 <folder>/modes (the local modes: echo, line by line...).
 
 The handlers of the signals are the ones of ./42pal (pal42.__main__.stop_on_signals).
+SIGUSR1 writes the stacks of all the threads in <folder>/stacks: for a
+test that sees 42pal never end, to tell where it is stuck.
 """
 
 import atexit
+import faulthandler
 import os
 import signal
 import subprocess
@@ -208,6 +211,9 @@ if __name__ == "__main__":
 	# A long grace: the test sees the end 42pal makes by itself, not the timer's.
 	stop_on_signals(grace=60)
 	mode, folder = sys.argv[1], Path(sys.argv[2])
+	# Kept open to the end: faulthandler writes in it from its C handler, even with the main thread stuck.
+	stacks = open(folder / "stacks", "w", encoding="utf-8")
+	faulthandler.register(signal.SIGUSR1, file=stacks, all_threads=True)
 	if mode == "start":
 		start(folder, *sys.argv[3:5])
 	elif mode == "tester":

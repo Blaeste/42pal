@@ -252,7 +252,10 @@ class TestTheVisualizer(PseudoTerminalTest):
 
 	def assertStopped(self, started, code):
 		# The driver gives 42pal a grace of 60 s: this is the end it makes by itself.
-		self.assertEqual(self.exit_code(), code, self.shown())
+		ended = self.exit_code()
+		if ended is None:
+			self.fail(f"42pal still runs 5 s after the signal:\n{self.stacks()}\n{self.shown()}")
+		self.assertEqual(ended, code, self.shown())
 		for pid in started:
 			self.assertTrue(gone_within(pid, seconds=1), f"{pid} is still running")
 		self.assertNotIn(b"Traceback", self.screen)
@@ -262,6 +265,22 @@ class TestTheVisualizer(PseudoTerminalTest):
 		# Killed in raw mode, the visualizer could not put the terminal back: 42pal did, echo and lines as before.
 		modes = int((self.folder / "modes").read_text(encoding="utf-8"))
 		self.assertEqual(modes & (termios.ECHO | termios.ICANON), termios.ECHO | termios.ICANON)
+
+	def stacks(self):
+		"""The stacks of all the threads of 42pal, still running: the driver writes them on SIGUSR1."""
+		pal = int((self.folder / "pal").read_text(encoding="utf-8"))
+		stacks = self.folder / "stacks"
+		try:
+			os.kill(pal, signal.SIGUSR1)
+		except ProcessLookupError:
+			return "(42pal ended meanwhile: no stacks)"
+		deadline = time.monotonic() + 3
+		while not stacks.stat().st_size and time.monotonic() < deadline:
+			# Read on: 42pal could be stuck writing to a full terminal.
+			self.read_screen()
+		# Written in one go by the handler: a moment for it to end.
+		time.sleep(0.2)
+		return stacks.read_text(encoding="utf-8") or "(no stacks written)"
 
 	def assertScreenBack(self):
 		"""After the visualizer killed in its alternate screen: the screen of the shell, the mouse off, the cursor shown."""
