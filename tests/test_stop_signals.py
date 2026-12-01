@@ -20,6 +20,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -215,6 +216,24 @@ class TestStoppedOutsideAGrademe(PseudoTerminalTest):
 				self.assertIn(b"\x1b[?1049l", self.screen)
 				os.close(self.fd)
 
+	def test_sigterm_while_the_visualizer_runs(self):
+		"""The visualizer of a tester runs on the terminal of 42pal, in its process group: SIGTERM kills it too, at once."""
+		self.launch(sys.executable, [sys.executable, "-m", "tests.signal_driver", "visualizer", str(self.folder)],
+			cwd=ROOT)
+		pids = self.folder / "pids"
+		deadline = time.monotonic() + 20
+		while not pids.exists() and time.monotonic() < deadline:
+			self.read_screen()
+		self.assertTrue(pids.exists(), "the visualizer never started:\n" + self.shown())
+		visualizer = int(pids.read_text(encoding="utf-8"))
+		self.addCleanup(stop_if_alive, visualizer)
+		os.kill(self.pid, signal.SIGTERM)
+		# The driver gives 42pal a grace of 60 s: this is the end it makes by itself.
+		self.assertEqual(self.exit_code(), 128 + signal.SIGTERM, self.shown())
+		self.assertTrue(gone_within(visualizer, seconds=1), f"the visualizer {visualizer} is still running")
+		self.assertNotIn(b"Traceback", self.screen)
+		self.assertIn(b"\x1b[?1049l", self.screen)
+
 class DriverTest(unittest.TestCase):
 	"""tests/signal_driver.py in a mode that needs no terminal, HOME in a temporary folder."""
 
@@ -306,6 +325,43 @@ class TestStoppedInAnAsyncioTask(unittest.TestCase):
 		loop.call_soon(base.interrupt, KeyboardInterrupt())
 		with self.assertRaises(KeyboardInterrupt):
 			loop.run_forever()
+
+class TestAProgramInTheGroupOf42pal(unittest.TestCase):
+	"""run_program(session=False), for the visualizer of a tester: it keeps the terminal, stop_programs kills it all the same."""
+
+	def setUp(self):
+		self.addCleanup(setattr, base, "_stopping", False)
+
+	def test_it_ends_by_itself(self):
+		self.assertEqual(base.run_program(["sh", "-c", "exit 3"], lambda process: process.wait(), session=False), 3)
+		self.assertEqual(base._in_our_group, set())
+
+	def test_stop_programs_kills_it_alone(self):
+		started, ended = [], []
+
+		def use(process):
+			started.append(process.pid)
+			return process.wait()
+
+		def visualize():
+			try:
+				ended.append(base.run_program(["sleep", "60"], use, session=False))
+			except base.Stopped:
+				ended.append("Stopped")
+
+		thread = threading.Thread(target=visualize)
+		thread.start()
+		deadline = time.monotonic() + 10
+		while not started and time.monotonic() < deadline:
+			time.sleep(0.01)
+		self.addCleanup(stop_if_alive, started[0])
+		# No session of its own: the group of the tests, which stop_programs leaves alone.
+		self.assertEqual(os.getpgid(started[0]), os.getpgrp())
+		base.stop_programs()
+		thread.join(timeout=5)
+		self.assertEqual(ended, ["Stopped"])
+		self.assertTrue(gone_within(started[0], seconds=1), f"{started[0]} is still running")
+		self.assertEqual(base._in_our_group, set())
 
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""

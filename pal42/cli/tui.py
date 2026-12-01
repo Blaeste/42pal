@@ -45,6 +45,7 @@ from pal42.cli.shell import (BACK, COMMANDS, PRACTICE, PROGRESS, SETTINGS, SHORT
 	Shell, suggest_folder)
 from pal42.exam import AUDIENCES
 from pal42.progress import exam_rows, summary, weak_themes
+from pal42.runners.base import Stopped, run_program
 from pal42.session import SessionStore
 from pal42.update import apply_update, restart
 
@@ -1301,10 +1302,17 @@ class Pal42App(App):
 		self.run_in_terminal(testers_core.visualizer_command(tester, project, lang, self.shell.testers_root))
 
 	def run_in_terminal(self, command):
-		"""Run `command` on the terminal of 42pal, the screen put aside until it ends."""
+		"""Run `command` on the terminal of 42pal, the screen put aside until it ends.
+
+		42pal stopped meanwhile (SIGTERM, its terminal closed) kills it first
+		(run_program): the screen comes back, and the loop ends 42pal right
+		after this handler.
+		"""
 		try:
 			with self.suspend():
-				subprocess.run(command, stdin=None)
+				run_program(command, lambda process: process.wait(), session=False)
+		except Stopped:
+			pass
 		except (SuspendNotSupported, OSError) as error:
 			self.notify(t("Cannot open it here: {why}", why=error), severity="error")
 

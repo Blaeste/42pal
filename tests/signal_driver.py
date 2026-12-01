@@ -5,6 +5,7 @@ From the project root:
 	python3 -m tests.signal_driver start <folder> main|thread TERM|INT
 	python3 -m tests.signal_driver tester <folder>
 	python3 -m tests.signal_driver handler <folder> TERM|HUP
+	python3 -m tests.signal_driver visualizer <folder>
 
 plain grades in the text shell, in the main thread; full in the full
 screen, in the thread of the session screen (both in a pseudo-terminal).
@@ -19,6 +20,8 @@ full-screen Testers screen does, while the main thread waits. Both write
 the pids of what they start in <folder>/pids. handler opens the full
 screen of ./42pal, which gets SIGTERM or SIGHUP in the middle of a handler
 of textual (the resize of the login screen), as on a slow machine.
+visualizer opens, from the full screen, a visualizer that sleeps on the
+terminal, as v does after a tester; it writes its pid in <folder>/pids.
 
 The handlers of the signals are the ones of ./42pal (pal42.__main__.stop_on_signals).
 """
@@ -149,6 +152,20 @@ def handler(folder, name):
 	tui.IntroScreen.on_resize = on_resize
 	sys.exit(main([]))
 
+def visualizer(folder):
+	"""The full screen, a visualizer asleep on its terminal: run_in_terminal, as v after the results of a tester."""
+	from pal42.cli.tui import Pal42App, ScreenShell, capture_console
+	shell = ScreenShell(capture_console(), None, None, workspace=Workspace(folder / "42pal_exam"),
+		store=SessionStore(folder / ".42pal"))
+	pids = folder / "pids"
+	command = ["sh", "-c", f'echo "$$" > "{pids}.tmp"; mv "{pids}.tmp" "{pids}"; exec sleep 60']
+
+	async def visualize(pilot):
+		await pilot.pause(0.3)
+		pilot.app.run_in_terminal(command)
+
+	Pal42App(shell).run(auto_pilot=visualize)
+
 if __name__ == "__main__":
 	# A long grace: the test sees the end 42pal makes by itself, not the timer's.
 	stop_on_signals(grace=60)
@@ -159,6 +176,8 @@ if __name__ == "__main__":
 		tester(folder)
 	elif mode == "handler":
 		handler(folder, sys.argv[3])
+	elif mode == "visualizer":
+		visualizer(folder)
 	else:
 		{"plain": plain, "full": full}[mode](folder)
 	# Never reached when the signal comes during the grademe.

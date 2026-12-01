@@ -45,6 +45,8 @@ MAX_OUTPUT = 1_000_000
 
 # The process groups of the programs running now (student programs, testers), in any thread.
 _running = set()
+# The programs running now in the process group of 42pal (the visualizer of a tester): killed one by one.
+_in_our_group = set()
 # True once 42pal is being stopped: no program runs any more.
 _stopping = False
 # The threads starting a program now, and what a signal handler left for each one to raise.
@@ -69,6 +71,8 @@ def stop_programs():
 	_stopping = True
 	for group in list(_running):
 		_stop_group(group)
+	for pid in list(_in_our_group):
+		_kill(pid)
 
 def interrupt(error):
 	"""Raise `error` here and now, or as soon as it is safe: never while a program starts, nor in an asyncio task.
@@ -111,7 +115,7 @@ def _raise(error):
 	"""Raise `error`: for the loop, which lets SystemExit and KeyboardInterrupt out of its callbacks."""
 	raise error
 
-def run_program(argv, use, **options):
+def run_program(argv, use, session=True, **options):
 	"""Start `argv` in a session of its own, return use(process); then kill what is left of the session.
 
 	`options` go to subprocess.Popen. The session (the program and every
@@ -119,24 +123,29 @@ def run_program(argv, use, **options):
 	meanwhile: the program ended by itself, `use` failed, Ctrl-C, or 42pal
 	is being stopped (stop_programs, from any thread, kills the process
 	groups recorded in _running). Raises Stopped once 42pal is being stopped:
-	the program does not start, or gives no result.
+	the program does not start, or gives no result. session=False: for a
+	program the student uses on the terminal of 42pal (the visualizer of a
+	tester), which needs its keyboard. It stays in the process group of
+	42pal (a session of its own has no terminal), so only the program
+	itself is killed, not its group: the one of 42pal.
 	"""
 	thread = threading.get_ident()
 	process = None
-	# Until the program is in _running, a signal handler raises nothing here (interrupt).
+	recorded = _running if session else _in_our_group
+	# Until the program is recorded, a signal handler raises nothing here (interrupt).
 	_starting.add(thread)
 	try:
 		try:
 			if not _stopping:
-				process = subprocess.Popen(argv, start_new_session=True, **options)
-				_running.add(process.pid)
+				process = subprocess.Popen(argv, start_new_session=session, **options)
+				recorded.add(process.pid)
 		finally:
 			# From here, an exception kills the program: what a handler left is raised now.
 			_starting.discard(thread)
 			error = _deferred.pop(thread, None)
 			if error is not None:
 				raise error
-		# Read after _running.add, never before: stop_programs sets _stopping,
+		# Read after recorded.add, never before: stop_programs sets _stopping,
 		# then kills what is in _running. One sees the other.
 		if _stopping:
 			raise Stopped
@@ -146,9 +155,12 @@ def run_program(argv, use, **options):
 		return result
 	finally:
 		if process is not None:
-			_stop_group(process.pid)
-			# Out of _running before wait(): once waited for, its number can go to another process.
-			_running.discard(process.pid)
+			if session:
+				_stop_group(process.pid)
+			else:
+				_kill(process.pid)
+			# Out of the record before wait(): once waited for, its number can go to another process.
+			recorded.discard(process.pid)
 			process.wait()
 
 def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT, cwd=None):
@@ -192,6 +204,13 @@ def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT, 
 	if returncode < 0:
 		return RunResult(stdout, None, signal.Signals(-returncode).name, False)
 	return RunResult(stdout, returncode, None, False)
+
+def _kill(pid):
+	"""Kill the process `pid` if it still runs: a child not waited for yet, so its number is still its own."""
+	try:
+		os.kill(pid, signal.SIGKILL)
+	except ProcessLookupError:
+		pass
 
 def _stop_group(group):
 	"""Kill every process left in the process group `group`, if any."""
