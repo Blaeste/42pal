@@ -403,6 +403,24 @@ class TestTheEndAfterTheSignal(unittest.TestCase):
 		process.send_signal(signal.SIGTERM)
 		self.assertEqual(process.wait(timeout=10), 128 + signal.SIGTERM)
 
+	def test_a_stop_lost_on_its_way_out_still_gives_its_exit_code(self):
+		"""./42pal itself: a SystemExit of the handler lost on its way (the very end of the full screen) is not an exit 0."""
+		lost = ("import runpy, signal\n"
+			"import pal42.cli.shell\n"
+			"def lost(full_screen, update_check):\n"
+			"\ttry:\n"
+			"\t\tsignal.raise_signal(signal.SIGTERM)\n"
+			"\texcept SystemExit:\n"
+			"\t\tpass\n"
+			"\treturn 0\n"
+			"pal42.cli.shell.main = lost\n"
+			"runpy.run_module('pal42', run_name='__main__')\n")
+		with tempfile.TemporaryDirectory() as home:
+			result = subprocess.run([sys.executable, "-c", lost], cwd=ROOT, capture_output=True, text=True, timeout=30,
+				stdin=subprocess.DEVNULL, env=dict(os.environ, HOME=home, PAL42_NO_UPDATE="1"), preexec_fn=default_signals)
+		self.assertEqual(result.returncode, 128 + signal.SIGTERM, result.stderr)
+		self.assertNotIn("Traceback", result.stderr)
+
 	def test_a_second_signal_ends_it_at_once(self):
 		process = self.start(grace=60)
 		process.send_signal(signal.SIGTERM)

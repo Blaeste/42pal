@@ -35,6 +35,10 @@ def stop_on_signals(grace=STOP_GRACE):
 	signal ignored by whoever started 42pal (nohup) stays ignored. Ctrl-C
 	still raises KeyboardInterrupt. The handlers raise through interrupt:
 	never in the instant a program starts, before it can be killed.
+
+	Returns a function that gives the exit code of the first of these
+	signals (128 + the signal), or None before: for the end of 42pal, if
+	the SystemExit got lost on its way out.
 	"""
 	from pal42.runners.base import interrupt, stop_programs
 	stopping = []
@@ -84,6 +88,7 @@ def stop_on_signals(grace=STOP_GRACE):
 			signal.signal(signum, stop)
 	if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
 		signal.signal(signal.SIGINT, ctrl_c)
+	return lambda: 128 + stopping[0] if stopping else None
 
 def main(argv=None):
 	"""Parse the command-line arguments and return the process exit code.
@@ -137,6 +142,9 @@ def main(argv=None):
 
 if __name__ == "__main__":
 	# Here, not in main(): a test that calls main() keeps its own handlers.
-	stop_on_signals()
-	# SystemExit turns the value returned by main() into the process exit code.
-	raise SystemExit(main())
+	stopped = stop_on_signals()
+	code = main()
+	# SystemExit turns the value returned by main() into the process exit
+	# code. After SIGHUP or SIGTERM, theirs, even if the SystemExit of the
+	# handler got lost (the loop of the full screen ending meanwhile).
+	raise SystemExit(stopped() or code)
