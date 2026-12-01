@@ -499,12 +499,14 @@ class TestLauncher(unittest.TestCase):
 				self.assertTrue((Path(home) / ".42pal/rendu.git").is_dir())
 
 	def test_full_screen_only_in_a_real_terminal(self):
-		"""--plain, or input that is not a terminal, gives the text interface."""
+		"""--plain, or an input or an output that is not a terminal, gives the text interface."""
 		from pal42.__main__ import full_screen
-		self.assertFalse(full_screen(plain=True, stdin_tty=True, stdout_tty=True))
-		self.assertFalse(full_screen(plain=False, stdin_tty=False, stdout_tty=True))
-		self.assertFalse(full_screen(plain=False, stdin_tty=True, stdout_tty=False))
-		self.assertTrue(full_screen(plain=False, stdin_tty=True, stdout_tty=True))
+		self.assertFalse(full_screen(plain=True, stdin_tty=True, stdout_tty=True, stderr_tty=True))
+		self.assertFalse(full_screen(plain=False, stdin_tty=False, stdout_tty=True, stderr_tty=True))
+		self.assertFalse(full_screen(plain=False, stdin_tty=True, stdout_tty=False, stderr_tty=True))
+		# textual draws on stderr.
+		self.assertFalse(full_screen(plain=False, stdin_tty=True, stdout_tty=True, stderr_tty=False))
+		self.assertTrue(full_screen(plain=False, stdin_tty=True, stdout_tty=True, stderr_tty=True))
 
 	def test_the_hard_option_is_gone(self):
 		"""The mode is chosen in the menu now: --hard is refused."""
@@ -526,6 +528,44 @@ class TestRealTerminal(unittest.TestCase):
 		self.assertNotIn("examshell> examshell>", screen)
 		self.assertNotRegex(screen, "login:.*password:")
 		self.assertIn("End of the exam", screen)
+
+	def test_stderr_not_a_terminal_gives_the_text_interface(self):
+		"""./42pal 2>file: the full screen draws on stderr, where nobody would see it; the text one instead."""
+		with tempfile.TemporaryDirectory() as home:
+			errors = Path(home) / "stderr"
+			pid, fd = pty.fork()
+			if pid == 0:
+				os.environ["HOME"] = home
+				os.dup2(os.open(errors, os.O_WRONLY | os.O_CREAT, 0o600), 2)
+				os.execv(str(ROOT / "42pal"), ["42pal"])
+			screen, code = b"", None
+			try:
+				deadline = time.monotonic() + 15
+				while b"login:" not in screen and time.monotonic() < deadline:
+					if select.select([fd], [], [], 0.1)[0]:
+						try:
+							screen += os.read(fd, 4096)
+						except OSError:
+							break
+				os.kill(pid, signal.SIGTERM)
+				deadline = time.monotonic() + 10
+				while code is None and time.monotonic() < deadline:
+					done, status = os.waitpid(pid, os.WNOHANG)
+					if done:
+						code = os.waitstatus_to_exitcode(status)
+					else:
+						time.sleep(0.05)
+			finally:
+				if code is None:
+					os.kill(pid, signal.SIGKILL)
+					os.waitpid(pid, 0)
+				os.close(fd)
+			written = errors.read_bytes()
+		self.assertIn(b"login:", screen, f"no text interface on the terminal; on stderr: {written[:300]!r}")
+		self.assertNotIn(b"\x1b[?1049h", screen)
+		self.assertEqual(code, 128 + signal.SIGTERM)
+		# Nothing of a full screen on stderr: not drawn, nor given back (pal42.__main__.stop_on_signals).
+		self.assertNotIn(b"\x1b[", written)
 
 def run_in_terminal(home, steps, timeout=15):
 	"""Run ./42pal in a pseudo-terminal; for each (prompt, answer), wait, then type.
