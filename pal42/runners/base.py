@@ -113,22 +113,24 @@ def _raise(error):
 	raise error
 
 def run_program(argv, use, terminal=None, **options):
-	"""Start `argv` in a session of its own, return use(process); then kill what is left of the session.
+	"""Start `argv` in a process group of its own, return use(process); then kill what is left of the group.
 
-	`options` go to subprocess.Popen. The session (the program and every
+	`options` go to subprocess.Popen. The group (the program and every
 	child it starts with fork()) is killed at the end, whatever happens
 	meanwhile: the program ended by itself, `use` failed, Ctrl-C, or 42pal
 	is being stopped (stop_programs, from any thread, kills the process
 	groups recorded in _running). Raises Stopped once 42pal is being stopped:
-	the program does not start, or gives no result.
+	the program does not start, or gives no result. Without `terminal`, the
+	group leads a session of its own: the SIGHUP of the terminal of 42pal
+	never reaches it.
 
 	terminal: the file descriptor of the terminal of 42pal, for a program
 	the student uses on it (the visualizer of a tester). A session of its
-	own would have no terminal: it runs as a shell runs a job, in a process
-	group of its own (killed the same way, never the one of 42pal), in the
-	foreground of the terminal. It has the keyboard, and Ctrl-C reaches it,
-	not 42pal. At the end, 42pal takes the terminal back, in the modes it
-	gave it: a program killed in raw mode cannot leave it so.
+	own would have no terminal: it runs as a shell runs a job, its group in
+	the session of 42pal (never the group of 42pal), in the foreground of
+	the terminal. It has the keyboard, and Ctrl-C reaches it, not 42pal. At
+	the end, 42pal takes the terminal back, in the modes it gave it: a
+	program killed in raw mode cannot leave it so.
 	"""
 	thread = threading.get_ident()
 	process = None
@@ -140,7 +142,7 @@ def run_program(argv, use, terminal=None, **options):
 		if sys.version_info >= (3, 11):
 			options["process_group"] = 0
 		else:
-			options["preexec_fn"] = os.setpgrp
+			options["preexec_fn"] = _own_group_then(options.get("preexec_fn"))
 	# Until the program is recorded, a signal handler raises nothing here (interrupt).
 	_starting.add(thread)
 	try:
@@ -234,6 +236,16 @@ def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT, 
 	if returncode < 0:
 		return RunResult(stdout, None, signal.Signals(-returncode).name, False)
 	return RunResult(stdout, returncode, None, False)
+
+def _own_group_then(preexec_fn):
+	"""A preexec_fn for Popen: a process group of its own, then preexec_fn() if any (process_group=0 from 3.11)."""
+	if preexec_fn is None:
+		return os.setpgrp
+
+	def start():
+		os.setpgrp()
+		preexec_fn()
+	return start
 
 def _modes(terminal):
 	"""The modes of `terminal` (termios.tcgetattr); raises OSError if it is not a terminal."""

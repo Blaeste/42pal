@@ -27,6 +27,7 @@ import unittest
 from pathlib import Path
 
 from pal42.runners import base
+from tests.signal_driver import VISUALIZER_SHOWN
 from tests.test_runner_c import gone_within, stop_if_alive
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -262,23 +263,32 @@ class TestTheVisualizer(PseudoTerminalTest):
 		modes = int((self.folder / "modes").read_text(encoding="utf-8"))
 		self.assertEqual(modes & (termios.ECHO | termios.ICANON), termios.ECHO | termios.ICANON)
 
+	def assertScreenBack(self):
+		"""After the visualizer killed in its alternate screen: the screen of the shell, the mouse off, the cursor shown."""
+		shown = self.screen.find(VISUALIZER_SHOWN)
+		self.assertNotEqual(shown, -1, "the visualizer never showed its screen:\n" + self.shown())
+		for mode in (b"\x1b[?1049l", b"\x1b[?1000l", b"\x1b[?25h"):
+			self.assertIn(mode, self.screen[shown:], f"{mode} never came after the visualizer:\n" + self.shown())
+
 	def test_sigterm_kills_the_visualizer_and_what_it_started(self):
 		"""Its child, the program of the student, has a timeout only the visualizer counts: it must not outlive it."""
 		pal, started = self.start("sleeps")
 		os.kill(pal, signal.SIGTERM)
 		self.assertStopped(started, 128 + signal.SIGTERM)
+		self.assertScreenBack()
 
 	def test_sigterm_with_42pal_leading_the_session(self):
 		pal, started = self.start("sleeps", job=False)
 		os.kill(pal, signal.SIGTERM)
 		self.assertStopped(started, 128 + signal.SIGTERM)
-		self.assertIn(b"\x1b[?1049l", self.screen)
+		self.assertScreenBack()
 
 	def test_sighup_kills_the_visualizer_and_what_it_started(self):
 		"""The terminal closed, bash sends SIGHUP to its jobs: 42pal, never the visualizer, which is not one."""
 		pal, started = self.start("sleeps")
 		os.kill(pal, signal.SIGHUP)
 		self.assertStopped(started, 128 + signal.SIGHUP)
+		self.assertScreenBack()
 
 	def test_terminal_closed_with_42pal_leading_the_session(self):
 		"""The kernel sends SIGHUP to 42pal alone, the leader: the visualizer in the foreground goes with it."""
@@ -428,6 +438,14 @@ class TestAJob(unittest.TestCase):
 		thread.join(timeout=10)
 		self.assertEqual(ended, [7])
 		self.assertEqual(process.returncode, 7)
+
+	def test_its_group_then_the_preexec_fn_of_the_caller(self):
+		"""Python 3.10, without process_group: a preexec_fn given to run_program(terminal=) still runs, after the group."""
+		with tempfile.TemporaryDirectory() as folder:
+			start = base._own_group_then(lambda: os.chdir(folder))
+			shown = subprocess.run([sys.executable, "-c", "import os; print(os.getpgrp() == os.getpid(), os.getcwd())"],
+				preexec_fn=start, capture_output=True, text=True, check=True).stdout.split()
+			self.assertEqual(shown, ["True", os.path.realpath(folder)])
 
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""
