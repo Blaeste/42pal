@@ -251,6 +251,15 @@ class TestStoppedWhileAProgramStarts(DriverTest):
 		process, started = self.start("start", "thread", "INT")
 		self.assertStopped(process, started, 130)
 
+class TestATesterInAThread(DriverTest):
+	"""The full-screen Testers screen runs the tester in a thread: SIGTERM stops it too, with what it started."""
+
+	def test_sigterm(self):
+		process, started = self.start("tester")
+		self.assertEqual(len(started), 2)
+		os.kill(process.pid, signal.SIGTERM)
+		self.assertStopped(process, started, 128 + signal.SIGTERM)
+
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""
 

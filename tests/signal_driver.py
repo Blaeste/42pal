@@ -3,6 +3,7 @@
 From the project root:
 	python3 -m tests.signal_driver plain|full <folder>
 	python3 -m tests.signal_driver start <folder> main|thread TERM|INT
+	python3 -m tests.signal_driver tester <folder>
 
 plain grades in the text shell, in the main thread; full in the full
 screen, in the thread of the session screen (both in a pseudo-terminal).
@@ -12,7 +13,9 @@ both sleep: they use no CPU, so only 42pal can stop them.
 start sends SIGTERM or SIGINT in the instant run_command starts a program,
 before it is recorded, with a second thread alive (the spinner of the text
 shell): to the main thread, or to the other one, which the main thread
-then runs the handler for. It writes the pid of the program in <folder>/pids.
+then runs the handler for. tester runs a tester in a thread, as the
+full-screen Testers screen does, while the main thread waits. Both write
+the pids of what they start in <folder>/pids.
 
 The handlers of the signals are the ones of ./42pal (pal42.__main__.stop_on_signals).
 """
@@ -26,6 +29,7 @@ from pathlib import Path
 from random import Random
 from unittest import mock
 
+from pal42 import testers
 from pal42.__main__ import stop_on_signals
 from pal42.catalog import Catalog
 from pal42.cli.shell import Shell
@@ -120,12 +124,22 @@ def start(folder, receiver, name):
 	except KeyboardInterrupt:
 		sys.exit(130)
 
+def tester(folder):
+	"""A tester that starts a child, both asleep, in a thread; the main thread waits, like the one of the full screen."""
+	pids = folder / "pids"
+	command = ["sh", "-c", f'sleep 60 & echo "$$ $!" > "{pids}.tmp"; mv "{pids}.tmp" "{pids}"; sleep 60']
+	threading.Thread(target=testers._execute, args=(command, folder, 600), daemon=True).start()
+	while True:
+		time.sleep(0.05)
+
 if __name__ == "__main__":
 	# A long grace: the test sees the end 42pal makes by itself, not the timer's.
 	stop_on_signals(grace=60)
 	mode, folder = sys.argv[1], Path(sys.argv[2])
 	if mode == "start":
 		start(folder, *sys.argv[3:5])
+	elif mode == "tester":
+		tester(folder)
 	else:
 		{"plain": plain, "full": full}[mode](folder)
 	# Never reached when the signal comes during the grademe.

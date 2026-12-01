@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 import warnings
@@ -17,6 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 from pal42 import settings, testers
+from pal42.runners import base
 
 class DefaultState:
 	"""The settings file and the testers folder of 42pal moved to a temporary folder, for a module of tests.
@@ -556,6 +558,35 @@ class TestTheProcessesOfATester(TesterTestCase):
 		self.assertIn("the screen is gone", report.error[1])
 		self.assertLess(seconds, 5)
 		self.assertChildGone()
+
+	def test_42pal_stopped_stops_a_tester_of_another_thread(self):
+		"""The Testers screen runs it in a thread: stop_programs (SIGTERM, its terminal closed) kills it, no report."""
+		self.addCleanup(setattr, base, "_stopping", False)
+		(self.project / "hang").write_text("")
+		for on_progress in (None, lambda progress, item: None):
+			with self.subTest(streams=on_progress is not None):
+				(self.project / "child.pid").unlink(missing_ok=True)
+				ended = []
+
+				def test():
+					try:
+						ended.append(testers.run(self.tester, self.project, "en", self.root, on_progress=on_progress))
+					except base.Stopped:
+						ended.append("Stopped")
+
+				thread = threading.Thread(target=test)
+				thread.start()
+				deadline = time.monotonic() + 10
+				while not (self.project / "child.pid").exists() and time.monotonic() < deadline:
+					time.sleep(0.01)
+				tester = next(iter(base._running))
+				base.stop_programs()
+				thread.join(timeout=5)
+				base._stopping = False
+				self.assertEqual(ended, ["Stopped"])
+				self.assertFalse(alive(tester), f"the tester {tester} still runs")
+				self.assertChildGone()
+				self.assertEqual(base._running, set())
 
 # Results whose shape is not the one of format 1: each one is an error, never an exception.
 MALFORMED = [
