@@ -45,7 +45,7 @@ from pal42.cli.shell import (BACK, COMMANDS, PRACTICE, PROGRESS, SETTINGS, SHORT
 	Shell, suggest_folder)
 from pal42.exam import AUDIENCES
 from pal42.progress import exam_rows, summary, weak_themes
-from pal42.runners.base import Stopped, run_program
+from pal42.runners.base import Stopped, run_program, wait_job
 from pal42.session import SessionStore
 from pal42.update import apply_update, restart
 
@@ -1304,12 +1304,14 @@ class Pal42App(App):
 	def run_in_terminal(self, command):
 		"""Run `command` on the terminal of 42pal, the screen put aside until it ends.
 
-		42pal stopped meanwhile (SIGTERM, its terminal closed) kills it first
-		(run_program), and the loop ends 42pal right after this handler.
+		It runs as a job (run_program): in the foreground, with the keyboard
+		and Ctrl-C, then the terminal comes back to 42pal. 42pal stopped
+		meanwhile (SIGTERM, its terminal closed) kills it first, with all it
+		started, and the loop ends 42pal right after this handler.
 		"""
 		try:
 			with self.suspend():
-				run_program(command, lambda process: process.wait(), session=False)
+				run_program(command, wait_job, terminal=sys.__stdin__.fileno())
 		except Stopped:
 			# Out of suspend() with it, the screen does not come back: the
 			# terminal stays as suspend() gave it back, even after a program
