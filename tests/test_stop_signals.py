@@ -439,6 +439,14 @@ class TestAJob(unittest.TestCase):
 		self.assertEqual(ended, [7])
 		self.assertEqual(process.returncode, 7)
 
+	def test_its_group_then_the_preexec_fn_of_the_caller(self):
+		"""Python 3.10, without process_group: a preexec_fn given to run_program(terminal=) still runs, after the group."""
+		with tempfile.TemporaryDirectory() as folder:
+			start = base._own_group_then(lambda: os.chdir(folder))
+			shown = subprocess.run([sys.executable, "-c", "import os; print(os.getpgrp() == os.getpid(), os.getcwd())"],
+				preexec_fn=start, capture_output=True, text=True, check=True).stdout.split()
+			self.assertEqual(shown, ["True", os.path.realpath(folder)])
+
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""
 

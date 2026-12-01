@@ -142,7 +142,7 @@ def run_program(argv, use, terminal=None, **options):
 		if sys.version_info >= (3, 11):
 			options["process_group"] = 0
 		else:
-			options["preexec_fn"] = os.setpgrp
+			options["preexec_fn"] = _own_group_then(options.get("preexec_fn"))
 	# Until the program is recorded, a signal handler raises nothing here (interrupt).
 	_starting.add(thread)
 	try:
@@ -236,6 +236,16 @@ def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT, 
 	if returncode < 0:
 		return RunResult(stdout, None, signal.Signals(-returncode).name, False)
 	return RunResult(stdout, returncode, None, False)
+
+def _own_group_then(preexec_fn):
+	"""A preexec_fn for Popen: a process group of its own, then preexec_fn() if any (process_group=0 from 3.11)."""
+	if preexec_fn is None:
+		return os.setpgrp
+
+	def start():
+		os.setpgrp()
+		preexec_fn()
+	return start
 
 def _modes(terminal):
 	"""The modes of `terminal` (termios.tcgetattr); raises OSError if it is not a terminal."""
