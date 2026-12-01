@@ -330,42 +330,21 @@ class TestStoppedInAnAsyncioTask(unittest.TestCase):
 		with self.assertRaises(KeyboardInterrupt):
 			loop.run_forever()
 
-class TestAProgramInTheGroupOf42pal(unittest.TestCase):
-	"""run_program(session=False), for the visualizer of a tester: it keeps the terminal, stop_programs kills it all the same."""
+class TestAJob(unittest.TestCase):
+	"""wait_job, for the visualizer run in the foreground of the terminal (the tests of TestTheVisualizer)."""
 
-	def setUp(self):
-		self.addCleanup(setattr, base, "_stopping", False)
-
-	def test_it_ends_by_itself(self):
-		self.assertEqual(base.run_program(["sh", "-c", "exit 3"], lambda process: process.wait(), session=False), 3)
-		self.assertEqual(base._in_our_group, set())
-
-	def test_stop_programs_kills_it_alone(self):
-		started, ended = [], []
-
-		def use(process):
-			started.append(process.pid)
-			return process.wait()
-
-		def visualize():
-			try:
-				ended.append(base.run_program(["sleep", "60"], use, session=False))
-			except base.Stopped:
-				ended.append("Stopped")
-
-		thread = threading.Thread(target=visualize)
+	@unittest.skipUnless(hasattr(os, "waitid"), "needs os.waitid")
+	def test_a_job_stopped_by_ctrl_z_is_continued(self):
+		"""Stopped, it waits for a terminal 42pal cannot take: continued, it goes on to its end."""
+		process = subprocess.Popen(["sh", "-c", "kill -STOP $$; exit 7"], start_new_session=True)
+		self.addCleanup(process.wait)
+		self.addCleanup(stop_if_alive, process.pid)
+		ended = []
+		thread = threading.Thread(target=lambda: ended.append(base.wait_job(process)), daemon=True)
 		thread.start()
-		deadline = time.monotonic() + 10
-		while not started and time.monotonic() < deadline:
-			time.sleep(0.01)
-		self.addCleanup(stop_if_alive, started[0])
-		# No session of its own: the group of the tests, which stop_programs leaves alone.
-		self.assertEqual(os.getpgid(started[0]), os.getpgrp())
-		base.stop_programs()
-		thread.join(timeout=5)
-		self.assertEqual(ended, ["Stopped"])
-		self.assertTrue(gone_within(started[0], seconds=1), f"{started[0]} is still running")
-		self.assertEqual(base._in_our_group, set())
+		thread.join(timeout=10)
+		self.assertEqual(ended, [7])
+		self.assertEqual(process.returncode, 7)
 
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""

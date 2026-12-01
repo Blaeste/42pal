@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,10 +44,8 @@ DEFAULT_TIMEOUT = 5.0
 # (signal SIGXFSZ), so that printing forever cannot fill the memory.
 MAX_OUTPUT = 1_000_000
 
-# The process groups of the programs running now (student programs, testers), in any thread.
+# The process groups of the programs running now (student programs, testers, the visualizer), in any thread.
 _running = set()
-# The programs running now in the process group of 42pal (the visualizer of a tester): killed one by one.
-_in_our_group = set()
 # True once 42pal is being stopped: no program runs any more.
 _stopping = False
 # The threads starting a program now, and what a signal handler left for each one to raise.
@@ -71,8 +70,6 @@ def stop_programs():
 	_stopping = True
 	for group in list(_running):
 		_stop_group(group)
-	for pid in list(_in_our_group):
-		_kill(pid)
 
 def interrupt(error):
 	"""Raise `error` here and now, or as soon as it is safe: never while a program starts, nor in an asyncio task.
@@ -115,7 +112,7 @@ def _raise(error):
 	"""Raise `error`: for the loop, which lets SystemExit and KeyboardInterrupt out of its callbacks."""
 	raise error
 
-def run_program(argv, use, session=True, **options):
+def run_program(argv, use, terminal=None, **options):
 	"""Start `argv` in a session of its own, return use(process); then kill what is left of the session.
 
 	`options` go to subprocess.Popen. The session (the program and every
@@ -123,45 +120,78 @@ def run_program(argv, use, session=True, **options):
 	meanwhile: the program ended by itself, `use` failed, Ctrl-C, or 42pal
 	is being stopped (stop_programs, from any thread, kills the process
 	groups recorded in _running). Raises Stopped once 42pal is being stopped:
-	the program does not start, or gives no result. session=False: for a
-	program the student uses on the terminal of 42pal (the visualizer of a
-	tester), which needs its keyboard. It stays in the process group of
-	42pal (a session of its own has no terminal), so only the program
-	itself is killed, not its group: the one of 42pal.
+	the program does not start, or gives no result.
+
+	terminal: the file descriptor of the terminal of 42pal, for a program
+	the student uses on it (the visualizer of a tester). A session of its
+	own would have no terminal: it runs as a shell runs a job, in a process
+	group of its own (killed the same way, never the one of 42pal), in the
+	foreground of the terminal. It has the keyboard, and Ctrl-C reaches it,
+	not 42pal. At the end, 42pal takes the terminal back, in the modes it
+	gave it: a program killed in raw mode cannot leave it so.
 	"""
 	thread = threading.get_ident()
 	process = None
-	recorded = _running if session else _in_our_group
+	if terminal is None:
+		options["start_new_session"] = True
+	else:
+		# Read before it starts: from the background, a program that ignores SIGTTOU could change them first.
+		modes = _modes(terminal)
+		if sys.version_info >= (3, 11):
+			options["process_group"] = 0
+		else:
+			options["preexec_fn"] = os.setpgrp
 	# Until the program is recorded, a signal handler raises nothing here (interrupt).
 	_starting.add(thread)
 	try:
 		try:
 			if not _stopping:
-				process = subprocess.Popen(argv, start_new_session=session, **options)
-				recorded.add(process.pid)
+				process = subprocess.Popen(argv, **options)
+				_running.add(process.pid)
 		finally:
 			# From here, an exception kills the program: what a handler left is raised now.
 			_starting.discard(thread)
 			error = _deferred.pop(thread, None)
 			if error is not None:
 				raise error
-		# Read after recorded.add, never before: stop_programs sets _stopping,
+		# Read after _running.add, never before: stop_programs sets _stopping,
 		# then kills what is in _running. One sees the other.
 		if _stopping:
 			raise Stopped
+		if terminal is not None:
+			_give_terminal(terminal, process.pid)
 		result = use(process)
 		if _stopping:
 			raise Stopped
 		return result
 	finally:
 		if process is not None:
-			if session:
+			try:
 				_stop_group(process.pid)
-			else:
-				_kill(process.pid)
-			# Out of the record before wait(): once waited for, its number can go to another process.
-			recorded.discard(process.pid)
-			process.wait()
+				# Out of _running before wait(): once waited for, its number can go to another process.
+				_running.discard(process.pid)
+				process.wait()
+			finally:
+				if terminal is not None:
+					_take_terminal(terminal, modes)
+
+def wait_job(process):
+	"""Wait for the end of `process`, run in the foreground of the terminal (run_program); return its exit code.
+
+	Stopped by Ctrl-Z, it is continued: 42pal waits for it in the
+	background, and nothing could give the terminal back.
+	"""
+	# Without waitid, Ctrl-Z there would stop it for good: no system 42pal runs on lacks it.
+	if not hasattr(os, "waitid"):
+		return process.wait()
+	while True:
+		# WNOWAIT: the end is left for process.wait(), which records it.
+		state = os.waitid(os.P_PID, process.pid, os.WEXITED | os.WSTOPPED | os.WNOWAIT)
+		if state.si_code != os.CLD_STOPPED:
+			return process.wait()
+		# Taken, not left: once continued, the stop would be told again and again.
+		os.waitid(os.P_PID, process.pid, os.WSTOPPED | os.WNOHANG)
+		_continue(process.pid)
 
 def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT, cwd=None):
 	"""Run `argv` with `stdin` as its standard input, in the folder `cwd`; return a RunResult.
@@ -205,11 +235,52 @@ def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT, 
 		return RunResult(stdout, None, signal.Signals(-returncode).name, False)
 	return RunResult(stdout, returncode, None, False)
 
-def _kill(pid):
-	"""Kill the process `pid` if it still runs: a child not waited for yet, so its number is still its own."""
+def _modes(terminal):
+	"""The modes of `terminal` (termios.tcgetattr); raises OSError if it is not a terminal."""
 	try:
-		os.kill(pid, signal.SIGKILL)
-	except ProcessLookupError:
+		return termios.tcgetattr(terminal)
+	except termios.error as error:
+		raise OSError(*error.args) from None
+
+def _give_terminal(terminal, group):
+	"""Put the process group `group` in the foreground of `terminal`, as a shell does.
+
+	Raises OSError if `terminal` cannot be given (not the terminal of 42pal).
+	"""
+	_foreground(terminal, group)
+	# It may have read the terminal before it was in the foreground: stopped (SIGTTIN) until now.
+	_continue(group)
+
+def _take_terminal(terminal, modes):
+	"""Put 42pal back in the foreground of `terminal`, in `modes`; nothing if the terminal is gone (closed)."""
+	try:
+		_foreground(terminal, os.getpgrp())
+		_without_sigttou(termios.tcsetattr, terminal, termios.TCSANOW, modes)
+	except (OSError, termios.error):
+		pass
+
+def _foreground(terminal, group):
+	"""Make the process group `group` the foreground of `terminal`, even from the background."""
+	_without_sigttou(os.tcsetpgrp, terminal, group)
+
+def _without_sigttou(change, *args):
+	"""Call change(*args), a change of the terminal, with SIGTTOU blocked in this thread.
+
+	From the background (the job of the terminal another process group),
+	the system stops whoever changes the terminal with SIGTTOU, unless it
+	blocks it: 42pal taking its terminal back would stop.
+	"""
+	blocked = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTTOU})
+	try:
+		change(*args)
+	finally:
+		signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
+
+def _continue(group):
+	"""Send SIGCONT to the process group `group`, if any is left."""
+	try:
+		os.killpg(group, signal.SIGCONT)
+	except (ProcessLookupError, PermissionError):
 		pass
 
 def _stop_group(group):
