@@ -286,7 +286,8 @@ def give_terminal_back(output, modes=None, terminal=0):
 	"""
 	if os.isatty(output):
 		try:
-			os.write(output, TERMINAL_BACK)
+			# From the background (stty tostop), a write stops the whole process too: the watchdog with it.
+			_without_sigttou(os.write, output, TERMINAL_BACK)
 		except OSError:
 			pass
 	if modes is not None:
