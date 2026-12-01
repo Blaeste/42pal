@@ -89,12 +89,14 @@ sys.exit(1)
 
 # A tester that starts a child keeping its output open, long after it; it hangs when the project has a file hang.
 LINGERING = """#!/usr/bin/env python3
-import json, subprocess, sys, time
+import json, os, subprocess, sys, time
 from pathlib import Path
 args = sys.argv[1:]
 project = Path(args[0])
 child = subprocess.Popen(["sleep", "60"])
-(project / "child.pid").write_text(str(child.pid))
+# Written whole or not at all: a test that sees the file reads the number.
+(project / "child.pid.tmp").write_text(str(child.pid))
+os.replace(project / "child.pid.tmp", project / "child.pid")
 print(json.dumps({"event": "start"}), flush=True)
 if (project / "hang").exists():
 	time.sleep(60)
@@ -577,7 +579,8 @@ class TestTheProcessesOfATester(TesterTestCase):
 				thread = threading.Thread(target=test)
 				thread.start()
 				deadline = time.monotonic() + 10
-				while not (self.project / "child.pid").exists() and time.monotonic() < deadline:
+				# The tester can write its child's number before the thread of 42pal records it: both are awaited.
+				while not ((self.project / "child.pid").exists() and base._running) and time.monotonic() < deadline:
 					time.sleep(0.01)
 				tester = next(iter(base._running))
 				base.stop_programs()
