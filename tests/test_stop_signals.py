@@ -217,26 +217,109 @@ class TestStoppedOutsideAGrademe(PseudoTerminalTest):
 				self.assertIn(b"\x1b[?1049l", self.screen)
 				os.close(self.fd)
 
-	def test_sigterm_while_the_visualizer_runs(self):
-		"""The visualizer of a tester runs on the terminal of 42pal, in its process group: SIGTERM kills it too, at once."""
-		self.launch(sys.executable, [sys.executable, "-m", "tests.signal_driver", "visualizer", str(self.folder)],
-			cwd=ROOT)
+@unittest.skipUnless(hasattr(os, "fork") and shutil.which("bash"), "needs a pseudo-terminal and bash")
+class TestTheVisualizer(PseudoTerminalTest):
+	"""The visualizer of a tester runs on the terminal of 42pal, as a job: it has the keyboard, then 42pal again.
+
+	As a job of a shell: in a process group of its own, in the foreground of
+	the terminal, so that 42pal can kill it with all it started (the
+	program of the student, make), and never kills itself.
+	"""
+
+	def start(self, kind, job=True):
+		"""The full screen and the fake visualizer `kind` (tests/signal_driver.py); return the pid of 42pal and theirs.
+
+		job: 42pal is a job of bash with job control, as from a real
+		terminal; otherwise it leads the session of the pseudo-terminal
+		(its end then sends SIGHUP to what is in the foreground).
+		"""
+		argv = [sys.executable, "-m", "tests.signal_driver", "visualizer", str(self.folder), kind]
+		if job:
+			# exit $?: bash must not become the last command (exec), 42pal would lead the session.
+			argv = ["bash", "-c", 'set -m; "$@"; exit $?', "bash", *argv]
+		self.launch(shutil.which(argv[0]), argv, cwd=ROOT)
 		pids = self.folder / "pids"
 		deadline = time.monotonic() + 20
 		while not pids.exists() and time.monotonic() < deadline:
 			self.read_screen()
 		self.assertTrue(pids.exists(), "the visualizer never started:\n" + self.shown())
-		visualizer = int(pids.read_text(encoding="utf-8"))
-		self.addCleanup(stop_if_alive, visualizer)
-		os.kill(self.pid, signal.SIGTERM)
+		started = [int(pid) for pid in pids.read_text(encoding="utf-8").split()]
+		pal = int((self.folder / "pal").read_text(encoding="utf-8"))
+		for pid in (pal, *started):
+			self.addCleanup(stop_if_alive, pid)
+		return pal, started
+
+	def assertStopped(self, started, code):
 		# The driver gives 42pal a grace of 60 s: this is the end it makes by itself.
-		self.assertEqual(self.exit_code(), 128 + signal.SIGTERM, self.shown())
-		self.assertTrue(gone_within(visualizer, seconds=1), f"the visualizer {visualizer} is still running")
+		self.assertEqual(self.exit_code(), code, self.shown())
+		for pid in started:
+			self.assertTrue(gone_within(pid, seconds=1), f"{pid} is still running")
 		self.assertNotIn(b"Traceback", self.screen)
-		self.assertIn(b"\x1b[?1049l", self.screen)
+		if self.fd is None:
+			# The terminal closed: no modes left to see.
+			return
 		# Killed in raw mode, the visualizer could not put the terminal back: 42pal did, echo and lines as before.
 		modes = int((self.folder / "modes").read_text(encoding="utf-8"))
 		self.assertEqual(modes & (termios.ECHO | termios.ICANON), termios.ECHO | termios.ICANON)
+
+	def test_sigterm_kills_the_visualizer_and_what_it_started(self):
+		"""Its child, the program of the student, has a timeout only the visualizer counts: it must not outlive it."""
+		pal, started = self.start("sleeps")
+		os.kill(pal, signal.SIGTERM)
+		self.assertStopped(started, 128 + signal.SIGTERM)
+
+	def test_sigterm_with_42pal_leading_the_session(self):
+		pal, started = self.start("sleeps", job=False)
+		os.kill(pal, signal.SIGTERM)
+		self.assertStopped(started, 128 + signal.SIGTERM)
+		self.assertIn(b"\x1b[?1049l", self.screen)
+
+	def test_sighup_kills_the_visualizer_and_what_it_started(self):
+		"""The terminal closed, bash sends SIGHUP to its jobs: 42pal, never the visualizer, which is not one."""
+		pal, started = self.start("sleeps")
+		os.kill(pal, signal.SIGHUP)
+		self.assertStopped(started, 128 + signal.SIGHUP)
+
+	def test_terminal_closed_with_42pal_leading_the_session(self):
+		"""The kernel sends SIGHUP to 42pal alone, the leader: the visualizer in the foreground goes with it."""
+		pal, started = self.start("sleeps", job=False)
+		self.close_terminal()
+		self.assertStopped(started, 128 + signal.SIGHUP)
+
+	def test_the_visualizer_has_the_keyboard_then_42pal_again(self):
+		"""It reads the terminal (no SIGTTIN); after it, 42pal takes the terminal back (no SIGTTOU) and its screen."""
+		pal, started = self.start("reads")
+		start = len(self.screen)
+		os.write(self.fd, b"k")
+		key = self.folder / "pids.key"
+		deadline = time.monotonic() + 10
+		while not key.exists() and time.monotonic() < deadline:
+			self.read_screen()
+		self.assertEqual(key.read_text(encoding="utf-8"), "k")
+		self.assertTrue(gone_within(started[0], seconds=5), "the visualizer did not end")
+		# The screen comes back: the full screen entered again.
+		deadline = time.monotonic() + 10
+		while b"\x1b[?1049h" not in self.screen[start:] and time.monotonic() < deadline:
+			self.read_screen()
+		self.assertIn(b"\x1b[?1049h", self.screen[start:], self.shown())
+		# Alive, never stopped (SIGTTOU): it handles a signal at once.
+		os.kill(pal, signal.SIGTERM)
+		self.assertStopped([pal], 128 + signal.SIGTERM)
+
+	def test_ctrl_c_ends_the_visualizer_not_42pal(self):
+		"""As in a shell: Ctrl-C goes to the job in the foreground, the visualizer, and 42pal shows its screen again."""
+		pal, started = self.start("cooked")
+		start = len(self.screen)
+		os.write(self.fd, b"\x03")
+		for pid in started:
+			self.assertTrue(gone_within(pid, seconds=5), f"{pid} is still running")
+		deadline = time.monotonic() + 10
+		while b"\x1b[?1049h" not in self.screen[start:] and time.monotonic() < deadline:
+			self.read_screen()
+		self.assertIn(b"\x1b[?1049h", self.screen[start:], self.shown())
+		self.assertIsNone(self.exit_code(seconds=0.5), "42pal ended with Ctrl-C:\n" + self.shown())
+		os.kill(pal, signal.SIGTERM)
+		self.assertStopped([pal], 128 + signal.SIGTERM)
 
 class DriverTest(unittest.TestCase):
 	"""tests/signal_driver.py in a mode that needs no terminal, HOME in a temporary folder."""

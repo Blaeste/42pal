@@ -5,7 +5,7 @@ From the project root:
 	python3 -m tests.signal_driver start <folder> main|thread TERM|INT
 	python3 -m tests.signal_driver tester <folder>
 	python3 -m tests.signal_driver handler <folder> TERM|HUP
-	python3 -m tests.signal_driver visualizer <folder>
+	python3 -m tests.signal_driver visualizer <folder> sleeps|reads|cooked
 
 plain grades in the text shell, in the main thread; full in the full
 screen, in the thread of the session screen (both in a pseudo-terminal).
@@ -20,15 +20,16 @@ full-screen Testers screen does, while the main thread waits. Both write
 the pids of what they start in <folder>/pids. handler opens the full
 screen of ./42pal, which gets SIGTERM or SIGHUP in the middle of a handler
 of textual (the resize of the login screen), as on a slow machine.
-visualizer opens, from the full screen, a visualizer that sleeps on the
-terminal in raw mode, as v does after a tester; it writes its pid in
-<folder>/pids, and 42pal the modes of its terminal at its end in
+visualizer opens, from the full screen, a fake visualizer on the
+terminal, as v does after a tester (FAKE_VISUALIZER). 42pal writes its pid
+in <folder>/pal, and the modes of its terminal at its end in
 <folder>/modes (the local modes: echo, line by line...).
 
 The handlers of the signals are the ones of ./42pal (pal42.__main__.stop_on_signals).
 """
 
 import atexit
+import os
 import signal
 import subprocess
 import sys
@@ -156,16 +157,39 @@ def handler(folder, name):
 	tui.IntroScreen.on_resize = on_resize
 	sys.exit(main([]))
 
-def visualizer(folder):
-	"""The full screen, a visualizer asleep on its terminal: run_in_terminal, as v after the results of a tester."""
+# A visualizer: python3 -c FAKE_VISUALIZER sleeps|reads|cooked <pids>. sleeps: in raw mode (the full
+# screen of a visualizer: no echo, key by key), it runs the program of the student, asleep, as the real
+# ones do (subprocess, a timeout); writes "<its pid> <the pid of the program>" in <pids>. cooked: the same
+# in the modes of a shell (Ctrl-C sends SIGINT), and SIGINT ends it without a traceback. reads: in raw
+# mode, writes its pid in <pids>, then the key it reads on the terminal in <pids>.key, and ends.
+FAKE_VISUALIZER = r"""
+import os, signal, subprocess, sys, tty
+kind, pids = sys.argv[1], sys.argv[2]
+
+def write(path, text):
+	open(path + ".tmp", "w").write(text)
+	os.replace(path + ".tmp", path)
+
+if kind == "cooked":
+	signal.signal(signal.SIGINT, lambda *_: os._exit(130))
+else:
+	tty.setraw(0)
+if kind == "reads":
+	write(pids, str(os.getpid()))
+	write(pids + ".key", os.read(0, 1).decode())
+	sys.exit(0)
+program = subprocess.Popen(["sleep", "60"])
+write(pids, f"{os.getpid()} {program.pid}")
+program.wait(timeout=30)
+"""
+
+def visualizer(folder, kind):
+	"""The full screen opens the visualizer FAKE_VISUALIZER `kind`: run_in_terminal, as v after the results of a tester."""
 	from pal42.cli.tui import Pal42App, ScreenShell, capture_console
+	(folder / "pal").write_text(str(os.getpid()), encoding="utf-8")
 	shell = ScreenShell(capture_console(), None, None, workspace=Workspace(folder / "42pal_exam"),
 		store=SessionStore(folder / ".42pal"))
-	pids = str(folder / "pids")
-	# Raw mode, as the full screen of a visualizer: no echo, key by key.
-	command = [sys.executable, "-c", "import os, sys, time, tty; tty.setraw(0); "
-		f"open(sys.argv[1] + '.tmp', 'w').write(str(os.getpid())); os.replace(sys.argv[1] + '.tmp', sys.argv[1]); "
-		"time.sleep(60)", pids]
+	command = [sys.executable, "-c", FAKE_VISUALIZER, kind, str(folder / "pids")]
 	atexit.register(lambda: (folder / "modes").write_text(str(termios.tcgetattr(0)[3]), encoding="utf-8"))
 
 	async def visualize(pilot):
@@ -185,7 +209,7 @@ if __name__ == "__main__":
 	elif mode == "handler":
 		handler(folder, sys.argv[3])
 	elif mode == "visualizer":
-		visualizer(folder)
+		visualizer(folder, sys.argv[3])
 	else:
 		{"plain": plain, "full": full}[mode](folder)
 	# Never reached when the signal comes during the grademe.
