@@ -12,6 +12,7 @@ used by install. Like the rest of the core, this module never prints
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -319,16 +320,23 @@ class Progress:
 	results: dict = field(default_factory=dict)
 
 	def update(self, event):
-		"""Take one event into account; return the Check or the TestCase it gives, or None."""
+		"""Take one event into account; return the Check or the TestCase it gives, or None.
+
+		An event of a wrong shape changes nothing it cannot: a step that is not
+		a text, a number of tests that is not a count, a non-object.
+		"""
+		if not isinstance(event, dict):
+			return None
 		kind = event.get("event")
 		if kind == "step":
-			self.step = event.get("step", "")
+			step = event.get("step")
+			self.step = _text(step) if isinstance(step, str) else ""
 		elif kind == "plan":
-			self.tests_total = event.get("tests", 0)
+			total = _count(event.get("tests"))
+			self.tests_total = self.tests_total if total is None else total
 			self.suites = suites_of(event) or self.suites
 		elif kind == "check":
-			check = Check(event.get("key", ""), event.get("group", ""), event.get("label", ""),
-				event.get("status", ""), event.get("detail") or "")
+			check = check_of(event)
 			self.checks.append(check)
 			return check
 		elif kind == "test":
@@ -340,19 +348,40 @@ class Progress:
 			return test
 		return None
 
+def _printable(text):
+	"""`text` as it can be written in UTF-8: a lone surrogate (a JSON "\\udce9", from a file name) becomes "?"."""
+	return text.encode("utf-8", "replace").decode("utf-8")
+
+def _text(value):
+	"""A value of the JSON of a tester as text that can be printed: nothing for null."""
+	return "" if value is None else _printable(str(value))
+
+def _number(value):
+	"""An integer of the JSON (true and false are not), else None."""
+	return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+def _count(value):
+	"""A count of the JSON: an integer of 0 or more, else None."""
+	number = _number(value)
+	return number if number is not None and number >= 0 else None
+
+def check_of(item):
+	"""The Check of a check of the JSON, or of a check event."""
+	return Check(_text(item.get("key")), _text(item.get("group")), _text(item.get("label")),
+		_text(item.get("status")), _text(item.get("detail")))
+
 def test_case(item):
 	"""The TestCase of a test of the JSON, or of a test event."""
-	ops = item.get("ops")
-	return TestCase(str(item.get("name", "")), str(item.get("status", "")), item.get("detail") or "",
-		ops if isinstance(ops, int) and not isinstance(ops, bool) else None)
+	return TestCase(_text(item.get("name")), _text(item.get("status")), _text(item.get("detail")),
+		_number(item.get("ops")))
 
 def _levels(row):
 	"""The levels of a row of benchmarks, best first: [{key, name, under}], or None."""
 	levels = row.get("levels")
 	if not isinstance(levels, list):
 		return None
-	found = [{"key": str(level["key"]), "name": str(level.get("name") or level["key"]), "under": level["under"]}
-		for level in levels if isinstance(level, dict) and "key" in level and isinstance(level.get("under"), int)]
+	found = [{"key": _text(level["key"]), "name": _text(level.get("name") or level["key"]), "under": level["under"]}
+		for level in levels if isinstance(level, dict) and "key" in level and _number(level.get("under")) is not None]
 	return found or None
 
 def suites_of(data):
@@ -364,17 +393,16 @@ def suites_of(data):
 	first: {key, name, under}), the unit of its counts and a short name for
 	the verdict: its runs are drawn as bars. Nothing when the tester gives none.
 	"""
+	suites = data.get("suites") if isinstance(data, dict) else None
 	rows = []
-	for row in data.get("suites") or () if isinstance(data.get("suites"), list) else ():
+	for row in suites if isinstance(suites, list) else ():
 		if not isinstance(row, dict) or not isinstance(row.get("key"), str):
 			continue
-		tests = row.get("tests")
-		found = {"key": row["key"], "name": str(row.get("name") or row["key"]), "group": str(row.get("group") or ""),
-			"label": str(row.get("label") or row.get("name") or row["key"]),
-			"tests": tests if isinstance(tests, int) and tests >= 0 else 0}
+		found = {"key": _text(row["key"]), "name": _text(row.get("name") or row["key"]), "group": _text(row.get("group")),
+			"label": _text(row.get("label") or row.get("name") or row["key"]), "tests": _count(row.get("tests")) or 0}
 		levels = _levels(row)
 		if levels:
-			found.update(levels=levels, unit=str(row.get("unit") or ""), short=str(row.get("short") or found["label"]))
+			found.update(levels=levels, unit=_text(row.get("unit")), short=_text(row.get("short") or found["label"]))
 		rows.append(found)
 	return rows
 
@@ -382,19 +410,48 @@ def failed(title, detail="", output=""):
 	"""A report with only an error."""
 	return Report([], [], error=(title, detail), output=output)
 
+def _wrong_shape(data):
+	"""Why the JSON `data` of a tester is not of the shape of format 1, or None when it is."""
+	for key in ("conformity", "tests", "notes", "suites"):
+		if data.get(key) is not None and not isinstance(data[key], list):
+			return t('"{field}" is not a list.', field=key)
+	for key in ("conformity", "tests"):
+		if not all(isinstance(item, dict) for item in data.get(key) or ()):
+			return t('An item of "{field}" is not an object.', field=key)
+	if data.get("error") is not None and not isinstance(data["error"], dict):
+		return t('"{field}" is not an object.', field="error")
+	return None
+
 def parse(data, tester, output=""):
-	"""The report of the JSON `data` of `tester`."""
-	if not isinstance(data, dict) or data.get("format") not in tester.formats:
-		found = data.get("format") if isinstance(data, dict) else None
+	"""The report of the JSON `data` of `tester`: an error when it cannot be read, never an exception.
+
+	Its texts are read as texts whatever they are (a number, null); a list
+	or an object that is not one is an error, said with the field.
+	"""
+	if not isinstance(data, dict):
+		return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name),
+			t("The results are not a JSON object."), output)
+	if data.get("format") not in tester.formats:
 		return failed(t("{tester} gave results in format {format}: update 42pal to read them.",
-			tester=tester.name, format=found), output=output)
-	checks = [Check(item.get("key", ""), item.get("group", ""), item.get("label", ""), item.get("status", ""),
-		item.get("detail") or "") for item in data.get("conformity") or []]
-	tests = [test_case(item) for item in data.get("tests") or [] if isinstance(item, dict)]
+			tester=tester.name, format=_printable(str(data.get("format")))), output=output)
+	why = _wrong_shape(data)
+	if why:
+		return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), why, output)
 	error = data.get("error")
-	return Report(checks, tests, error=(error.get("title", ""), error.get("detail") or "") if error else None,
-		notes=list(data.get("notes") or []), log=data.get("log"), lang=data.get("lang", "en"), output=output,
-		data=data, suites=suites_of(data))
+	if error:
+		# An error without a title still says something: the tester did not go to the end.
+		title = _text(error.get("title"))
+		error = (title if title.strip() else t("{tester} stopped before the end.", tester=tester.name),
+			_text(error.get("detail")))
+	log = data.get("log")
+	return Report([check_of(item) for item in data.get("conformity") or ()],
+		[test_case(item) for item in data.get("tests") or ()],
+		error=error or None,
+		notes=[_text(note) for note in data.get("notes") or () if note is not None],
+		# Only a text that can be the path of a file: a NUL is in none.
+		log=_text(log) if isinstance(log, str) and log and "\0" not in log else None,
+		lang=_text(data.get("lang")) if isinstance(data.get("lang"), str) else "en", output=output, data=data,
+		suites=suites_of(data))
 
 def run(tester, project, lang="en", root=None, timeout=RUN_TIMEOUT, on_progress=None):
 	"""Run the tester on the folder `project`, in the language `lang`; return its Report.
@@ -402,8 +459,15 @@ def run(tester, project, lang="en", root=None, timeout=RUN_TIMEOUT, on_progress=
 	on_progress(progress, item), when given, is called at each event of a
 	tester that streams (a Progress, and the Check or TestCase of the event,
 	or None): the results can be shown as they come. The Report at the end
-	is the one of the JSON file.
+	is the one of the JSON file. Whatever goes wrong is a Report with an
+	error, never an exception: a tester never ends 42pal.
 	"""
+	try:
+		return _run(tester, project, lang, root, timeout, on_progress)
+	except Exception as error:
+		return failed(t("{tester} failed in an unexpected way.", tester=tester.name), f"{type(error).__name__}: {error}")
+
+def _run(tester, project, lang, root, timeout, on_progress):
 	path = folder(tester, root)
 	launcher = path / tester.launcher
 	if not launcher.is_file():
@@ -415,22 +479,23 @@ def run(tester, project, lang="en", root=None, timeout=RUN_TIMEOUT, on_progress=
 		# Only the version of 42pal is sure to know --stream: an older one kept gives its results at the end.
 		streaming = on_progress is not None and tester.streams and _commit(path) == tester.commit
 		try:
-			if streaming:
-				output, timed_out = _stream(command + ["--stream"], path, timeout, on_progress)
-			else:
-				finished = subprocess.run(command, capture_output=True, text=True, errors="replace",
-					timeout=timeout, stdin=subprocess.DEVNULL, cwd=path)
-				output, timed_out = finished.stdout + finished.stderr, False
-		except subprocess.TimeoutExpired:
-			timed_out = True
+			output, timed_out = _execute(command + ["--stream"] if streaming else command, path, timeout,
+				on_progress if streaming else None)
 		except OSError as error:
 			return failed(t("{tester} could not start.", tester=tester.name), str(error))
 		if timed_out:
 			return failed(t("{tester} took more than {seconds} s.", tester=tester.name, seconds=timeout))
 		try:
-			data = json.loads(results.read_text(encoding="utf-8"))
-		except (OSError, ValueError):
+			text = results.read_bytes()
+		except OSError:
 			return failed(t("{tester} gave no results.", tester=tester.name), _tail(output), output)
+		try:
+			data = json.loads(text.decode("utf-8"))
+		except (ValueError, RecursionError) as error:
+			# There, but not JSON 42pal can read: not UTF-8, not JSON, a number too long, nested too deep.
+			# What the tester printed after it: its traceback, when it broke while writing them.
+			detail = "\n\n".join(part for part in (str(error), _tail(output)) if part)
+			return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), detail, output)
 	return parse(data, tester, output)
 
 def visualizer_command(tester, project, lang="en", root=None):
@@ -441,36 +506,54 @@ def visualizer_command(tester, project, lang="en", root=None):
 	return ([sys.executable] if tester.python else []) + [str(launcher), str(project), *tester.visualizer,
 		"--lang", lang]
 
-def _stream(command, cwd, timeout, on_progress):
-	"""Run `command` and give its events to on_progress as they come; return (other output, timed out)."""
+def _execute(command, cwd, timeout, on_progress=None):
+	"""Run `command` in a session of its own; return (what it printed, True when it took more than `timeout` s).
+
+	With on_progress, each event of --stream goes to it as it comes, and only
+	the other lines are kept. The whole session (the tester and everything
+	it started) is killed once the tester ends, takes too long, or something
+	fails here: nothing is left running, and a process that keeps the output
+	open cannot hold 42pal.
+	"""
 	process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-		errors="replace", stdin=subprocess.DEVNULL, cwd=cwd)
-	killed = threading.Event()
+		errors="replace", stdin=subprocess.DEVNULL, cwd=cwd, start_new_session=True)
+	timed_out = threading.Event()
 
-	def kill():
-		killed.set()
-		process.kill()
+	def watch():
+		"""The end of the tester, or its time up: then the rest of its session goes too, and its output closes."""
+		try:
+			process.wait(timeout)
+		except subprocess.TimeoutExpired:
+			timed_out.set()
+		_kill_session(process)
 
-	timer = threading.Timer(timeout, kill)
-	timer.start()
+	watcher = threading.Thread(target=watch, daemon=True)
+	watcher.start()
 	progress = Progress()
 	output = []
 	try:
-		on_progress(progress, None)
+		if on_progress is not None:
+			on_progress(progress, None)
 		for line in process.stdout:
-			event = _event(line)
+			event = _event(line) if on_progress is not None else None
 			if event is None:
 				output.append(line)
 				continue
 			item = progress.update(event)
 			on_progress(progress, item)
-		process.wait()
 	finally:
-		timer.cancel()
-		if process.poll() is None:
-			process.kill()
-			process.wait()
-	return "".join(output), killed.is_set()
+		_kill_session(process)
+		process.stdout.close()
+		process.wait()
+		watcher.join()
+	return "".join(output), timed_out.is_set()
+
+def _kill_session(process):
+	"""Kill the session of a tester started by _execute (its group): nothing when all of it has ended."""
+	try:
+		os.killpg(process.pid, signal.SIGKILL)
+	except (ProcessLookupError, PermissionError):
+		pass
 
 def _event(line):
 	"""The event of a line of --stream, or None for any other line."""
@@ -478,7 +561,7 @@ def _event(line):
 		return None
 	try:
 		event = json.loads(line)
-	except ValueError:
+	except (ValueError, RecursionError):
 		return None
 	return event if isinstance(event, dict) and "event" in event else None
 
