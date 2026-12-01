@@ -506,6 +506,29 @@ class TestAJob(unittest.TestCase):
 				preexec_fn=start, capture_output=True, text=True, check=True).stdout.split()
 			self.assertEqual(shown, ["True", os.path.realpath(folder)])
 
+@unittest.skipUnless(hasattr(os, "fork"), "needs a pseudo-terminal (Linux, macOS)")
+class TestAJobOnTheTerminal(PseudoTerminalTest):
+	"""run_program(terminal=), from a process whose terminal it is: the visualizer of a tester, without textual."""
+
+	# run_program with the preexec_fn of a caller, which goes to <folder>; the job writes in <folder>/job its
+	# folder, if it leads its group, and if its group is the foreground of the terminal.
+	JOB = r"""
+import os, sys
+from pal42.runners import base
+folder = sys.argv[1]
+show = ("import os, sys; open(sys.argv[1] + '/job', 'w').write("
+	"f'{os.getcwd()} {os.getpgrp() == os.getpid()} {os.tcgetpgrp(0) == os.getpgrp()}')")
+sys.exit(base.run_program([sys.executable, "-c", show, folder], base.wait_job, terminal=0,
+	preexec_fn=lambda: os.chdir(folder)))
+"""
+
+	def test_the_preexec_fn_of_the_caller_runs_too(self):
+		"""Python 3.10 makes the group with a preexec_fn of its own: the one of the caller runs after it."""
+		self.launch(sys.executable, [sys.executable, "-c", self.JOB, str(self.folder)], cwd=ROOT)
+		self.assertEqual(self.exit_code(seconds=15), 0, self.shown())
+		job = (self.folder / "job").read_text(encoding="utf-8")
+		self.assertEqual(job, f"{os.path.realpath(self.folder)} True True")
+
 class TestGiveTheTerminalBack(unittest.TestCase):
 	"""give_terminal_back: the end of a full screen, written where textual draws."""
 
