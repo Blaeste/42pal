@@ -5,6 +5,7 @@ import os
 import resource
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 from dataclasses import dataclass
@@ -70,19 +71,45 @@ def stop_programs():
 		_stop_group(group)
 
 def interrupt(error):
-	"""Raise `error` here and now, or, while this thread starts a program, as soon as the program is recorded.
+	"""Raise `error` here and now, or as soon as it is safe: never while a program starts, nor in an asyncio task.
 
 	For the signal handlers of 42pal (pal42/__main__.py). Python runs them in
 	the main thread, between two of its instructions, whatever it is doing,
 	even when the signal came to another thread (the spinner of the text
 	shell): blocking the signal in this thread does not keep them away. An
 	exception between the start of a program and its place in _running would
-	leave it running, and nothing would know it is there, to kill it.
+	leave it running, and nothing would know it is there, to kill it: it is
+	raised once the program is recorded. The full screen runs the handlers of
+	textual in the tasks of an asyncio loop: an exception raised in a task
+	also stays in it, and asyncio prints it with its traceback at the end
+	("Task exception was never retrieved"). The loop raises it instead, right
+	after this step of the task: out of the loop, as when the signal comes
+	while it waits.
 	"""
+	loop = _loop_in_a_task()
+	if loop is not None:
+		loop.call_soon_threadsafe(_raise, error)
+		return
 	thread = threading.get_ident()
 	if thread not in _starting:
 		raise error
 	_deferred[thread] = error
+
+def _loop_in_a_task():
+	"""The asyncio loop of this thread while it runs a step of a task, else None."""
+	# Never imported, no loop runs: the text shell.
+	asyncio = sys.modules.get("asyncio")
+	if asyncio is None:
+		return None
+	try:
+		loop = asyncio.get_running_loop()
+	except RuntimeError:
+		return None
+	return loop if asyncio.current_task(loop) is not None else None
+
+def _raise(error):
+	"""Raise `error`: for the loop, which lets SystemExit and KeyboardInterrupt out of its callbacks."""
+	raise error
 
 def run_program(argv, use, **options):
 	"""Start `argv` in a session of its own, return use(process); then kill what is left of the session.

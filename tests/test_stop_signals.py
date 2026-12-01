@@ -9,6 +9,7 @@ ends cleanly, the exam kept to be resumed, and Ctrl-C works as before.
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import asyncio
 import json
 import os
 import pty
@@ -23,6 +24,7 @@ import time
 import unittest
 from pathlib import Path
 
+from pal42.runners import base
 from tests.test_runner_c import gone_within, stop_if_alive
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -200,6 +202,19 @@ class TestStoppedOutsideAGrademe(PseudoTerminalTest):
 		self.close_terminal()
 		self.assertEqual(self.exit_code(), 128 + signal.SIGHUP)
 
+	def test_a_signal_in_a_handler_of_the_full_screen(self):
+		"""On a slow machine the signal comes while textual runs a handler (a task), not while it waits."""
+		for name in ("TERM", "HUP"):
+			with self.subTest(name):
+				self.screen = b""
+				self.launch(sys.executable, [sys.executable, "-m", "tests.signal_driver", "handler", str(self.folder),
+					name], cwd=ROOT)
+				self.assertEqual(self.exit_code(seconds=15), 128 + signal.Signals["SIG" + name], self.shown())
+				self.assertNotIn(b"Traceback", self.screen)
+				self.assertNotIn(b"never retrieved", self.screen)
+				self.assertIn(b"\x1b[?1049l", self.screen)
+				os.close(self.fd)
+
 class DriverTest(unittest.TestCase):
 	"""tests/signal_driver.py in a mode that needs no terminal, HOME in a temporary folder."""
 
@@ -259,6 +274,38 @@ class TestATesterInAThread(DriverTest):
 		self.assertEqual(len(started), 2)
 		os.kill(process.pid, signal.SIGTERM)
 		self.assertStopped(process, started, 128 + signal.SIGTERM)
+
+class TestStoppedInAnAsyncioTask(unittest.TestCase):
+	"""The full screen runs the handlers of textual in asyncio tasks: a signal there is raised by the loop, after the step."""
+
+	def test_the_task_ends_by_itself_and_the_loop_raises(self):
+		steps, tasks = [], []
+
+		async def handler():
+			base.interrupt(SystemExit(143))
+			# The step goes on: the task never holds the exception, asyncio has nothing to print.
+			steps.append("after")
+
+		async def app():
+			tasks.append(asyncio.ensure_future(handler()))
+			await asyncio.sleep(10)
+
+		with self.assertRaises(SystemExit) as raised:
+			asyncio.run(app())
+		self.assertEqual(raised.exception.code, 143)
+		self.assertEqual(steps, ["after"])
+		self.assertTrue(tasks[0].done())
+		self.assertIsNone(tasks[0].exception())
+
+	def test_out_of_a_task_it_is_raised_at_once(self):
+		"""The text shell has no loop; a loop that waits, or runs a callback, raises it out of itself as well."""
+		with self.assertRaises(KeyboardInterrupt):
+			base.interrupt(KeyboardInterrupt())
+		loop = asyncio.new_event_loop()
+		self.addCleanup(loop.close)
+		loop.call_soon(base.interrupt, KeyboardInterrupt())
+		with self.assertRaises(KeyboardInterrupt):
+			loop.run_forever()
 
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""
