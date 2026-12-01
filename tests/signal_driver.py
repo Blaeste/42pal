@@ -158,8 +158,9 @@ def handler(folder, name):
 	sys.exit(main([]))
 
 # A visualizer: python3 -c FAKE_VISUALIZER sleeps|reads|cooked <pids>. sleeps: in raw mode (the full
-# screen of a visualizer: no echo, key by key), it runs the program of the student, asleep, as the real
-# ones do (subprocess, a timeout); writes "<its pid> <the pid of the program>" in <pids>. cooked: the same
+# screen of a visualizer: no echo, key by key), in its alternate screen with the mouse on and the cursor
+# hidden (then it shows VISUALIZER_SHOWN), it runs the program of the student, asleep, as the real ones
+# do (subprocess, a timeout); writes "<its pid> <the pid of the program>" in <pids>. cooked: the same
 # in the modes of a shell (Ctrl-C sends SIGINT), and SIGINT ends it without a traceback. reads: in raw
 # mode, writes its pid in <pids>, then the key it reads on the terminal in <pids>.key, and ends.
 FAKE_VISUALIZER = r"""
@@ -178,10 +179,15 @@ if kind == "reads":
 	write(pids, str(os.getpid()))
 	write(pids + ".key", os.read(0, 1).decode())
 	sys.exit(0)
+if kind == "sleeps":
+	os.write(1, b"\x1b[?1049h\x1b[?1000h\x1b[?25l(fake visualizer)")
 program = subprocess.Popen(["sleep", "60"])
 write(pids, f"{os.getpid()} {program.pid}")
 program.wait(timeout=30)
 """
+
+# What the visualizer sleeps shows once in its alternate screen.
+VISUALIZER_SHOWN = b"(fake visualizer)"
 
 def visualizer(folder, kind):
 	"""The full screen opens the visualizer FAKE_VISUALIZER `kind`: run_in_terminal, as v after the results of a tester."""
