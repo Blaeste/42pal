@@ -9,6 +9,7 @@ ends cleanly, the exam kept to be resumed, and Ctrl-C works as before.
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import asyncio
 import json
 import os
 import pty
@@ -19,10 +20,13 @@ import signal
 import subprocess
 import sys
 import tempfile
+import termios
+import threading
 import time
 import unittest
 from pathlib import Path
 
+from pal42.runners import base
 from tests.test_runner_c import gone_within, stop_if_alive
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -200,6 +204,40 @@ class TestStoppedOutsideAGrademe(PseudoTerminalTest):
 		self.close_terminal()
 		self.assertEqual(self.exit_code(), 128 + signal.SIGHUP)
 
+	def test_a_signal_in_a_handler_of_the_full_screen(self):
+		"""On a slow machine the signal comes while textual runs a handler (a task), not while it waits."""
+		for name in ("TERM", "HUP"):
+			with self.subTest(name):
+				self.screen = b""
+				self.launch(sys.executable, [sys.executable, "-m", "tests.signal_driver", "handler", str(self.folder),
+					name], cwd=ROOT)
+				self.assertEqual(self.exit_code(seconds=15), 128 + signal.Signals["SIG" + name], self.shown())
+				self.assertNotIn(b"Traceback", self.screen)
+				self.assertNotIn(b"never retrieved", self.screen)
+				self.assertIn(b"\x1b[?1049l", self.screen)
+				os.close(self.fd)
+
+	def test_sigterm_while_the_visualizer_runs(self):
+		"""The visualizer of a tester runs on the terminal of 42pal, in its process group: SIGTERM kills it too, at once."""
+		self.launch(sys.executable, [sys.executable, "-m", "tests.signal_driver", "visualizer", str(self.folder)],
+			cwd=ROOT)
+		pids = self.folder / "pids"
+		deadline = time.monotonic() + 20
+		while not pids.exists() and time.monotonic() < deadline:
+			self.read_screen()
+		self.assertTrue(pids.exists(), "the visualizer never started:\n" + self.shown())
+		visualizer = int(pids.read_text(encoding="utf-8"))
+		self.addCleanup(stop_if_alive, visualizer)
+		os.kill(self.pid, signal.SIGTERM)
+		# The driver gives 42pal a grace of 60 s: this is the end it makes by itself.
+		self.assertEqual(self.exit_code(), 128 + signal.SIGTERM, self.shown())
+		self.assertTrue(gone_within(visualizer, seconds=1), f"the visualizer {visualizer} is still running")
+		self.assertNotIn(b"Traceback", self.screen)
+		self.assertIn(b"\x1b[?1049l", self.screen)
+		# Killed in raw mode, the visualizer could not put the terminal back: 42pal did, echo and lines as before.
+		modes = int((self.folder / "modes").read_text(encoding="utf-8"))
+		self.assertEqual(modes & (termios.ECHO | termios.ICANON), termios.ECHO | termios.ICANON)
+
 class DriverTest(unittest.TestCase):
 	"""tests/signal_driver.py in a mode that needs no terminal, HOME in a temporary folder."""
 
@@ -260,6 +298,75 @@ class TestATesterInAThread(DriverTest):
 		os.kill(process.pid, signal.SIGTERM)
 		self.assertStopped(process, started, 128 + signal.SIGTERM)
 
+class TestStoppedInAnAsyncioTask(unittest.TestCase):
+	"""The full screen runs the handlers of textual in asyncio tasks: a signal there is raised by the loop, after the step."""
+
+	def test_the_task_ends_by_itself_and_the_loop_raises(self):
+		steps, tasks = [], []
+
+		async def handler():
+			base.interrupt(SystemExit(143))
+			# The step goes on: the task never holds the exception, asyncio has nothing to print.
+			steps.append("after")
+
+		async def app():
+			tasks.append(asyncio.ensure_future(handler()))
+			await asyncio.sleep(10)
+
+		with self.assertRaises(SystemExit) as raised:
+			asyncio.run(app())
+		self.assertEqual(raised.exception.code, 143)
+		self.assertEqual(steps, ["after"])
+		self.assertTrue(tasks[0].done())
+		self.assertIsNone(tasks[0].exception())
+
+	def test_out_of_a_task_it_is_raised_at_once(self):
+		"""The text shell has no loop; a loop that waits, or runs a callback, raises it out of itself as well."""
+		with self.assertRaises(KeyboardInterrupt):
+			base.interrupt(KeyboardInterrupt())
+		loop = asyncio.new_event_loop()
+		self.addCleanup(loop.close)
+		loop.call_soon(base.interrupt, KeyboardInterrupt())
+		with self.assertRaises(KeyboardInterrupt):
+			loop.run_forever()
+
+class TestAProgramInTheGroupOf42pal(unittest.TestCase):
+	"""run_program(session=False), for the visualizer of a tester: it keeps the terminal, stop_programs kills it all the same."""
+
+	def setUp(self):
+		self.addCleanup(setattr, base, "_stopping", False)
+
+	def test_it_ends_by_itself(self):
+		self.assertEqual(base.run_program(["sh", "-c", "exit 3"], lambda process: process.wait(), session=False), 3)
+		self.assertEqual(base._in_our_group, set())
+
+	def test_stop_programs_kills_it_alone(self):
+		started, ended = [], []
+
+		def use(process):
+			started.append(process.pid)
+			return process.wait()
+
+		def visualize():
+			try:
+				ended.append(base.run_program(["sleep", "60"], use, session=False))
+			except base.Stopped:
+				ended.append("Stopped")
+
+		thread = threading.Thread(target=visualize)
+		thread.start()
+		deadline = time.monotonic() + 10
+		while not started and time.monotonic() < deadline:
+			time.sleep(0.01)
+		self.addCleanup(stop_if_alive, started[0])
+		# No session of its own: the group of the tests, which stop_programs leaves alone.
+		self.assertEqual(os.getpgid(started[0]), os.getpgrp())
+		base.stop_programs()
+		thread.join(timeout=5)
+		self.assertEqual(ended, ["Stopped"])
+		self.assertTrue(gone_within(started[0], seconds=1), f"{started[0]} is still running")
+		self.assertEqual(base._in_our_group, set())
+
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""
 
@@ -295,6 +402,24 @@ class TestTheEndAfterTheSignal(unittest.TestCase):
 		self.assertIsNone(process.poll())
 		process.send_signal(signal.SIGTERM)
 		self.assertEqual(process.wait(timeout=10), 128 + signal.SIGTERM)
+
+	def test_a_stop_lost_on_its_way_out_still_gives_its_exit_code(self):
+		"""./42pal itself: a SystemExit of the handler lost on its way (the very end of the full screen) is not an exit 0."""
+		lost = ("import runpy, signal\n"
+			"import pal42.cli.shell\n"
+			"def lost(full_screen, update_check):\n"
+			"\ttry:\n"
+			"\t\tsignal.raise_signal(signal.SIGTERM)\n"
+			"\texcept SystemExit:\n"
+			"\t\tpass\n"
+			"\treturn 0\n"
+			"pal42.cli.shell.main = lost\n"
+			"runpy.run_module('pal42', run_name='__main__')\n")
+		with tempfile.TemporaryDirectory() as home:
+			result = subprocess.run([sys.executable, "-c", lost], cwd=ROOT, capture_output=True, text=True, timeout=30,
+				stdin=subprocess.DEVNULL, env=dict(os.environ, HOME=home, PAL42_NO_UPDATE="1"), preexec_fn=default_signals)
+		self.assertEqual(result.returncode, 128 + signal.SIGTERM, result.stderr)
+		self.assertNotIn("Traceback", result.stderr)
 
 	def test_a_second_signal_ends_it_at_once(self):
 		process = self.start(grace=60)
