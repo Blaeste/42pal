@@ -45,7 +45,7 @@ from pal42.cli.shell import (BACK, COMMANDS, PRACTICE, PROGRESS, SETTINGS, SHORT
 	Shell, suggest_folder)
 from pal42.exam import AUDIENCES
 from pal42.progress import exam_rows, summary, weak_themes
-from pal42.runners.base import Stopped, run_program, wait_job
+from pal42.runners.base import Stopped, give_terminal_back, run_program, wait_job
 from pal42.session import SessionStore
 from pal42.update import apply_update, restart
 
@@ -1318,17 +1318,8 @@ class Pal42App(App):
 			# run_program), even after a program killed in raw mode, which
 			# textual would keep for its end. Killed in its full screen, the
 			# program leaves the terminal in it, and textual, suspended,
-			# writes nothing more: what textual writes to give the terminal
-			# back (LinuxDriver.stop_application_mode) is written here, where
-			# it draws. Bracketed paste off, lines wrapped, no resize reports,
-			# the mouse off, the keyboard of kitty as before, the screen of
-			# the shell, the cursor shown, no focus reports.
-			try:
-				os.write(sys.__stderr__.fileno(), b"\x1b[?2004l\x1b[?7h\x1b[?2048l"
-					b"\x1b[?1000l\x1b[?1003l\x1b[?1015l\x1b[?1006l\x1b[<u\x1b[?1049l\x1b[?25h\x1b[?1004l")
-			# The terminal closed: nothing to give back.
-			except OSError:
-				pass
+			# writes nothing more: it is given back here, where textual draws.
+			give_terminal_back(sys.__stderr__.fileno())
 		except (SuspendNotSupported, OSError) as error:
 			self.notify(t("Cannot open it here: {why}", why=error), severity="error")
 

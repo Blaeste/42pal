@@ -44,6 +44,12 @@ DEFAULT_TIMEOUT = 5.0
 # (signal SIGXFSZ), so that printing forever cannot fill the memory.
 MAX_OUTPUT = 1_000_000
 
+# What textual writes to give the terminal back at its end (LinuxDriver.stop_application_mode), in its order:
+# bracketed paste off, lines wrapped, no resize reports, the mouse off, the keyboard of kitty as before (still
+# in the alternate screen), the screen of the shell, the cursor shown, no focus reports.
+TERMINAL_BACK = (b"\x1b[?2004l\x1b[?7h\x1b[?2048l\x1b[?1000l\x1b[?1003l\x1b[?1015l\x1b[?1006l"
+	b"\x1b[<u\x1b[?1049l\x1b[?25h\x1b[?1004l")
+
 # The process groups of the programs running now (student programs, testers, the visualizer), in any thread.
 _running = set()
 # True once 42pal is being stopped: no program runs any more.
@@ -270,6 +276,22 @@ def _take_terminal(terminal, modes):
 		_without_sigttou(termios.tcsetattr, terminal, termios.TCSANOW, modes)
 	except (OSError, termios.error):
 		pass
+
+def give_terminal_back(output, modes=None, terminal=0):
+	"""Give the terminal back as textual does at its end, for when it cannot: TERMINAL_BACK written to `output`.
+
+	`modes` (termios.tcgetattr) are put back on `terminal` too, if given.
+	Nothing if the terminal is gone (closed).
+	"""
+	try:
+		os.write(output, TERMINAL_BACK)
+	except OSError:
+		pass
+	if modes is not None:
+		try:
+			_without_sigttou(termios.tcsetattr, terminal, termios.TCSANOW, modes)
+		except (OSError, termios.error):
+			pass
 
 def _foreground(terminal, group):
 	"""Make the process group `group` the foreground of `terminal`, even from the background."""
