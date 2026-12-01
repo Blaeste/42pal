@@ -20,6 +20,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 import time
 import unittest
@@ -233,6 +234,9 @@ class TestStoppedOutsideAGrademe(PseudoTerminalTest):
 		self.assertTrue(gone_within(visualizer, seconds=1), f"the visualizer {visualizer} is still running")
 		self.assertNotIn(b"Traceback", self.screen)
 		self.assertIn(b"\x1b[?1049l", self.screen)
+		# Killed in raw mode, the visualizer could not put the terminal back: 42pal did, echo and lines as before.
+		modes = int((self.folder / "modes").read_text(encoding="utf-8"))
+		self.assertEqual(modes & (termios.ECHO | termios.ICANON), termios.ECHO | termios.ICANON)
 
 class DriverTest(unittest.TestCase):
 	"""tests/signal_driver.py in a mode that needs no terminal, HOME in a temporary folder."""

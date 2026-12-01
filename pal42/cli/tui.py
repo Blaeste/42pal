@@ -1305,13 +1305,15 @@ class Pal42App(App):
 		"""Run `command` on the terminal of 42pal, the screen put aside until it ends.
 
 		42pal stopped meanwhile (SIGTERM, its terminal closed) kills it first
-		(run_program): the screen comes back, and the loop ends 42pal right
-		after this handler.
+		(run_program), and the loop ends 42pal right after this handler.
 		"""
 		try:
 			with self.suspend():
 				run_program(command, lambda process: process.wait(), session=False)
 		except Stopped:
+			# Out of suspend() with it, the screen does not come back: the
+			# terminal stays as suspend() gave it back, even after a program
+			# killed in raw mode, which textual would keep for its end.
 			pass
 		except (SuspendNotSupported, OSError) as error:
 			self.notify(t("Cannot open it here: {why}", why=error), severity="error")

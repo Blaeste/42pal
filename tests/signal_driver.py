@@ -21,14 +21,18 @@ the pids of what they start in <folder>/pids. handler opens the full
 screen of ./42pal, which gets SIGTERM or SIGHUP in the middle of a handler
 of textual (the resize of the login screen), as on a slow machine.
 visualizer opens, from the full screen, a visualizer that sleeps on the
-terminal, as v does after a tester; it writes its pid in <folder>/pids.
+terminal in raw mode, as v does after a tester; it writes its pid in
+<folder>/pids, and 42pal the modes of its terminal at its end in
+<folder>/modes (the local modes: echo, line by line...).
 
 The handlers of the signals are the ones of ./42pal (pal42.__main__.stop_on_signals).
 """
 
+import atexit
 import signal
 import subprocess
 import sys
+import termios
 import threading
 import time
 from pathlib import Path
@@ -157,8 +161,12 @@ def visualizer(folder):
 	from pal42.cli.tui import Pal42App, ScreenShell, capture_console
 	shell = ScreenShell(capture_console(), None, None, workspace=Workspace(folder / "42pal_exam"),
 		store=SessionStore(folder / ".42pal"))
-	pids = folder / "pids"
-	command = ["sh", "-c", f'echo "$$" > "{pids}.tmp"; mv "{pids}.tmp" "{pids}"; exec sleep 60']
+	pids = str(folder / "pids")
+	# Raw mode, as the full screen of a visualizer: no echo, key by key.
+	command = [sys.executable, "-c", "import os, sys, time, tty; tty.setraw(0); "
+		f"open(sys.argv[1] + '.tmp', 'w').write(str(os.getpid())); os.replace(sys.argv[1] + '.tmp', sys.argv[1]); "
+		"time.sleep(60)", pids]
+	atexit.register(lambda: (folder / "modes").write_text(str(termios.tcgetattr(0)[3]), encoding="utf-8"))
 
 	async def visualize(pilot):
 		await pilot.pause(0.3)
