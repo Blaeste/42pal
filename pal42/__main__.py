@@ -5,6 +5,7 @@ import os
 import signal
 import sys
 import threading
+import time
 
 from pal42 import __version__
 
@@ -39,6 +40,17 @@ def stop_on_signals(grace=STOP_GRACE):
 	stopping = []
 	# The terminals 42pal writes to: a closed one is a terminal no more.
 	terminals = [fd for fd in (1, 2) if os.isatty(fd)]
+	# The watchdog waits from now on: a handler that started a thread could
+	# stop the main thread in the middle of starting one (the spinner).
+	stopped = threading.Event()
+
+	def watchdog():
+		"""Ends 42pal `grace` seconds after the first signal, if it has not ended by itself."""
+		# Never for this thread: a signal it took would not wake the main thread from a read (the prompt).
+		signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGHUP, signal.SIGTERM))
+		stopped.wait()
+		time.sleep(grace)
+		os._exit(128 + stopping[0])
 
 	def stop(signum, frame):
 		stop_programs()
@@ -46,6 +58,7 @@ def stop_on_signals(grace=STOP_GRACE):
 		if stopping:
 			os._exit(code)
 		stopping.append(signum)
+		stopped.set()
 		# Each write to a closed terminal fails (EIO): what 42pal still writes on its way out goes nowhere.
 		closed = [fd for fd in terminals if not os.isatty(fd)]
 		if closed:
@@ -59,15 +72,13 @@ def stop_on_signals(grace=STOP_GRACE):
 		# would be said "ignored due to race condition".
 		for other in (signal.SIGCONT, signal.SIGWINCH):
 			signal.signal(other, _nothing)
-		# daemon: this timer never keeps 42pal running, it only ends it.
-		watchdog = threading.Timer(grace, os._exit, (code,))
-		watchdog.daemon = True
-		watchdog.start()
 		interrupt(SystemExit(code))
 
 	def ctrl_c(signum, frame):
 		interrupt(KeyboardInterrupt())
 
+	# daemon: this thread never keeps 42pal running, it only ends it.
+	threading.Thread(target=watchdog, name="42pal-watchdog", daemon=True).start()
 	for signum in (signal.SIGHUP, signal.SIGTERM):
 		if signal.getsignal(signum) is not signal.SIG_IGN:
 			signal.signal(signum, stop)
