@@ -114,22 +114,63 @@ class TestStopPrograms(unittest.TestCase):
 
 	def test_no_program_starts_once_stopping(self):
 		base.stop_programs()
-		started = time.monotonic()
-		with self.assertRaises(base.Stopped):
-			run_command(["sleep", "83.25"], timeout=30)
-		self.assertLess(time.monotonic() - started, 5)
+		with mock.patch.object(subprocess, "Popen") as popen:
+			with self.assertRaises(base.Stopped):
+				run_command(["sleep", "83.25"], timeout=30)
+		popen.assert_not_called()
 		self.assertEqual(base._running, set())
 
 	def test_stopped_goes_through_the_net_of_the_internal_errors(self):
 		"""A BaseException: except Exception does not keep it, the grademe never counts."""
 		self.assertFalse(issubclass(base.Stopped, Exception))
 
-	def test_the_program_gets_the_signal_mask_of_42pal(self):
-		"""The stop signals are blocked only in 42pal, for an instant: the program can still get them."""
+	def test_the_program_blocks_no_signal(self):
+		"""42pal blocks no signal for the program: it gets SIGTERM, Ctrl-C... as it would on its own."""
 		code = "import signal; print(sorted(signal.pthread_sigmask(signal.SIG_BLOCK, [])))"
 		before = signal.pthread_sigmask(signal.SIG_BLOCK, [])
 		self.assertEqual(run_command([sys.executable, "-c", code]).stdout, b"[]\n")
 		self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, []), before)
+
+class TestASignalWhileAProgramStarts(unittest.TestCase):
+	"""interrupt, what the signal handlers raise through: never before the program started is recorded."""
+
+	def interrupted_start(self, then=None):
+		"""Run sleep, a handler calling interrupt(KeyboardInterrupt) once Popen started it; return its pid.
+
+		then: an error Popen raises after that, as if it had failed.
+		"""
+		real = subprocess.Popen
+		started = []
+
+		def popen(*args, **kwargs):
+			process = real(*args, **kwargs)
+			started.append(process.pid)
+			self.addCleanup(stop_if_alive, process.pid)
+			# What a handler does there: Popen has started the program, run_command has not recorded it.
+			base.interrupt(KeyboardInterrupt())
+			if then is not None:
+				process.kill()
+				process.wait()
+				raise then
+			return process
+
+		with mock.patch.object(subprocess, "Popen", popen):
+			with self.assertRaises(KeyboardInterrupt):
+				run_command(["sleep", "83.25"], timeout=30)
+		self.assertEqual((base._running, base._starting, base._deferred), (set(), set(), {}))
+		return started[0]
+
+	def test_it_comes_once_the_program_is_recorded_and_killed(self):
+		program = self.interrupted_start()
+		self.assertTrue(gone_within(program, seconds=1), f"sleep {program} is still running")
+
+	def test_it_wins_over_an_error_of_the_start(self):
+		"""Popen failed meanwhile: 42pal still stops (Ctrl-C), the error is not taken for an internal one."""
+		self.interrupted_start(then=OSError("exec failed"))
+
+	def test_outside_a_start_it_raises_at_once(self):
+		with self.assertRaises(KeyboardInterrupt):
+			base.interrupt(KeyboardInterrupt())
 
 def wait_for_pid(path, seconds):
 	"""The number a program wrote in `path` once started, or None after `seconds`."""

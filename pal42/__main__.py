@@ -31,9 +31,11 @@ def stop_on_signals(grace=STOP_GRACE):
 	SystemExit: the finally blocks run, and the exit code is 128 + the
 	signal, as a shell gives it. A second signal, or an end that takes more
 	than `grace` seconds (a thread that goes on), ends 42pal at once. A
-	signal ignored by whoever started 42pal (nohup) stays ignored.
+	signal ignored by whoever started 42pal (nohup) stays ignored. Ctrl-C
+	still raises KeyboardInterrupt. The handlers raise through interrupt:
+	never in the instant a program starts, before it can be killed.
 	"""
-	from pal42.runners.base import stop_programs
+	from pal42.runners.base import interrupt, stop_programs
 	stopping = []
 	# The terminals 42pal writes to: a closed one is a terminal no more.
 	terminals = [fd for fd in (1, 2) if os.isatty(fd)]
@@ -61,11 +63,16 @@ def stop_on_signals(grace=STOP_GRACE):
 		watchdog = threading.Timer(grace, os._exit, (code,))
 		watchdog.daemon = True
 		watchdog.start()
-		raise SystemExit(code)
+		interrupt(SystemExit(code))
+
+	def ctrl_c(signum, frame):
+		interrupt(KeyboardInterrupt())
 
 	for signum in (signal.SIGHUP, signal.SIGTERM):
 		if signal.getsignal(signum) is not signal.SIG_IGN:
 			signal.signal(signum, stop)
+	if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+		signal.signal(signal.SIGINT, ctrl_c)
 
 def main(argv=None):
 	"""Parse the command-line arguments and return the process exit code.

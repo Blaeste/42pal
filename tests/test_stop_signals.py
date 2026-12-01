@@ -200,6 +200,57 @@ class TestStoppedOutsideAGrademe(PseudoTerminalTest):
 		self.close_terminal()
 		self.assertEqual(self.exit_code(), 128 + signal.SIGHUP)
 
+class DriverTest(unittest.TestCase):
+	"""tests/signal_driver.py in a mode that needs no terminal, HOME in a temporary folder."""
+
+	def setUp(self):
+		tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(tmp.cleanup)
+		self.folder = Path(tmp.name)
+
+	def start(self, *args):
+		"""Start the driver; return it and the pids it writes in <folder>/pids."""
+		env = dict(os.environ, HOME=str(self.folder), PAL42_NO_UPDATE="1")
+		process = subprocess.Popen([sys.executable, "-m", "tests.signal_driver", args[0], str(self.folder), *args[1:]],
+			cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=default_signals)
+		self.addCleanup(process.communicate)
+		self.addCleanup(stop_if_alive, process.pid)
+		pids = self.folder / "pids"
+		deadline = time.monotonic() + 20
+		while not pids.exists() and process.poll() is None and time.monotonic() < deadline:
+			time.sleep(0.01)
+		self.assertTrue(pids.exists(), "nothing started")
+		started = [int(pid) for pid in pids.read_text(encoding="utf-8").split()]
+		for pid in started:
+			self.addCleanup(stop_if_alive, pid)
+		return process, started
+
+	def assertStopped(self, process, started, code):
+		self.assertEqual(process.wait(timeout=10), code, process.stderr.read().decode(errors="replace"))
+		for pid in started:
+			self.assertTrue(gone_within(pid, seconds=1), f"{pid} is still running")
+
+@unittest.skipUnless(hasattr(signal, "pthread_kill"), "needs pthread_kill")
+class TestStoppedWhileAProgramStarts(DriverTest):
+	"""A signal in the instant between the start of a program and its record, with another thread alive.
+
+	The kernel gives a signal to any thread that does not block it; Python
+	runs the handler in the main thread, at its next instruction, wherever
+	it is: in the text shell, the spinner of the grademe is that other thread.
+	"""
+
+	def test_sigterm_to_the_main_thread(self):
+		process, started = self.start("start", "main", "TERM")
+		self.assertStopped(process, started, 128 + signal.SIGTERM)
+
+	def test_sigterm_to_another_thread(self):
+		process, started = self.start("start", "thread", "TERM")
+		self.assertStopped(process, started, 128 + signal.SIGTERM)
+
+	def test_ctrl_c_to_another_thread(self):
+		process, started = self.start("start", "thread", "INT")
+		self.assertStopped(process, started, 130)
+
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""
 

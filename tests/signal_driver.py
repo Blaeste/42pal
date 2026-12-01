@@ -1,18 +1,30 @@
-"""42pal grading a program that forks, then sleeps: run by tests/test_stop_signals.py.
+"""42pal running programs that sleep, stopped by a signal: run by tests/test_stop_signals.py.
 
-In a pseudo-terminal, from the project root:
+From the project root:
 	python3 -m tests.signal_driver plain|full <folder>
+	python3 -m tests.signal_driver start <folder> main|thread TERM|INT
 
 plain grades in the text shell, in the main thread; full in the full
-screen, in the thread of the session screen. The program writes "<its pid>
-<the pid of its child>" in <folder>/pids, then both sleep: they use no CPU,
-so only 42pal can stop them. The handler of SIGHUP and SIGTERM is the one of
-./42pal (pal42.__main__.stop_on_signals).
+screen, in the thread of the session screen (both in a pseudo-terminal).
+The program writes "<its pid> <the pid of its child>" in <folder>/pids, then
+both sleep: they use no CPU, so only 42pal can stop them.
+
+start sends SIGTERM or SIGINT in the instant run_command starts a program,
+before it is recorded, with a second thread alive (the spinner of the text
+shell): to the main thread, or to the other one, which the main thread
+then runs the handler for. It writes the pid of the program in <folder>/pids.
+
+The handlers of the signals are the ones of ./42pal (pal42.__main__.stop_on_signals).
 """
 
+import signal
+import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 from random import Random
+from unittest import mock
 
 from pal42.__main__ import stop_on_signals
 from pal42.catalog import Catalog
@@ -20,6 +32,7 @@ from pal42.cli.shell import Shell
 from pal42.cli.workspace import Workspace
 from pal42.exam import load_exam
 from pal42.model import TestCase
+from pal42.runners.base import run_command
 from pal42.session import SessionStore
 from tests.helpers import make_exercise
 from tests.test_cli import ECHO_THEMES
@@ -87,9 +100,33 @@ def full(folder):
 
 	Pal42App(shell, user="student").run(auto_pilot=grademe)
 
+def start(folder, receiver, name):
+	"""run_command, the signal `name` sent to `receiver` while subprocess.Popen ends."""
+	other = threading.Thread(target=time.sleep, args=(60,), daemon=True)
+	other.start()
+	real = subprocess.Popen
+
+	def popen(*args, **kwargs):
+		process = real(*args, **kwargs)
+		(folder / "pids").write_text(str(process.pid), encoding="utf-8")
+		signal.pthread_kill(threading.get_ident() if receiver == "main" else other.ident, signal.Signals["SIG" + name])
+		# The handler runs meanwhile, in the main thread: the program is started, not recorded yet.
+		time.sleep(0.3)
+		return process
+
+	try:
+		with mock.patch.object(subprocess, "Popen", popen):
+			run_command(["sleep", "60"], timeout=60)
+	except KeyboardInterrupt:
+		sys.exit(130)
+
 if __name__ == "__main__":
 	# A long grace: the test sees the end 42pal makes by itself, not the timer's.
 	stop_on_signals(grace=60)
-	{"plain": plain, "full": full}[sys.argv[1]](Path(sys.argv[2]))
+	mode, folder = sys.argv[1], Path(sys.argv[2])
+	if mode == "start":
+		start(folder, *sys.argv[3:5])
+	else:
+		{"plain": plain, "full": full}[mode](folder)
 	# Never reached when the signal comes during the grademe.
 	sys.exit(3)
