@@ -6,6 +6,7 @@ From the project root:
 	python3 -m tests.signal_driver tester <folder>
 	python3 -m tests.signal_driver handler <folder> TERM|HUP
 	python3 -m tests.signal_driver visualizer <folder> sleeps|reads|cooked
+	python3 -m tests.signal_driver stuck <folder> [grace]
 
 plain grades in the text shell, in the main thread; full in the full
 screen, in the thread of the session screen (both in a pseudo-terminal).
@@ -23,12 +24,20 @@ of textual (the resize of the login screen), as on a slow machine.
 visualizer opens, from the full screen, a fake visualizer on the
 terminal, as v does after a tester (FAKE_VISUALIZER). 42pal writes its pid
 in <folder>/pal, and the modes of its terminal at its end in
-<folder>/modes (the local modes: echo, line by line...).
+<folder>/modes (the local modes: echo, line by line...). stuck opens the
+full screen, which gets SIGTERM, then stays in the step of textual: the
+watchdog ends 42pal after its grace (1 s by default), with textual still
+in its full screen. 42pal writes its pid in <folder>/pal, the name of its
+terminal in <folder>/tty, to read its modes once 42pal is gone, and
+<folder>/signalled once it got the signal.
 
 The handlers of the signals are the ones of ./42pal (pal42.__main__.stop_on_signals).
+SIGUSR1 writes the stacks of all the threads in <folder>/stacks: for a
+test that sees 42pal never end, to tell where it is stuck.
 """
 
 import atexit
+import faulthandler
 import os
 import signal
 import subprocess
@@ -204,10 +213,33 @@ def visualizer(folder, kind):
 
 	Pal42App(shell).run(auto_pilot=visualize)
 
+def stuck(folder):
+	"""The full screen stuck after SIGTERM, in a step of textual: the end comes from the watchdog."""
+	from pal42.cli.tui import Pal42App, ScreenShell, capture_console
+	(folder / "pal").write_text(str(os.getpid()), encoding="utf-8")
+	(folder / "tty").write_text(os.ttyname(0), encoding="utf-8")
+	shell = ScreenShell(capture_console(), None, None, workspace=Workspace(folder / "42pal_exam"),
+		store=SessionStore(folder / ".42pal"))
+
+	async def stuck_after_the_signal(pilot):
+		await pilot.pause(0.3)
+		# In a task: the loop would raise SystemExit after this step, which never ends.
+		signal.raise_signal(signal.SIGTERM)
+		(folder / "signalled").write_text("", encoding="utf-8")
+		time.sleep(30)
+
+	Pal42App(shell).run(auto_pilot=stuck_after_the_signal)
+
 if __name__ == "__main__":
-	# A long grace: the test sees the end 42pal makes by itself, not the timer's.
-	stop_on_signals(grace=60)
 	mode, folder = sys.argv[1], Path(sys.argv[2])
+	# A long grace: the test sees the end 42pal makes by itself, not the timer's. stuck: the end of the timer.
+	grace = 60
+	if mode == "stuck":
+		grace = float(sys.argv[3]) if len(sys.argv) > 3 else 1
+	stop_on_signals(grace=grace)
+	# Kept open to the end: faulthandler writes in it from its C handler, even with the main thread stuck.
+	stacks = open(folder / "stacks", "w", encoding="utf-8")
+	faulthandler.register(signal.SIGUSR1, file=stacks, all_threads=True)
 	if mode == "start":
 		start(folder, *sys.argv[3:5])
 	elif mode == "tester":
@@ -216,6 +248,8 @@ if __name__ == "__main__":
 		handler(folder, sys.argv[3])
 	elif mode == "visualizer":
 		visualizer(folder, sys.argv[3])
+	elif mode == "stuck":
+		stuck(folder)
 	else:
 		{"plain": plain, "full": full}[mode](folder)
 	# Never reached when the signal comes during the grademe.
