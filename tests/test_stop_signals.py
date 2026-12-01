@@ -506,6 +506,97 @@ class TestAJob(unittest.TestCase):
 				preexec_fn=start, capture_output=True, text=True, check=True).stdout.split()
 			self.assertEqual(shown, ["True", os.path.realpath(folder)])
 
+@unittest.skipUnless(hasattr(os, "fork"), "needs a pseudo-terminal (Linux, macOS)")
+class TestAJobOnTheTerminal(PseudoTerminalTest):
+	"""run_program(terminal=), from a process whose terminal it is: the visualizer of a tester, without textual."""
+
+	# run_program with the preexec_fn of a caller, which goes to <folder>; the job writes in <folder>/job its
+	# folder, if it leads its group, and if its group is the foreground of the terminal.
+	JOB = r"""
+import os, sys
+from pal42.runners import base
+folder = sys.argv[1]
+show = ("import os, sys; open(sys.argv[1] + '/job', 'w').write("
+	"f'{os.getcwd()} {os.getpgrp() == os.getpid()} {os.tcgetpgrp(0) == os.getpgrp()}')")
+sys.exit(base.run_program([sys.executable, "-c", show, folder], base.wait_job, terminal=0,
+	preexec_fn=lambda: os.chdir(folder)))
+"""
+
+	def test_the_preexec_fn_of_the_caller_runs_too(self):
+		"""Python 3.10 makes the group with a preexec_fn of its own: the one of the caller runs after it."""
+		self.launch(sys.executable, [sys.executable, "-c", self.JOB, str(self.folder)], cwd=ROOT)
+		self.assertEqual(self.exit_code(seconds=15), 0, self.shown())
+		job = (self.folder / "job").read_text(encoding="utf-8")
+		self.assertEqual(job, f"{os.path.realpath(self.folder)} True True")
+
+class TestGiveTheTerminalBack(unittest.TestCase):
+	"""give_terminal_back: the end of a full screen, written where textual draws."""
+
+	def test_nothing_on_an_output_that_is_not_a_terminal(self):
+		"""./42pal 2>file: no full screen was drawn there, no escape sequence goes in the file."""
+		read, write = os.pipe()
+		try:
+			base.give_terminal_back(write)
+			os.close(write)
+			write = None
+			self.assertEqual(os.read(read, 1000), b"")
+		finally:
+			os.close(read)
+			if write is not None:
+				os.close(write)
+
+	@unittest.skipUnless(hasattr(os, "openpty"), "needs a pseudo-terminal")
+	def test_on_a_terminal(self):
+		main, terminal = os.openpty()
+		try:
+			base.give_terminal_back(terminal)
+			shown = b""
+			while select.select([main], [], [], 0.5)[0] and len(shown) < len(base.TERMINAL_BACK):
+				shown += os.read(main, 1000)
+			self.assertEqual(shown, base.TERMINAL_BACK)
+		finally:
+			os.close(main)
+			os.close(terminal)
+
+@unittest.skipUnless(hasattr(os, "fork"), "needs a pseudo-terminal (Linux, macOS)")
+class TestGiveTheTerminalBackFromTheBackground(PseudoTerminalTest):
+	"""The watchdog may give the terminal back from its background: the visualizer kept the foreground."""
+
+	# The session leader of the terminal sets tostop (stty tostop: a job in the background that writes is
+	# stopped), then starts a job in the background of the terminal: in a group of its own, its parent in
+	# the session (an orphaned group would get EIO, not a stop). The job gives the terminal back; the leader
+	# ends with 0 if it ended, 1 if the system stopped it (SIGTTOU), 2 if it still runs.
+	BACKGROUND = r"""
+import os, signal, sys, termios, time
+from pal42.runners import base
+modes = termios.tcgetattr(0)
+modes[3] |= termios.TOSTOP
+termios.tcsetattr(0, termios.TCSANOW, modes)
+job = os.fork()
+if job == 0:
+	os.setpgid(0, 0)
+	base.give_terminal_back(1)
+	os._exit(0)
+deadline = time.monotonic() + 5
+while time.monotonic() < deadline:
+	done, status = os.waitpid(job, os.WNOHANG | os.WUNTRACED)
+	if done:
+		break
+	time.sleep(0.01)
+else:
+	status = None
+if status is None or os.WIFSTOPPED(status):
+	os.kill(job, signal.SIGKILL)
+	os.waitpid(job, 0)
+sys.exit(2 if status is None else 1 if os.WIFSTOPPED(status) else os.waitstatus_to_exitcode(status))
+"""
+
+	def test_with_tostop_it_is_written_not_stopped(self):
+		"""Stopped, the watchdog would never end 42pal: SIGTTOU blocked, the write goes through."""
+		self.launch(sys.executable, [sys.executable, "-c", self.BACKGROUND], cwd=ROOT)
+		self.assertEqual(self.exit_code(seconds=15), 0, "the job was stopped (1) or still runs (2):\n" + self.shown())
+		self.assertIn(base.TERMINAL_BACK, self.screen)
+
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""
 

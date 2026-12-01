@@ -13,12 +13,14 @@ from pal42 import __version__
 # Seconds 42pal has to end by itself after SIGHUP or SIGTERM, before it is ended at once.
 STOP_GRACE = 2.0
 
-def full_screen(plain, stdin_tty, stdout_tty):
+def full_screen(plain, stdin_tty, stdout_tty, stderr_tty):
 	"""True for the full-screen interface: a real terminal, and no --plain.
 
-	Answers sent through a pipe (scripts, tests) get the text interface.
+	Answers sent through a pipe (scripts, tests) get the text interface, and
+	so does an output sent elsewhere: stdout (./42pal > log), or stderr, on
+	which textual draws (./42pal 2>/dev/null would open a screen nobody sees).
 	"""
-	return not plain and stdin_tty and stdout_tty
+	return not plain and stdin_tty and stdout_tty and stderr_tty
 
 def _nothing(signum, frame):
 	"""A signal handler that does nothing."""
@@ -147,7 +149,7 @@ def main(argv=None):
 		from pal42.report import report_text
 		print(report_text(), end="")
 		return 0
-	screen = full_screen(arguments.plain, sys.stdin.isatty(), sys.stdout.isatty())
+	screen = full_screen(arguments.plain, sys.stdin.isatty(), sys.stdout.isatty(), sys.stderr.isatty())
 	# Imported here: --version must work even if the terminal front-end breaks.
 	if arguments.command == "check-catalog":
 		from pal42.cli.check import check_catalog
