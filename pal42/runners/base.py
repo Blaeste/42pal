@@ -281,12 +281,14 @@ def give_terminal_back(output, modes=None, terminal=0):
 	"""Give the terminal back as textual does at its end, for when it cannot: TERMINAL_BACK written to `output`.
 
 	`modes` (termios.tcgetattr) are put back on `terminal` too, if given.
-	Nothing if the terminal is gone (closed).
+	Nothing if the terminal is gone (closed). Nothing written if `output` is
+	not a terminal (./42pal 2>file): no full screen was drawn on it.
 	"""
-	try:
-		os.write(output, TERMINAL_BACK)
-	except OSError:
-		pass
+	if os.isatty(output):
+		try:
+			os.write(output, TERMINAL_BACK)
+		except OSError:
+			pass
 	if modes is not None:
 		try:
 			_without_sigttou(termios.tcsetattr, terminal, termios.TCSANOW, modes)

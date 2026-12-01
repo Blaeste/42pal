@@ -506,6 +506,35 @@ class TestAJob(unittest.TestCase):
 				preexec_fn=start, capture_output=True, text=True, check=True).stdout.split()
 			self.assertEqual(shown, ["True", os.path.realpath(folder)])
 
+class TestGiveTheTerminalBack(unittest.TestCase):
+	"""give_terminal_back: the end of a full screen, written where textual draws."""
+
+	def test_nothing_on_an_output_that_is_not_a_terminal(self):
+		"""./42pal 2>file: no full screen was drawn there, no escape sequence goes in the file."""
+		read, write = os.pipe()
+		try:
+			base.give_terminal_back(write)
+			os.close(write)
+			write = None
+			self.assertEqual(os.read(read, 1000), b"")
+		finally:
+			os.close(read)
+			if write is not None:
+				os.close(write)
+
+	@unittest.skipUnless(hasattr(os, "openpty"), "needs a pseudo-terminal")
+	def test_on_a_terminal(self):
+		main, terminal = os.openpty()
+		try:
+			base.give_terminal_back(terminal)
+			shown = b""
+			while select.select([main], [], [], 0.5)[0] and len(shown) < len(base.TERMINAL_BACK):
+				shown += os.read(main, 1000)
+			self.assertEqual(shown, base.TERMINAL_BACK)
+		finally:
+			os.close(main)
+			os.close(terminal)
+
 class TestTheEndAfterTheSignal(unittest.TestCase):
 	"""stop_on_signals: 42pal ends, even if something of it goes on."""
 
