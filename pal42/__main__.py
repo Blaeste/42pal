@@ -4,6 +4,7 @@ import argparse
 import os
 import signal
 import sys
+import termios
 import threading
 import time
 
@@ -22,6 +23,15 @@ def full_screen(plain, stdin_tty, stdout_tty):
 def _nothing(signum, frame):
 	"""A signal handler that does nothing."""
 
+def _held_by_a_full_screen(modes):
+	"""True if the terminal (stdin) lost the echo or the lines of `modes`: a full screen still holds it."""
+	try:
+		now = termios.tcgetattr(0)[3]
+	except termios.error:
+		return False
+	lines = termios.ECHO | termios.ICANON
+	return now & lines != modes[3] & lines
+
 def stop_on_signals(grace=STOP_GRACE):
 	"""On SIGHUP (its terminal closed) and SIGTERM, stop the student programs, then 42pal.
 
@@ -34,16 +44,23 @@ def stop_on_signals(grace=STOP_GRACE):
 	than `grace` seconds (a thread that goes on), ends 42pal at once. A
 	signal ignored by whoever started 42pal (nohup) stays ignored. Ctrl-C
 	still raises KeyboardInterrupt. The handlers raise through interrupt:
-	never in the instant a program starts, before it can be killed.
+	never in the instant a program starts, before it can be killed. Ended
+	at once in a full screen (textual, the visualizer of a tester), 42pal
+	gives the terminal back first, in the modes it had at the start.
 
 	Returns a function that gives the exit code of the first of these
 	signals (128 + the signal), or None before: for the end of 42pal, if
 	the SystemExit got lost on its way out.
 	"""
-	from pal42.runners.base import interrupt, stop_programs
+	from pal42.runners.base import give_terminal_back, interrupt, stop_programs
 	stopping = []
 	# The terminals 42pal writes to: a closed one is a terminal no more.
 	terminals = [fd for fd in (1, 2) if os.isatty(fd)]
+	# Before any full screen: the modes an end at once puts back.
+	try:
+		modes = termios.tcgetattr(0)
+	except termios.error:
+		modes = None
 	# The watchdog waits from now on: a handler that started a thread could
 	# stop the main thread in the middle of starting one (the spinner).
 	stopped = threading.Event()
@@ -54,13 +71,20 @@ def stop_on_signals(grace=STOP_GRACE):
 		signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGHUP, signal.SIGTERM))
 		stopped.wait()
 		time.sleep(grace)
-		os._exit(128 + stopping[0])
+		end_now(128 + stopping[0])
+
+	def end_now(code):
+		"""End 42pal at once: nothing more runs, not even textual giving the terminal back."""
+		if modes is not None and _held_by_a_full_screen(modes):
+			# Where textual draws.
+			give_terminal_back(2, modes)
+		os._exit(code)
 
 	def stop(signum, frame):
 		stop_programs()
 		code = 128 + signum
 		if stopping:
-			os._exit(code)
+			end_now(code)
 		stopping.append(signum)
 		stopped.set()
 		# Each write to a closed terminal fails (EIO): what 42pal still writes on its way out goes nowhere.

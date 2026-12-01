@@ -350,6 +350,46 @@ class TestTheVisualizer(PseudoTerminalTest):
 		os.kill(pal, signal.SIGTERM)
 		self.assertStopped([pal], 128 + signal.SIGTERM)
 
+@unittest.skipUnless(hasattr(os, "fork"), "needs a pseudo-terminal (Linux, macOS)")
+class TestTheWatchdog(PseudoTerminalTest):
+	"""42pal that does not end within its grace after the signal: the watchdog ends it (os._exit)."""
+
+	def stuck(self, *grace):
+		"""tests/signal_driver.py stuck: the full screen, stuck after SIGTERM in a step of textual."""
+		self.launch(sys.executable, [sys.executable, "-m", "tests.signal_driver", "stuck", str(self.folder), *grace],
+			cwd=ROOT)
+
+	def assertTerminalBack(self, code):
+		self.assertEqual(self.exit_code(seconds=15), code, self.shown())
+		self.assertNotIn(b"Traceback", self.screen)
+		entered = self.screen.rfind(b"\x1b[?1049h")
+		self.assertNotEqual(entered, -1, "the full screen never started:\n" + self.shown())
+		for mode in (b"\x1b[?1049l", b"\x1b[?1000l", b"\x1b[?25h"):
+			self.assertIn(mode, self.screen[entered:], f"{mode} never came after the full screen:\n" + self.shown())
+		# Echo and lines as before: read on the terminal itself, 42pal gone.
+		terminal = os.open((self.folder / "tty").read_text(encoding="utf-8"), os.O_RDWR | os.O_NOCTTY)
+		try:
+			modes = termios.tcgetattr(terminal)[3]
+		finally:
+			os.close(terminal)
+		self.assertEqual(modes & (termios.ECHO | termios.ICANON), termios.ECHO | termios.ICANON)
+
+	def test_the_terminal_given_back_from_the_full_screen(self):
+		"""textual never gives the terminal back then: the watchdog does, as the shell needs it."""
+		self.stuck()
+		self.assertTerminalBack(128 + signal.SIGTERM)
+
+	def test_a_second_signal_gives_it_back_too(self):
+		"""A second signal ends 42pal at once, without waiting for the grace (60 s here)."""
+		self.stuck("60")
+		signalled = self.folder / "signalled"
+		deadline = time.monotonic() + 15
+		while not signalled.exists() and time.monotonic() < deadline:
+			self.read_screen()
+		self.assertTrue(signalled.exists(), "the full screen never got the first signal:\n" + self.shown())
+		os.kill(self.pid, signal.SIGHUP)
+		self.assertTerminalBack(128 + signal.SIGHUP)
+
 class DriverTest(unittest.TestCase):
 	"""tests/signal_driver.py in a mode that needs no terminal, HOME in a temporary folder."""
 
