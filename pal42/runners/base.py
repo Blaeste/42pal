@@ -6,6 +6,7 @@ import resource
 import signal
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,18 +42,101 @@ DEFAULT_TIMEOUT = 5.0
 # (signal SIGXFSZ), so that printing forever cannot fill the memory.
 MAX_OUTPUT = 1_000_000
 
+# The process groups of the programs running now (student programs, testers), in any thread.
+_running = set()
+# True once 42pal is being stopped: no program runs any more.
+_stopping = False
+# The threads starting a program now, and what a signal handler left for each one to raise.
+_starting = set()
+_deferred = {}
+
+class Stopped(BaseException):
+	"""42pal is being stopped (its terminal closed, SIGTERM): the test cannot run, nor count.
+
+	A BaseException, like SystemExit: the net of the internal errors (except
+	Exception) lets it through, and the grademe it stops never counts.
+	"""
+
+def stop_programs():
+	"""Kill the programs running now, in any thread, and refuse the next ones.
+
+	For the handler of SIGHUP and SIGTERM (pal42/__main__.py). A thread that
+	runs one (the grading of the full screen, a tester) then gets Stopped
+	from run_program: no result comes from a program killed this way.
+	"""
+	global _stopping
+	_stopping = True
+	for group in list(_running):
+		_stop_group(group)
+
+def interrupt(error):
+	"""Raise `error` here and now, or, while this thread starts a program, as soon as the program is recorded.
+
+	For the signal handlers of 42pal (pal42/__main__.py). Python runs them in
+	the main thread, between two of its instructions, whatever it is doing,
+	even when the signal came to another thread (the spinner of the text
+	shell): blocking the signal in this thread does not keep them away. An
+	exception between the start of a program and its place in _running would
+	leave it running, and nothing would know it is there, to kill it.
+	"""
+	thread = threading.get_ident()
+	if thread not in _starting:
+		raise error
+	_deferred[thread] = error
+
+def run_program(argv, use, **options):
+	"""Start `argv` in a session of its own, return use(process); then kill what is left of the session.
+
+	`options` go to subprocess.Popen. The session (the program and every
+	child it starts with fork()) is killed at the end, whatever happens
+	meanwhile: the program ended by itself, `use` failed, Ctrl-C, or 42pal
+	is being stopped (stop_programs, from any thread, kills the process
+	groups recorded in _running). Raises Stopped once 42pal is being stopped:
+	the program does not start, or gives no result.
+	"""
+	thread = threading.get_ident()
+	process = None
+	# Until the program is in _running, a signal handler raises nothing here (interrupt).
+	_starting.add(thread)
+	try:
+		try:
+			if not _stopping:
+				process = subprocess.Popen(argv, start_new_session=True, **options)
+				_running.add(process.pid)
+		finally:
+			# From here, an exception kills the program: what a handler left is raised now.
+			_starting.discard(thread)
+			error = _deferred.pop(thread, None)
+			if error is not None:
+				raise error
+		# Read after _running.add, never before: stop_programs sets _stopping,
+		# then kills what is in _running. One sees the other.
+		if _stopping:
+			raise Stopped
+		result = use(process)
+		if _stopping:
+			raise Stopped
+		return result
+	finally:
+		if process is not None:
+			_stop_group(process.pid)
+			# Out of _running before wait(): once waited for, its number can go to another process.
+			_running.discard(process.pid)
+			process.wait()
+
 def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT, cwd=None):
 	"""Run `argv` with `stdin` as its standard input, in the folder `cwd`; return a RunResult.
 
 	The input and output go through temporary files, not pipes: we wait for
 	the program itself, so a child that keeps a pipe open cannot block us.
-	The program runs in its own process group (start_new_session), and the
-	whole group is stopped at the end: no child started with fork() is left
+	The program runs in its own process group, and the whole group is
+	stopped at the end (run_program): no child started with fork() is left
 	running, whether the program ended by itself or timed out, or 42pal was
-	stopped meanwhile (Ctrl-C, an error). If 42pal is killed outright (its
-	terminal closed), nothing of it runs any more: the program then stops on
-	its own after about `timeout` + 1 s of computing (RLIMIT_CPU), more than
-	a test may take, so the limit never cuts a test short.
+	stopped meanwhile (Ctrl-C, an error, its terminal closed, SIGTERM). If
+	42pal is killed outright (SIGKILL), nothing of it runs any more: the
+	program then stops on its own after about `timeout` + 1 s of computing
+	(RLIMIT_CPU), more than a test may take, so the limit never cuts a test
+	short. Raises Stopped once 42pal is being stopped.
 	"""
 	cpu = math.ceil(timeout) + 1
 
@@ -61,34 +145,32 @@ def run_command(argv, stdin="", timeout=DEFAULT_TIMEOUT, max_output=MAX_OUTPUT, 
 		resource.setrlimit(resource.RLIMIT_FSIZE, (max_output, max_output))
 		resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
 
+	def wait(process):
+		"""The return code of the program, or None when it takes more than `timeout` s."""
+		try:
+			return process.wait(timeout=timeout)
+		except subprocess.TimeoutExpired:
+			return None
+
 	with tempfile.TemporaryFile() as stdin_file, tempfile.TemporaryFile() as stdout_file:
 		stdin_file.write(stdin.encode())
 		stdin_file.seek(0)
-		process = subprocess.Popen(
-			argv, stdin=stdin_file, stdout=stdout_file, stderr=subprocess.DEVNULL, cwd=cwd,
-			start_new_session=True, preexec_fn=limits,
-		)
-		try:
-			process.wait(timeout=timeout)
-			timed_out = False
-		except subprocess.TimeoutExpired:
-			timed_out = True
-		finally:
-			_stop_group(process.pid)
-			process.wait()
+		returncode = run_program(argv, wait, stdin=stdin_file, stdout=stdout_file, stderr=subprocess.DEVNULL,
+			cwd=cwd, preexec_fn=limits)
 		stdout_file.seek(0)
 		stdout = stdout_file.read()
-	if timed_out:
+	if returncode is None:
 		return RunResult(stdout, None, None, True)
 	# A negative return code means "killed by a signal": -11 is SIGSEGV.
-	if process.returncode < 0:
-		return RunResult(stdout, None, signal.Signals(-process.returncode).name, False)
-	return RunResult(stdout, process.returncode, None, False)
+	if returncode < 0:
+		return RunResult(stdout, None, signal.Signals(-returncode).name, False)
+	return RunResult(stdout, returncode, None, False)
 
 def _stop_group(group):
 	"""Kill every process left in the process group `group`, if any."""
 	try:
 		# The group has the same number as the program that leads it.
 		os.killpg(group, signal.SIGKILL)
-	except ProcessLookupError:
+	# PermissionError: what macOS says of a group left with only processes that ended.
+	except (ProcessLookupError, PermissionError):
 		pass

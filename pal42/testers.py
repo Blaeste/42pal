@@ -22,6 +22,7 @@ from pathlib import Path
 
 from pal42 import settings
 from pal42.i18n import N_, t
+from pal42.runners.base import run_program
 from pal42.session import STATE_DIR
 
 TESTERS_DIR = STATE_DIR / "testers"
@@ -513,39 +514,42 @@ def _execute(command, cwd, timeout, on_progress=None):
 	the other lines are kept. The whole session (the tester and everything
 	it started) is killed once the tester ends, takes too long, or something
 	fails here: nothing is left running, and a process that keeps the output
-	open cannot hold 42pal.
+	open cannot hold 42pal. 42pal stopped (its terminal closed, SIGTERM)
+	kills it too, from whatever thread (run_program): then Stopped.
 	"""
-	process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-		errors="replace", stdin=subprocess.DEVNULL, cwd=cwd, start_new_session=True)
 	timed_out = threading.Event()
-
-	def watch():
-		"""The end of the tester, or its time up: then the rest of its session goes too, and its output closes."""
-		try:
-			process.wait(timeout)
-		except subprocess.TimeoutExpired:
-			timed_out.set()
-		_kill_session(process)
-
-	watcher = threading.Thread(target=watch, daemon=True)
-	watcher.start()
-	progress = Progress()
 	output = []
-	try:
-		if on_progress is not None:
-			on_progress(progress, None)
-		for line in process.stdout:
-			event = _event(line) if on_progress is not None else None
-			if event is None:
-				output.append(line)
-				continue
-			item = progress.update(event)
-			on_progress(progress, item)
-	finally:
-		_kill_session(process)
-		process.stdout.close()
-		process.wait()
-		watcher.join()
+
+	def read(process):
+		"""What the tester prints, until its output closes: the events to on_progress, the rest to output."""
+		def watch():
+			"""The end of the tester, or its time up: then the rest of its session goes too, and its output closes."""
+			try:
+				process.wait(timeout)
+			except subprocess.TimeoutExpired:
+				timed_out.set()
+			_kill_session(process)
+
+		watcher = threading.Thread(target=watch, daemon=True)
+		watcher.start()
+		try:
+			progress = Progress()
+			if on_progress is not None:
+				on_progress(progress, None)
+			for line in process.stdout:
+				event = _event(line) if on_progress is not None else None
+				if event is None:
+					output.append(line)
+					continue
+				item = progress.update(event)
+				on_progress(progress, item)
+		finally:
+			_kill_session(process)
+			process.stdout.close()
+			watcher.join()
+
+	run_program(command, read, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+		stdin=subprocess.DEVNULL, cwd=cwd)
 	return "".join(output), timed_out.is_set()
 
 def _kill_session(process):

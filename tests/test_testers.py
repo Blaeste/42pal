@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 import warnings
@@ -17,6 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 from pal42 import settings, testers
+from pal42.runners import base
 
 class DefaultState:
 	"""The settings file and the testers folder of 42pal moved to a temporary folder, for a module of tests.
@@ -87,12 +89,14 @@ sys.exit(1)
 
 # A tester that starts a child keeping its output open, long after it; it hangs when the project has a file hang.
 LINGERING = """#!/usr/bin/env python3
-import json, subprocess, sys, time
+import json, os, subprocess, sys, time
 from pathlib import Path
 args = sys.argv[1:]
 project = Path(args[0])
 child = subprocess.Popen(["sleep", "60"])
-(project / "child.pid").write_text(str(child.pid))
+# Written whole or not at all: a test that sees the file reads the number.
+(project / "child.pid.tmp").write_text(str(child.pid))
+os.replace(project / "child.pid.tmp", project / "child.pid")
 print(json.dumps({"event": "start"}), flush=True)
 if (project / "hang").exists():
 	time.sleep(60)
@@ -556,6 +560,36 @@ class TestTheProcessesOfATester(TesterTestCase):
 		self.assertIn("the screen is gone", report.error[1])
 		self.assertLess(seconds, 5)
 		self.assertChildGone()
+
+	def test_42pal_stopped_stops_a_tester_of_another_thread(self):
+		"""The Testers screen runs it in a thread: stop_programs (SIGTERM, its terminal closed) kills it, no report."""
+		self.addCleanup(setattr, base, "_stopping", False)
+		(self.project / "hang").write_text("")
+		for on_progress in (None, lambda progress, item: None):
+			with self.subTest(streams=on_progress is not None):
+				(self.project / "child.pid").unlink(missing_ok=True)
+				ended = []
+
+				def test():
+					try:
+						ended.append(testers.run(self.tester, self.project, "en", self.root, on_progress=on_progress))
+					except base.Stopped:
+						ended.append("Stopped")
+
+				thread = threading.Thread(target=test)
+				thread.start()
+				deadline = time.monotonic() + 10
+				# The tester can write its child's number before the thread of 42pal records it: both are awaited.
+				while not ((self.project / "child.pid").exists() and base._running) and time.monotonic() < deadline:
+					time.sleep(0.01)
+				tester = next(iter(base._running))
+				base.stop_programs()
+				thread.join(timeout=5)
+				base._stopping = False
+				self.assertEqual(ended, ["Stopped"])
+				self.assertFalse(alive(tester), f"the tester {tester} still runs")
+				self.assertChildGone()
+				self.assertEqual(base._running, set())
 
 # Results whose shape is not the one of format 1: each one is an error, never an exception.
 MALFORMED = [

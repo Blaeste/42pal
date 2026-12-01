@@ -1,9 +1,16 @@
 """Command-line entry point, run by `python3 -m pal42` (see the ./42pal launcher)."""
 
 import argparse
+import os
+import signal
 import sys
+import threading
+import time
 
 from pal42 import __version__
+
+# Seconds 42pal has to end by itself after SIGHUP or SIGTERM, before it is ended at once.
+STOP_GRACE = 2.0
 
 def full_screen(plain, stdin_tty, stdout_tty):
 	"""True for the full-screen interface: a real terminal, and no --plain.
@@ -11,6 +18,72 @@ def full_screen(plain, stdin_tty, stdout_tty):
 	Answers sent through a pipe (scripts, tests) get the text interface.
 	"""
 	return not plain and stdin_tty and stdout_tty
+
+def _nothing(signum, frame):
+	"""A signal handler that does nothing."""
+
+def stop_on_signals(grace=STOP_GRACE):
+	"""On SIGHUP (its terminal closed) and SIGTERM, stop the student programs, then 42pal.
+
+	By default these signals end 42pal on the spot, and nothing kills the
+	student program it is testing: it runs in its own session, so the SIGHUP
+	of the terminal never reaches it, and asleep it never reaches its CPU
+	limit. The handler kills them all first (stop_programs), then raises
+	SystemExit: the finally blocks run, and the exit code is 128 + the
+	signal, as a shell gives it. A second signal, or an end that takes more
+	than `grace` seconds (a thread that goes on), ends 42pal at once. A
+	signal ignored by whoever started 42pal (nohup) stays ignored. Ctrl-C
+	still raises KeyboardInterrupt. The handlers raise through interrupt:
+	never in the instant a program starts, before it can be killed.
+	"""
+	from pal42.runners.base import interrupt, stop_programs
+	stopping = []
+	# The terminals 42pal writes to: a closed one is a terminal no more.
+	terminals = [fd for fd in (1, 2) if os.isatty(fd)]
+	# The watchdog waits from now on: a handler that started a thread could
+	# stop the main thread in the middle of starting one (the spinner).
+	stopped = threading.Event()
+
+	def watchdog():
+		"""Ends 42pal `grace` seconds after the first signal, if it has not ended by itself."""
+		# Never for this thread: a signal it took would not wake the main thread from a read (the prompt).
+		signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGHUP, signal.SIGTERM))
+		stopped.wait()
+		time.sleep(grace)
+		os._exit(128 + stopping[0])
+
+	def stop(signum, frame):
+		stop_programs()
+		code = 128 + signum
+		if stopping:
+			os._exit(code)
+		stopping.append(signum)
+		stopped.set()
+		# Each write to a closed terminal fails (EIO): what 42pal still writes on its way out goes nowhere.
+		closed = [fd for fd in terminals if not os.isatty(fd)]
+		if closed:
+			nowhere = os.open(os.devnull, os.O_WRONLY)
+			for fd in closed:
+				os.dup2(nowhere, fd)
+			os.close(nowhere)
+		# No screen to draw again: the SIGCONT that comes with the SIGHUP of a
+		# closed terminal, or a resize, would start the full screen again with
+		# no loop to run it. A function, not SIG_IGN: one already on its way
+		# would be said "ignored due to race condition".
+		for other in (signal.SIGCONT, signal.SIGWINCH):
+			signal.signal(other, _nothing)
+		interrupt(SystemExit(code))
+
+	def ctrl_c(signum, frame):
+		interrupt(KeyboardInterrupt())
+
+	# daemon: this thread never keeps 42pal running, it only ends it.
+	threading.Thread(target=watchdog, name="42pal-watchdog", daemon=True).start()
+	for signum in (signal.SIGHUP, signal.SIGTERM):
+		if signal.getsignal(signum) is not signal.SIG_IGN:
+			signal.signal(signum, stop)
+	if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+		signal.signal(signal.SIGINT, ctrl_c)
 
 def main(argv=None):
 	"""Parse the command-line arguments and return the process exit code.
@@ -63,5 +136,7 @@ def main(argv=None):
 	return shell_main(full_screen=screen, update_check=update_check)
 
 if __name__ == "__main__":
+	# Here, not in main(): a test that calls main() keeps its own handlers.
+	stop_on_signals()
 	# SystemExit turns the value returned by main() into the process exit code.
 	raise SystemExit(main())
