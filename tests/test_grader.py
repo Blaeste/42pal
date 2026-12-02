@@ -14,6 +14,7 @@ from pal42.model import TestCase
 from pal42.runners.c import CRunner
 from pal42.variant import Variant
 from tests.helpers import ECHO, ECHO_OK, echo_oracle, echo_tests, make_exercise
+from tests.test_checks import fake_valgrind
 
 class TestGrade(unittest.TestCase):
 	"""grade(variant, rendu, runner) on a made-up exercise."""
@@ -348,6 +349,21 @@ class TestLeaks(unittest.TestCase):
 		result = self.grade(LEAKY_ECHO, valgrind="no_such_valgrind")
 		self.assertTrue(result.passed, result.trace)
 		self.assertIn("valgrind", result.warnings[0])
+
+	def test_an_unfinished_memory_check_passes_with_a_warning_that_says_why(self):
+		"""valgrind killed before the end (SIGKILL, like the OOM killer): neither KO nor clean."""
+		tools = tempfile.TemporaryDirectory()
+		self.addCleanup(tools.cleanup)
+		valgrind = fake_valgrind(tools.name, "", "kill -s KILL $$")
+		steps = []
+		result = self.grade(CLEAN_ECHO, valgrind=str(valgrind),
+			progress=lambda number, total, step="output": steps.append(step))
+		self.assertTrue(result.passed, result.trace)
+		self.assertEqual(result.trace, "")
+		self.assertEqual(result.warnings,
+			("Memory not checked: the program was killed by SIGKILL under valgrind on test 1",))
+		# The next tests would likely end the same way, after 30 s for a slow program: not run.
+		self.assertEqual(steps.count("memory"), 1)
 
 LIST_HEADER = "#ifndef FT_LIST_H\n# define FT_LIST_H\n\ntypedef struct s_list\n{\n\tstruct s_list\t*next;\n\tint\t\t\t\tvalue;\n}\tt_list;\n\nint\tft_list_size(t_list *begin);\n\n#endif\n"
 

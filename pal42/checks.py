@@ -12,6 +12,7 @@ import ast
 import re
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from pal42.runners.base import run_command
@@ -85,12 +86,27 @@ def _symbols(files, nm, option, kind=None):
 # Exit code valgrind is asked to give when it finds a leak or a memory error.
 VALGRIND_ERROR = 42
 
+@dataclass(frozen=True)
+class MemoryUnchecked:
+	"""valgrind did not see the program to its end, and found no memory error before.
+
+	Neither clean nor a leak: the leaks are only known at the end, and a
+	right program may just be too slow under valgrind. timed_out tells
+	whether it took more than `timeout` seconds; otherwise signal names the
+	signal that killed it ("SIGXCPU", "SIGKILL"...).
+	"""
+	timed_out: bool
+	signal: str | None
+	timeout: float
+
 def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 	"""Return what valgrind says about `program` run on `test`.
 
 	"" when every allocation is freed and no memory error is seen; otherwise
 	the report (leaks, invalid reads or writes...), without valgrind's ==pid==
 	marks. None when valgrind is not on the machine: nothing could be checked.
+	A MemoryUnchecked when valgrind was stopped (timeout, signal) before it
+	found any error: the errors it found before count, they are sure.
 	The timeout is long: a program runs much slower under valgrind.
 	"""
 	with tempfile.TemporaryDirectory() as tmp:
@@ -108,14 +124,42 @@ def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 			result = run_command(argv, test.stdin, timeout, cwd=Path(program).parent)
 		except FileNotFoundError:
 			return None
-		if result.exit_code != VALGRIND_ERROR:
+		ended = not (result.timed_out or result.signal)
+		if ended and result.exit_code != VALGRIND_ERROR:
 			return ""
-		text = log.read_text(encoding="utf-8", errors="replace")
+		try:
+			text = log.read_text(encoding="utf-8", errors="replace")
+		# Stopped before it opened its log.
+		except OSError:
+			text = ""
 	# Each line starts with ==12345==, the number of the process: dropped.
 	lines = [re.sub(r"^==\d+== ?", "", line) for line in text.splitlines()]
-	report = "\n".join(lines).strip("\n")
-	# An empty report: 42 was the program's own exit code, valgrind found nothing.
-	return report + "\n" if report.strip() else ""
+	report = "\n".join(lines).strip("\n") + "\n"
+	if ended:
+		# An empty report: 42 was the program's own exit code, valgrind found nothing.
+		return report if report.strip() else ""
+	if _error_before_death(lines):
+		return report
+	return MemoryUnchecked(result.timed_out, result.signal, timeout)
+
+# The first line of what valgrind writes when a signal kills the program.
+DEATH_NOTICE = "Process terminating with default action of signal"
+# A line of the stack of an error: "   at 0x401172: main (prog.c:2)", then "by 0x...".
+STACK_LINE = re.compile(r"\s+(?:at|by) 0x[0-9A-Fa-f]+:")
+
+def _error_before_death(lines):
+	"""True when valgrind's log `lines` hold an error found before the program died.
+
+	Each error comes with the stack where it happened. What comes without
+	one ("Stack overflow in thread #1: can't grow stack"), or after the
+	notice of the death, only tells how the program died.
+	"""
+	for line in lines:
+		if line.startswith(DEATH_NOTICE):
+			return False
+		if STACK_LINE.match(line):
+			return True
+	return False
 
 # Modules any Python file may import: type hints and future syntax only.
 ALWAYS_IMPORTABLE = {"typing", "__future__"}

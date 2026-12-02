@@ -109,7 +109,9 @@ def _forbidden(exo, compiled, sources):
 def _check_leaks(variant, program, tests, progress, valgrind):
 	"""Run the first MAX_LEAK_TESTS tests under valgrind; a leak or memory error fails.
 
-	Only called once every output is right: valgrind is slow.
+	Only called once every output is right: valgrind is slow. A test valgrind
+	cannot see to its end (timeout, signal) stops the check with a warning:
+	the grademe passes, the student is told what was not checked.
 	"""
 	checked = tests[:MAX_LEAK_TESTS]
 	for number, test in enumerate(checked, start=1):
@@ -119,6 +121,11 @@ def _check_leaks(variant, program, tests, progress, valgrind):
 		if report is None:
 			# Translated where it is shown (pal42/cli/display.py).
 			warning = N_("valgrind not found: memory leaks were not checked")
+			return Grade(True, "", len(tests), len(tests), (warning,))
+		if isinstance(report, checks.MemoryUnchecked):
+			# Neither clean nor a leak. The next tests would likely end the same
+			# way, after 30 s each for a program too slow: they are not run.
+			warning = trace.memory_unchecked_warning(number, report)
 			return Grade(True, "", len(tests), len(tests), (warning,))
 		if report:
 			text = trace.leak_trace(number, test_command(variant, test), report)
