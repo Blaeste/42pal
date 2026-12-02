@@ -10,15 +10,13 @@ Run all the tests from the project root with: python3 -m unittest -v
 
 import os
 import platform
-import shlex
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from pal42.catalog import load_catalog
-from tests.helpers import selected_exercises
+from tests.helpers import SuitePython, selected_exercises
 
 # Project root, found from this file's location so the tests work from any directory.
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,23 +24,14 @@ SCRIPT = ROOT / "42pal"
 # Expected output of --version: the program name, then an X.Y.Z version number.
 VERSION_LINE = r"^42pal \d+\.\d+\.\d+$"
 
-# The environment of the launcher: PATH starts with a folder holding a python3
-# that runs this interpreter (set up by setUpModule).
-ENV = dict(os.environ)
-FOLDER = None
+# The launcher runs the python3 first in PATH: the one of the tests (tests/helpers.py).
+SUITE_PYTHON = SuitePython()
 
 def setUpModule():
-	"""A folder first in PATH, where python3 runs sys.executable."""
-	global FOLDER
-	FOLDER = tempfile.TemporaryDirectory()
-	python3 = Path(FOLDER.name) / "python3"
-	# A script, not a link: the interpreter starts from its own path (a venv keeps its packages).
-	python3.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8")
-	python3.chmod(0o755)
-	ENV["PATH"] = FOLDER.name + os.pathsep + os.environ.get("PATH", "")
+	SUITE_PYTHON.start()
 
 def tearDownModule():
-	FOLDER.cleanup()
+	SUITE_PYTHON.stop()
 
 def run_script(*args, cwd=ROOT, script=SCRIPT):
 	"""Run ./42pal (or `script`, a path to it) with the given arguments.
@@ -56,7 +45,7 @@ def run_script(*args, cwd=ROOT, script=SCRIPT):
 	# capture_output + text: stdout and stderr come back as str.
 	# timeout: a launcher that hangs fails the test instead of blocking the run.
 	return subprocess.run(
-		[str(script), *args], cwd=cwd, capture_output=True, text=True, timeout=10, env=ENV
+		[str(script), *args], cwd=cwd, capture_output=True, text=True, timeout=10, env=SUITE_PYTHON.environ()
 	)
 
 class TestLauncher(unittest.TestCase):
@@ -101,7 +90,7 @@ class TestLauncher(unittest.TestCase):
 		# The whole catalog takes a few minutes on a slow machine.
 		result = subprocess.run(
 			[str(SCRIPT), "check-catalog", *([] if names == every else names)], capture_output=True, text=True,
-			timeout=900, env=ENV,
+			timeout=900, env=SUITE_PYTHON.environ(),
 		)
 		self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 		self.assertIn("Catalog OK", result.stdout)
@@ -112,7 +101,7 @@ class TestLauncher(unittest.TestCase):
 			result = subprocess.run(
 				[str(SCRIPT), "practice", "--theme", "common_chars"], input="finish\n",
 				capture_output=True, text=True, timeout=30,
-				env=dict(ENV, HOME=home), start_new_session=True,
+				env=SUITE_PYTHON.environ(HOME=home), start_new_session=True,
 			)
 		self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 		self.assertIn("Practice · common_chars", result.stdout)

@@ -2,6 +2,8 @@
 
 session.json holds what is needed to resume an exam after the terminal was
 closed; history.json lists the finished exams, the base of a future score.
+pending.json keeps the ends of exams the history could not take (unreadable
+for a while...), until it can: no end is lost while a file can be written.
 Each file is written at once (write_atomic): a crash in the middle leaves
 the one before. A broken file (its bytes read, but not what they should
 be) is never written over: it is set aside first (set_aside). One that
@@ -28,6 +30,10 @@ MAX_GRADES = 5000
 # The modes of an exam: a session.json of another mode (written by hand, or
 # by a later 42pal) is broken, never resumed.
 MODES = ("exam", "revision")
+
+# Where add_history put the end of an exam: in the history, waiting in
+# pending.json for it, or nowhere (neither could be written).
+KEPT, WAITING, LOST = "kept", "waiting", "lost"
 
 def write_atomic(path, text):
 	"""Write `text` in the file `path` at once: all of it, or the file as it was before.
@@ -100,8 +106,9 @@ class Session:
 	older 42pal: the seed draws it again). mode is one of MODES. Times are
 	seconds since 1970 (time.time()), so that they still make sense after
 	the terminal was closed and opened again. ended is the history entry
-	of an exam over whose history could not be written: the exam is kept
-	until it can be, never resumed.
+	of an exam over, in a session.json of the 42pal of 2026-12-02 only
+	(the ends wait in pending.json since): read to write that end, never
+	resumed.
 	"""
 	exam: str
 	level: int
@@ -120,7 +127,7 @@ class Session:
 	ended: dict | None = None
 
 class SessionStore:
-	"""session.json, history.json and grades.json, in `folder` (~/.42pal by default).
+	"""session.json, history.json, pending.json and grades.json, in `folder` (~/.42pal by default).
 
 	A file that cannot be read gives nothing (no session, an empty history).
 	A broken one is set aside before the next write: moved_aside lists where
@@ -134,6 +141,7 @@ class SessionStore:
 		self.folder = Path(folder)
 		self.session_file = self.folder / "session.json"
 		self.history_file = self.folder / "history.json"
+		self.pending_file = self.folder / "pending.json"
 		self.grades_file = self.folder / "grades.json"
 		self.moved_aside = []
 		self.skipped = []
@@ -193,17 +201,14 @@ class SessionStore:
 			self._write(self.session_file, json.dumps(asdict(session), indent="\t"))
 
 	def finished(self, session):
-		"""True when `session` is in the history already (same exam, same start): it is over.
+		"""True when the end of `session` is in the history, or waits for it (same exam, same start): it is over.
 
 		Its session.json could not be removed at its end (a read-only
 		folder, a file unreadable for a while): it must never be resumed, nor
 		kept twice. The entries of an older 42pal have no started_at: never.
 		"""
-		return any(
-			isinstance(entry, dict) and entry.get("exam") == session.exam
-			and entry.get("started_at") == session.started_at
-			for entry in self.history()
-		)
+		end = {"exam": session.exam, "started_at": session.started_at}
+		return _kept_in(end, [*self.history(), *self.waiting()])
 
 	def load(self):
 		"""Return the saved session, or None if there is none or it is broken.
@@ -223,18 +228,61 @@ class SessionStore:
 		if found not in (FOUND, MISSING):
 			self._writable(self.session_file, found)
 			return
+		self._remove(self.session_file)
+
+	def _remove(self, path):
+		"""Remove the file `path`; one that cannot be removed (a read-only folder) is skipped."""
 		try:
-			self.session_file.unlink(missing_ok=True)
+			path.unlink(missing_ok=True)
 		except OSError:
-			self.skipped.append(self.session_file)
+			self.skipped.append(path)
 
 	def history(self):
 		"""Return the finished exams, oldest first ([] if none, or if it cannot be read)."""
 		return read_json(self.history_file, list)[0] or []
 
 	def add_history(self, entry):
-		"""Add a finished exam (a dict) at the end of the history; True when written, False when skipped."""
-		return self._add(self.history_file, entry)
+		"""Add a finished exam (a dict) at the end of the history, after the ends waiting for it.
+
+		Return KEPT; WAITING when the history cannot be written (the end is
+		kept in pending.json, written in the history at the next chance);
+		LOST when neither can be.
+		"""
+		if self._write_waiting([entry]):
+			return KEPT
+		return WAITING if self._add(self.pending_file, entry) else LOST
+
+	def write_waiting(self):
+		"""Write the ends waiting in pending.json in the history, if it can be: at launch."""
+		self._write_waiting([])
+
+	def waiting(self):
+		"""The ends of exams waiting in pending.json for the history, oldest first ([] if none, or if it cannot be read)."""
+		return [end for end in read_json(self.pending_file, list)[0] or [] if isinstance(end, dict)]
+
+	def _write_waiting(self, ends):
+		"""Write the waiting ends, then `ends`, in the history, each once; True when written.
+
+		pending.json is removed then. Each end is looked for in the history
+		first: one written before pending.json could be removed is not
+		written twice.
+		"""
+		waiting = self.waiting()
+		if not waiting and not ends:
+			return True
+		history, found = read_json(self.history_file, list)
+		if not self._writable(self.history_file, found):
+			return False
+		history = history or []
+		new = []
+		for end in [*waiting, *ends]:
+			if not _kept_in(end, history + new):
+				new.append(end)
+		if not self._write(self.history_file, json.dumps(history + new, indent="\t")):
+			return False
+		if waiting:
+			self._remove(self.pending_file)
+		return True
 
 	def grades(self):
 		"""Return each grademe kept, oldest first ([] if none, or if it cannot be read)."""
@@ -243,3 +291,16 @@ class SessionStore:
 	def add_grade(self, entry):
 		"""Keep a grademe (a dict: the subject, its themes, passed...), the last MAX_GRADES only."""
 		self._add(self.grades_file, entry, keep=MAX_GRADES)
+
+def _kept_in(end, entries):
+	"""True when the end of an exam is among `entries`: the same exam started at the same time.
+
+	An end without started_at (written by hand) is looked for whole.
+	"""
+	if end.get("started_at") is None:
+		return end in entries
+	return any(
+		isinstance(entry, dict) and entry.get("exam") == end.get("exam")
+		and entry.get("started_at") == end.get("started_at")
+		for entry in entries
+	)

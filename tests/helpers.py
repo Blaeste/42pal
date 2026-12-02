@@ -18,9 +18,40 @@ does not look for tests in it.
 """
 
 import os
+import shlex
+import sys
+import tempfile
+from pathlib import Path
 
 from pal42.model import Exercise, Param, TestCase
 from pal42.variant import Variant
+
+class SuitePython:
+	"""A folder first in PATH whose python3 runs the interpreter of the tests (sys.executable).
+
+	./42pal runs the python3 it finds in PATH: through environ(), the tests
+	run with /usr/bin/python3 check 42pal on Python 3.10, not on the python3
+	that comes first in the PATH of the machine. start() makes the folder,
+	stop() removes it: in setUpModule and tearDownModule.
+	"""
+
+	def __init__(self):
+		self.folder = None
+
+	def start(self):
+		self.folder = tempfile.TemporaryDirectory()
+		python3 = Path(self.folder.name) / "python3"
+		# A script, not a link: the interpreter starts from its own path (a venv keeps its packages).
+		python3.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8")
+		python3.chmod(0o755)
+
+	def stop(self):
+		self.folder.cleanup()
+
+	def environ(self, **changes):
+		"""os.environ with the folder first in PATH, and `changes` (HOME=...)."""
+		path = self.folder.name + os.pathsep + os.environ.get("PATH", "")
+		return {**os.environ, "PATH": path, **changes}
 
 # An Exercise must be given two functions (like function pointers in C):
 # the oracle, which computes the expected output, and the test generator.

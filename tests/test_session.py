@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from pal42.session import Session, SessionStore, set_aside, write_atomic
+from pal42.session import KEPT, LOST, WAITING, Session, SessionStore, set_aside, write_atomic
 
 SESSION = Session(
 	exam="rank02", level=2, variant="char_filter#17", started_at=1_700_000_000.0,
@@ -85,12 +85,55 @@ class TestSessionStore(unittest.TestCase):
 		self.store.history_file.write_text("[{", encoding="utf-8")
 		self.assertFalse(self.store.finished(SESSION))
 
-	def test_add_history_says_whether_it_was_written(self):
-		"""False when the write is skipped: the shell then keeps the session.json of the exam."""
-		self.assertTrue(self.store.add_history({"exam": "rank02"}))
+	def test_add_history_says_where_the_end_went(self):
+		"""KEPT in the history; LOST when neither the history nor pending.json can be written."""
+		self.assertEqual(self.store.add_history({"exam": "rank02"}), KEPT)
 		with mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")):
-			self.assertFalse(self.store.add_history({"exam": "rank03"}))
+			self.assertEqual(self.store.add_history({"exam": "rank03"}), LOST)
 		self.assertEqual(self.store.history(), [{"exam": "rank02"}])
+		self.assertFalse(self.store.pending_file.exists())
+
+	def history_fails(self):
+		"""Only history.json cannot be written (unreadable for a while...): pending.json can."""
+		def write(path, text):
+			if Path(path).name == "history.json":
+				raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+			write_atomic(path, text)
+		return mock.patch("pal42.session.write_atomic", side_effect=write)
+
+	def test_an_end_the_history_cannot_keep_waits_in_pending_json(self):
+		"""WAITING: in pending.json until the history can be written, then there once, before the next end."""
+		first = {"exam": "rank02", "started_at": 1.0, "end": "finish"}
+		second = {"exam": "rank03", "started_at": 2.0, "end": "time"}
+		with self.history_fails():
+			self.assertEqual(self.store.add_history(first), WAITING)
+			self.assertEqual(self.store.add_history(second), WAITING)
+			self.store.write_waiting()
+		self.assertEqual(self.store.history(), [])
+		self.assertEqual(json.loads(self.store.pending_file.read_text(encoding="utf-8")), [first, second])
+		self.assertEqual(self.store.waiting(), [first, second])
+		third = {"exam": "rank02", "started_at": 3.0, "end": "finish"}
+		self.assertEqual(self.store.add_history(third), KEPT)
+		self.assertEqual(self.store.history(), [first, second, third])
+		self.assertFalse(self.store.pending_file.exists())
+
+	def test_the_ends_waiting_are_written_at_launch_once_each(self):
+		"""write_waiting() at launch; an end already in the history (pending.json not removed then) is not kept twice."""
+		end = {"exam": "rank02", "started_at": 1.0, "end": "finish"}
+		with self.history_fails():
+			self.store.add_history(end)
+		self.store.write_waiting()
+		self.assertEqual(self.store.history(), [end])
+		self.store.pending_file.write_text(json.dumps([end, end]), encoding="utf-8")
+		self.store.write_waiting()
+		self.store.add_history({"exam": "rank03", "started_at": 2.0})
+		self.assertEqual([entry["exam"] for entry in self.store.history()], ["rank02", "rank03"])
+
+	def test_an_exam_whose_end_waits_is_finished(self):
+		"""Its session.json could not be removed: it must not be resumed while its end waits."""
+		with self.history_fails():
+			self.store.add_history({"exam": SESSION.exam, "started_at": SESSION.started_at, "end": "finish"})
+			self.assertTrue(self.store.finished(SESSION))
 
 	def test_the_end_of_an_exam_is_kept_with_it(self):
 		"""ended: the history entry of an exam over, kept until the history can be written."""
@@ -207,10 +250,13 @@ class TestAFileThatCannotBeOpenedForNow(unittest.TestCase):
 		self.store.save(Session(**{**SESSION.__dict__, "level": 3}))
 		self.store.clear()
 
-	def assertKept(self):
+	def assertKept(self, waiting=()):
+		"""The files as they were; the ends `waiting` in pending.json (none: no pending.json)."""
 		self.assertEqual({path: path.read_bytes() for path in self.files}, self.before)
 		self.assertEqual(sorted(path.name for path in self.store.folder.iterdir()),
-			["grades.json", "history.json", "session.json"])
+			["grades.json", "history.json", *(["pending.json"] if waiting else []), "session.json"])
+		if waiting:
+			self.assertEqual(json.loads(self.store.pending_file.read_text(encoding="utf-8")), list(waiting))
 		self.assertEqual(self.store.moved_aside, [])
 
 	@unittest.skipIf(os.geteuid() == 0, "root reads a file even without the permission")
@@ -222,7 +268,8 @@ class TestAFileThatCannotBeOpenedForNow(unittest.TestCase):
 		self.write_everything()
 		for path in self.files:
 			path.chmod(0o600)
-		self.assertKept()
+		# The end of the exam waits for the history in pending.json, which could be written.
+		self.assertKept(waiting=[{"exam": "rank03"}])
 		history, grades, session = self.files
 		self.assertEqual(self.store.skipped, [history, grades, session, session])
 
@@ -232,7 +279,8 @@ class TestAFileThatCannotBeOpenedForNow(unittest.TestCase):
 				self.assertEqual((self.store.history(), self.store.grades(), self.store.load()), ([], [], None))
 				self.write_everything()
 			self.assertKept()
-		self.assertEqual(len(self.store.skipped), 8)
+		# history.json, then pending.json (unreadable too), grades.json, session.json twice: two rounds.
+		self.assertEqual(len(self.store.skipped), 10)
 
 class TestWrittenAtOnce(unittest.TestCase):
 	"""A crash in the middle of a write leaves the file as it was, and no temporary file."""
@@ -309,7 +357,9 @@ class TestAWriteThatFails(unittest.TestCase):
 			with mock.patch(f"pal42.session.{where}", side_effect=full):
 				self.write_everything()
 			self.assertUntouched()
-		self.assertEqual(self.store.skipped, list(self.files) * 3)
+		history, grades, session = self.files
+		# The history, then pending.json where its end would wait.
+		self.assertEqual(self.store.skipped, [history, self.store.pending_file, grades, session] * 3)
 
 	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
 	def test_a_read_only_folder(self):
@@ -320,7 +370,7 @@ class TestAWriteThatFails(unittest.TestCase):
 		self.store.folder.chmod(0o700)
 		self.assertUntouched()
 		history, grades, session = self.files
-		self.assertEqual(self.store.skipped, [history, grades, session, session])
+		self.assertEqual(self.store.skipped, [history, self.store.pending_file, grades, session, session])
 
 	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
 	def test_a_broken_file_that_cannot_be_set_aside(self):
