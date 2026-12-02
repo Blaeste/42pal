@@ -3,11 +3,17 @@
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import io
+import subprocess
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from runpy import run_path
+from unittest import mock
 
-SCOPE = run_path(str(Path(__file__).resolve().parent.parent / "tools" / "ci_scope.py"))["scope"]
+TOOL = run_path(str(Path(__file__).resolve().parent.parent / "tools" / "ci_scope.py"))
+SCOPE = TOOL["scope"]
+MAIN = TOOL["main"]
 
 class TestScope(unittest.TestCase):
 	def test_docs_only_check_nothing(self):
@@ -34,3 +40,27 @@ class TestScope(unittest.TestCase):
 
 	def test_other_tests_change_nothing_to_check(self):
 		self.assertEqual(SCOPE(["tests/test_cli.py"]), "none")
+
+class TestMain(unittest.TestCase):
+	"""The command: a push to main checks every exercise, whatever changed since the push before.
+
+	Its commit goes to the installs once green (the branch stable): a push that
+	failed before it may have left an exercise broken that this one did not touch.
+	"""
+
+	def run_main(self, event, ref):
+		"""What main prints for a change to the README alone, and whether it asked git."""
+		diff = subprocess.CompletedProcess([], 0, "README.md\n", "")
+		environ = {"GITHUB_EVENT_NAME": event, "GITHUB_REF": ref}
+		with mock.patch("subprocess.run", return_value=diff) as run, redirect_stdout(io.StringIO()) as out:
+			self.assertEqual(MAIN(["1234abc", "5678def"], environ), 0)
+		return out.getvalue().strip(), run.called
+
+	def test_a_push_to_main_or_a_run_by_hand_on_it_checks_everything(self):
+		self.assertEqual(self.run_main("push", "refs/heads/main"), ("all", False))
+		self.assertEqual(self.run_main("workflow_dispatch", "refs/heads/main"), ("all", False))
+
+	def test_other_branches_and_pull_requests_check_what_changed(self):
+		self.assertEqual(self.run_main("push", "refs/heads/try"), ("none", True))
+		self.assertEqual(self.run_main("pull_request", "refs/pull/3/merge"), ("none", True))
+		self.assertEqual(self.run_main("", ""), ("none", True))

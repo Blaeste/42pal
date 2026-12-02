@@ -6,15 +6,21 @@ a right rendu, then types grademe. The exam must go up level by level and
 end passed, kept in the history. This checks together the levels of the
 exams, the draw, the subjects written, the grading and the end of an exam.
 
+Like the other tests that go through the catalog, it plays only the exams
+that hold an exercise of PAL42_EXERCISES when that variable names some
+(tests.helpers): on GitHub, the exercises that changed.
+
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
 import io
+import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 from random import Random
+from unittest import mock
 
 import pal42.cli  # noqa: F401 (puts vendor/ on the path, for rich)
 from rich.console import Console
@@ -26,9 +32,20 @@ from pal42.exam import list_exams, load_exam
 from pal42.reference import reference_files, reference_path
 from pal42.session import SessionStore
 from pal42.themes import load_themes
+from tests.helpers import selected_exercises
 
 THEMES = load_themes()
 CATALOG = load_catalog(themes=THEMES)
+
+def exams_to_play():
+	"""Every exam, or those where an exercise of PAL42_EXERCISES can be drawn."""
+	chosen = []
+	for exam_id in list_exams():
+		exam = load_exam(exam_id, catalog=CATALOG, themes=THEMES)
+		names = sorted({exo.name for level in exam.playable_levels for exo in exam.exercises_at(level)})
+		if selected_exercises(names):
+			chosen.append(exam)
+	return chosen
 
 def hand_in(shell):
 	"""Write the reference solution of the current subject in its rendu folder.
@@ -52,9 +69,12 @@ class TestWholeExams(unittest.TestCase):
 	"""Each exam of exams/, passed with the reference solutions."""
 
 	def test_every_exam_can_be_passed_level_by_level(self):
-		for exam_id in list_exams():
+		exams = exams_to_play()
+		if not exams:
+			self.skipTest("no exam holds an exercise of PAL42_EXERCISES")
+		for exam in exams:
+			exam_id = exam.id
 			with self.subTest(exam_id), tempfile.TemporaryDirectory() as tmp:
-				exam = load_exam(exam_id, catalog=CATALOG, themes=THEMES)
 				console = Console(file=io.StringIO(), width=100, color_system=None)
 				store = SessionStore(Path(tmp) / "state")
 				shell = Shell(console, None, None, Workspace(Path(tmp) / "42pal_exam"), rng=Random(42),
@@ -75,3 +95,26 @@ class TestWholeExams(unittest.TestCase):
 				self.assertGreaterEqual(shell.grade, 100)
 				self.assertEqual(store.history()[-1]["end"], "passed")
 				self.assertIn("End of the exam", console.file.getvalue())
+
+class TestExamsToPlay(unittest.TestCase):
+	"""Which exams are played, from PAL42_EXERCISES."""
+
+	def played(self, value):
+		with mock.patch.dict(os.environ, {"PAL42_EXERCISES": value}):
+			return [exam.id for exam in exams_to_play()]
+
+	def test_all_or_empty_plays_every_exam(self):
+		self.assertEqual(self.played("all"), list_exams())
+		self.assertEqual(self.played(""), list_exams())
+		with mock.patch.dict(os.environ):
+			os.environ.pop("PAL42_EXERCISES", None)
+			self.assertEqual([exam.id for exam in exams_to_play()], list_exams())
+
+	def test_names_play_the_exams_that_hold_them_and_none_plays_nothing(self):
+		played = self.played("mirror_word")
+		self.assertTrue(played)
+		self.assertLess(len(played), len(list_exams()))
+		for exam_id in played:
+			exam = load_exam(exam_id, catalog=CATALOG, themes=THEMES)
+			self.assertIn("mirror_word", [exo.name for level in exam.playable_levels for exo in exam.exercises_at(level)])
+		self.assertEqual(self.played("none"), [])

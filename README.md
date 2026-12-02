@@ -27,7 +27,7 @@ You need Linux with:
 - optionally `valgrind` (memory leaks) and `git` (to push your rendu).
 
 ```sh
-git clone https://github.com/Blaeste/42pal.git
+git clone -b stable https://github.com/Blaeste/42pal.git
 cd 42pal
 ./42pal
 ```
@@ -37,10 +37,13 @@ the repository), unpack it and run `./42pal` in its folder. It holds only
 what runs 42pal: no tests, no reference solutions. Updates come through
 git: with the archive, download the next release instead.
 
-When a new version is pushed, `./42pal` says so after the login and offers
-to update: yes runs `git pull`, then 42pal starts again on the new version.
-It never asks for a password: with no network, or a remote that needs one,
-it says nothing. `PAL42_NO_UPDATE=1 ./42pal` turns the check off.
+A new version reaches you once the tests of GitHub passed on it: the branch
+`stable` moves forward to it then. `./42pal` says so after the login and
+offers to update: yes moves your clone forward to it (like `git pull`, never
+back), then 42pal starts again on the new version. A clone of `main` goes
+over to `stable` at its first update. It never asks for a password: with no
+network, or a remote that needs one, it says nothing.
+`PAL42_NO_UPDATE=1 ./42pal` turns the check off.
 
 No `pip`, no virtual environment: the libraries of the display,
 [textual](https://github.com/Textualize/textual) and
@@ -492,13 +495,22 @@ under its own name.
 
 `./42pal check-catalog word_each set_find` checks only the exercises named.
 
-GitHub runs the tests at each push to a branch (not for a tag), on Python
+GitHub runs the tests at each push to a branch (not for a tag, nor for
+`stable`, whose commits were tested on `main`), on Python
 3.10 and 3.13, with clang as `cc` (see
-[.github/workflows/tests.yml](.github/workflows/tests.yml)). It checks only
-what changed, with what it can break
-([tools/ci_scope.py](tools/ci_scope.py)): nothing for the docs alone, the
-exercises changed when only exercises changed, and every exercise when the
-core changed. The same choice works on a machine:
+[.github/workflows/tests.yml](.github/workflows/tests.yml)). On `main`, it
+checks every exercise, then moves the branch `stable`, the one the installs
+follow, forward to the commit tested. It pushes with a deploy key that may
+write, whose private key is the Actions secret `STABLE_DEPLOY_KEY` (GitHub
+refuses a push of the token of the workflow that changes the workflows);
+without it, the job fails, and `git push origin <commit>:stable` moves
+`stable` by hand. On the other branches and the pull
+requests, it checks only what changed, with what it can break
+([tools/ci_scope.py](tools/ci_scope.py)): the exercises changed when only
+exercises changed, and every exercise when the core changed. The docs alone
+start nothing, on `main` too: `stable` takes them with the next green push,
+or at once with a run started by hand (Actions, tests, Run workflow). The
+same choice works on a machine:
 `PAL42_EXERCISES="word_each set_find" python3 -m unittest`.
 
 | Folder | What is in it |

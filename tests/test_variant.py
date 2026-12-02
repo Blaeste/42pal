@@ -6,7 +6,7 @@ Run all the tests from the project root with: python3 -m unittest -v
 import unittest
 
 from pal42.model import Param
-from pal42.variant import Variant, draw
+from pal42.variant import Variant, draw, restore
 from tests.helpers import make_exercise
 
 # Enough seeds for every value to come out, as the plan asks (step 3).
@@ -92,3 +92,43 @@ class TestDraw(unittest.TestCase):
 				params["mode"] == "common" and params["order"] == "first",
 				f"seed {seed} : {params}",
 			)
+
+class TestRestore(unittest.TestCase):
+	"""restore(exo, seed, params): a saved subject found again, even after an update changed its exercise."""
+
+	def test_the_saved_params_are_kept_while_they_are_still_allowed(self):
+		"""Values added by an update: the same seed draws another subject, the saved one is kept."""
+		before = make_two_param_exercise()
+		after = make_two_param_exercise(params=(
+			Param("mode", ("all", "common", "only_first", "only_second", "none")),
+			Param("order", ("first", "second")),
+		))
+		changed = 0
+		for seed in SEEDS:
+			saved = draw(before, seed)
+			restored = restore(after, seed, saved.params)
+			self.assertEqual((restored.id, restored.params), (saved.id, saved.params), f"seed {seed}")
+			changed += draw(after, seed).params != saved.params
+		# Else the test would prove nothing: the update must change some draws.
+		self.assertGreater(changed, 0)
+
+	def test_the_params_come_back_in_the_order_of_the_exercise(self):
+		"""Saved in another order: the variant gets the exercise's, so its -D flags stay the same."""
+		exo = make_two_param_exercise()
+		restored = restore(exo, 3, {"order": "second", "mode": "common"})
+		self.assertEqual(list(restored.params), ["mode", "order"])
+		self.assertEqual(restored.defines, ("-DMODE_COMMON", "-DORDER_SECOND"))
+
+	def test_no_params_or_a_combination_gone_draws_with_the_seed(self):
+		"""Nothing saved (an old session.json), or not an allowed combination any more: draw(exo, seed)."""
+		exo = make_two_param_exercise(forbidden=({"mode": "common", "order": "first"},))
+		gone = [
+			None, {}, "common", ["common", "first"],
+			{"mode": "gone", "order": "first"},
+			{"mode": "common", "order": "first"},
+			{"mode": "common"},
+			{"mode": "common", "order": "second", "old": "x"},
+		]
+		for params in gone:
+			for seed in (0, 5, 17):
+				self.assertEqual(restore(exo, seed, params).params, draw(exo, seed).params, f"{params} {seed}")

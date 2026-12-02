@@ -1,21 +1,40 @@
 # The tests at each push and pull request, on the oldest Python 42pal
-# supports and a recent one. Only what changed is checked, with what it can
-# break (tools/ci_scope.py): a change to the docs alone starts nothing, a
-# change to some exercises checks those exercises, and a change to the core
-# checks every exercise. Pushing a tag starts nothing: its commit was
-# tested when it was pushed to a branch.
+# supports and a recent one. On a pull request or a branch other than main,
+# only what changed is checked, with what it can break (tools/ci_scope.py):
+# a change to some exercises checks those exercises, and a change to the
+# core checks every exercise. A push to main checks every exercise, then
+# moves the branch stable forward to its commit: the installs of the
+# students follow stable (pal42/update.py), so they only get what passed.
+# Pushing a tag starts nothing: its commit was tested when it was pushed to
+# a branch.
+#
+# A change to the docs alone starts nothing, on main too: stable does not
+# move for it. Those files are never read by 42pal, so the installs lose
+# nothing; stable takes that commit with the next push to main that is
+# green, since it moves to a commit that holds it. To move stable at once,
+# run this workflow by hand on main (Actions, tests, Run workflow): it
+# checks everything, then promotes.
+#
+# stable is pushed with a deploy key that may write (its private key is the
+# secret STABLE_DEPLOY_KEY): GitHub refuses a push of the token of the
+# workflow when the commits change .github/workflows/. A push with that key
+# starts the workflows, so a push to stable starts nothing here: its commit
+# was tested on main.
 name: tests
 
 on:
   push:
-    branches: ["**"]
+    branches: ["**", "!stable"]
     paths-ignore: ["**.md", "docs/**", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
   pull_request:
     paths-ignore: ["**.md", "docs/**", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
+  workflow_dispatch:
 
 jobs:
   tests:
     runs-on: ubuntu-22.04
+    # A full run takes about 8 minutes: more is a test stuck.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -31,6 +50,7 @@ jobs:
       - name: what changed
         id: scope
         run: |
+          # On main, ci_scope.py says "all" (it reads GITHUB_EVENT_NAME and GITHUB_REF).
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
           scope="$(python tools/ci_scope.py "$base" "${{ github.sha }}")"
           echo "Exercises checked: $scope"
@@ -51,3 +71,60 @@ jobs:
         env:
           PAL42_EXERCISES: ${{ steps.scope.outputs.exercises }}
         run: python -m unittest
+
+  promote:
+    # Only after every test passed on both Pythons, and only for main.
+    needs: tests
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    # The push goes through the deploy key, not the token of the workflow.
+    permissions:
+      contents: read
+    # One promotion at a time; a newer one waiting replaces an older one waiting.
+    concurrency:
+      group: promote-stable
+      cancel-in-progress: false
+    steps:
+      - name: the deploy key of stable is there
+        env:
+          KEY: ${{ secrets.STABLE_DEPLOY_KEY }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::The secret STABLE_DEPLOY_KEY is empty: stable stays where it is. Add a deploy key that may write (Settings, Deploy keys) and its private key as the Actions secret STABLE_DEPLOY_KEY, or move stable by hand: git push origin $SHA:stable"
+            exit 1
+          fi
+      - uses: actions/checkout@v5
+        with:
+          # Every branch with its history: stable is compared to the commit tested.
+          fetch-depth: 0
+          # The remote is reached over ssh with the deploy key, for the push too.
+          ssh-key: ${{ secrets.STABLE_DEPLOY_KEY }}
+      - name: stable moves forward to the commit tested
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          if git rev-parse --quiet --verify refs/remotes/origin/stable > /dev/null; then
+            if git merge-base --is-ancestor "$SHA" origin/stable; then
+              echo "stable holds $SHA already (a newer promotion passed): nothing to do."
+              exit 0
+            fi
+            if ! git merge-base --is-ancestor origin/stable "$SHA"; then
+              echo "::error::stable has commits that $SHA has not (history of main rewritten?): it moves only forward. If main was rewritten on purpose, move stable by hand: git push --force-with-lease origin $SHA:stable"
+              exit 1
+            fi
+          fi
+          # Without --force: the remote refuses anything but going forward.
+          if git push origin "$SHA:refs/heads/stable"; then
+            echo "stable is now at $SHA."
+            exit 0
+          fi
+          # Refused: a newer promotion may have passed meanwhile.
+          git fetch --quiet origin stable
+          if git merge-base --is-ancestor "$SHA" FETCH_HEAD; then
+            echo "stable holds $SHA already (a newer promotion passed meanwhile): nothing to do."
+            exit 0
+          fi
+          echo "::error::stable could not move forward to $SHA (is the deploy key of STABLE_DEPLOY_KEY allowed to write?). Move it by hand: git push origin $SHA:stable"
+          exit 1

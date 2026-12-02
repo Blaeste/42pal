@@ -7,9 +7,12 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pal42.catalog import load_catalog
-from pal42.reference import check_variant, reference_files, variants_to_check
+from pal42.reference import CHECK_TIMEOUT, check_variant, reference_files, variants_to_check
+from pal42.runners import runner_for
+from pal42.runners.base import DEFAULT_TIMEOUT
 from pal42.runners.c import DEFAULT_COMMAND, CRunner
 from pal42.variant import Variant, draw
 from tests.helpers import ECHO_OK, echo_oracle, echo_tests, make_exercise, selected_exercises
@@ -143,3 +146,30 @@ class TestCheckVariant(unittest.TestCase):
 		self.assertFalse(missing.passed)
 		self.assertIn("echo.h", missing.trace)
 		self.assertTrue(result.passed, result.trace)
+
+class TestTheTimeLimitOfCheckCatalog(unittest.TestCase):
+	"""check-catalog gives a test more real time than the grading of a student.
+
+	It grades many variants at once, a process for each test: on a busy machine
+	a test can wait seconds before it runs. An endless loop is still stopped
+	by RLIMIT_CPU, which counts only the time the program computes.
+	"""
+
+	def test_the_grading_of_a_student_keeps_the_default_limit(self):
+		for language, command in (("c", None), ("c", ("gcc",)), ("python", None), ("python", ("python3",))):
+			with self.subTest(language=language, command=command):
+				self.assertEqual(runner_for(language, command).timeout, DEFAULT_TIMEOUT)
+		self.assertEqual(runner_for("python", timeout=12).timeout, 12)
+		self.assertEqual(runner_for("c", ("gcc",), timeout=12).command, ("gcc",))
+
+	def test_check_variant_grades_with_the_limit_of_check_catalog(self):
+		self.assertGreater(CHECK_TIMEOUT, DEFAULT_TIMEOUT)
+		for name in ("char_filter", "mirror_word"):
+			exo = CATALOG.exercises[name]
+			ref = CATALOG.folders[name] / {"c": "ref.c", "python": "ref.py"}[exo.language]
+			with self.subTest(name), mock.patch("pal42.reference.grade") as grade:
+				check_variant(draw(exo, 0), ref)
+				runner = grade.call_args.args[2]
+				self.assertEqual(runner.timeout, CHECK_TIMEOUT)
+				if exo.language == "c":
+					self.assertEqual(runner.command[:len(DEFAULT_COMMAND)], DEFAULT_COMMAND)

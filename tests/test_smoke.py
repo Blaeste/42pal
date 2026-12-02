@@ -1,10 +1,18 @@
 """Smoke tests: check that the ./42pal launcher starts and answers.
 
+The launcher runs the python3 it finds in PATH. These tests put first in
+PATH a python3 that is the interpreter running them: run with
+/usr/bin/python3, they check 42pal on Python 3.10, not on the python3 that
+comes first in the PATH of the machine.
+
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
 import os
+import platform
+import shlex
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +26,24 @@ SCRIPT = ROOT / "42pal"
 # Expected output of --version: the program name, then an X.Y.Z version number.
 VERSION_LINE = r"^42pal \d+\.\d+\.\d+$"
 
+# The environment of the launcher: PATH starts with a folder holding a python3
+# that runs this interpreter (set up by setUpModule).
+ENV = dict(os.environ)
+FOLDER = None
+
+def setUpModule():
+	"""A folder first in PATH, where python3 runs sys.executable."""
+	global FOLDER
+	FOLDER = tempfile.TemporaryDirectory()
+	python3 = Path(FOLDER.name) / "python3"
+	# A script, not a link: the interpreter starts from its own path (a venv keeps its packages).
+	python3.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8")
+	python3.chmod(0o755)
+	ENV["PATH"] = FOLDER.name + os.pathsep + os.environ.get("PATH", "")
+
+def tearDownModule():
+	FOLDER.cleanup()
+
 def run_script(*args, cwd=ROOT, script=SCRIPT):
 	"""Run ./42pal (or `script`, a path to it) with the given arguments.
 
@@ -30,11 +56,17 @@ def run_script(*args, cwd=ROOT, script=SCRIPT):
 	# capture_output + text: stdout and stderr come back as str.
 	# timeout: a launcher that hangs fails the test instead of blocking the run.
 	return subprocess.run(
-		[str(script), *args], cwd=cwd, capture_output=True, text=True, timeout=10
+		[str(script), *args], cwd=cwd, capture_output=True, text=True, timeout=10, env=ENV
 	)
 
 class TestLauncher(unittest.TestCase):
 	"""Behavior of the ./42pal launcher script."""
+
+	def test_the_launcher_runs_the_python_of_the_tests(self):
+		"""--report names the version of the Python that runs 42pal: the one of the tests."""
+		result = run_script("--report")
+		self.assertEqual(result.returncode, 0, result.stderr)
+		self.assertIn(f"python      {platform.python_version()}\n", result.stdout)
 
 	def test_version_flag_prints_version(self):
 		"""`./42pal --version` succeeds and prints `42pal X.Y.Z`."""
@@ -69,7 +101,7 @@ class TestLauncher(unittest.TestCase):
 		# The whole catalog takes a few minutes on a slow machine.
 		result = subprocess.run(
 			[str(SCRIPT), "check-catalog", *([] if names == every else names)], capture_output=True, text=True,
-			timeout=900,
+			timeout=900, env=ENV,
 		)
 		self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 		self.assertIn("Catalog OK", result.stdout)
@@ -80,7 +112,7 @@ class TestLauncher(unittest.TestCase):
 			result = subprocess.run(
 				[str(SCRIPT), "practice", "--theme", "common_chars"], input="finish\n",
 				capture_output=True, text=True, timeout=30,
-				env=dict(os.environ, HOME=home), start_new_session=True,
+				env=dict(ENV, HOME=home), start_new_session=True,
 			)
 		self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 		self.assertIn("Practice · common_chars", result.stdout)
