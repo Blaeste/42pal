@@ -36,8 +36,8 @@ class CRunner:
 		workdir = Path(workdir)
 		# Every file is copied, headers too (for #include "..."), but only the
 		# .c files are compiled.
-		names = [name for name in _copy_into(sources, workdir) if name.endswith(".c")]
-		extra_names = [name for name in _copy_into(extra, workdir) if name.endswith(".c")]
+		names = [name for name in copy_into(sources, workdir) if name.endswith(".c")]
+		extra_names = [name for name in copy_into(extra, workdir) if name.endswith(".c")]
 		objects = tuple(workdir / (Path(source).stem + ".o") for source in names)
 		steps = [
 			# -g: debug information, so that valgrind can give the line of a
@@ -96,7 +96,7 @@ class CRunner:
 		return run_command([str(program), *test.args], test.stdin, self.timeout, max_output,
 			cwd=Path(program).parent)
 
-def _copy_into(files, workdir):
+def copy_into(files, workdir):
 	"""Copy `files` into workdir (unless already there) and return their names."""
 	for file in files:
 		# resolve() gives the full path, so the same folder is recognized

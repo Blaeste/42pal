@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pal42.i18n import t
 from pal42.runners.base import DEFAULT_TIMEOUT, MAX_OUTPUT, CompileResult, run_command
-from pal42.runners.c import _copy_into
+from pal42.runners.c import copy_into
 
 # The interpreter of an exam that names none; an exam gives its own in "compile".
 DEFAULT_COMMAND = ("python3",)
@@ -43,8 +43,8 @@ class PythonRunner:
 		the `extra` files if there is one, else the first student file.
 		"""
 		workdir = Path(workdir)
-		names = _copy_into(sources, workdir)
-		extra_names = [name for name in _copy_into(extra, workdir) if name.endswith(".py")]
+		names = copy_into(sources, workdir)
+		extra_names = [name for name in copy_into(extra, workdir) if name.endswith(".py")]
 		step = [*self.command, "-m", "py_compile", *names]
 		try:
 			# errors="replace": a syntax error shows the line of the file as it is.
