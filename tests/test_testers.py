@@ -325,14 +325,18 @@ class TestInstall(TesterTestCase):
 			launcher.write("# my change\n")
 		(copy / "my_tests.txt").write_text("mine\n")
 		newer = self.newer()
-		ok, why = testers.install(newer, self.root, environ={})
+		# The testers in the home folder, like ~/.42pal/testers.
+		with mock.patch.object(Path, "home", return_value=self.tmp):
+			ok, why = testers.install(newer, self.root, environ={})
 		self.assertTrue(ok, why)
 		self.assertEqual(testers.state(newer, self.root), testers.READY)
 		[kept] = self.kept()
 		self.assertRegex(kept.name, r"^libfterator\.modified-\d{8}-\d{6}$")
 		self.assertEqual((kept / "my_tests.txt").read_text(), "mine\n")
 		self.assertIn("# my change", (kept / "libfterator").read_text())
-		self.assertIn(str(kept), why)
+		# Where it is, the home folder written ~: no login, no /home/<login> on the screen.
+		self.assertIn(f"~/testers/{kept.name}", why)
+		self.assertNotIn(str(self.tmp), why)
 
 	def test_a_copy_as_it_was_downloaded_is_replaced_without_a_word(self):
 		self.install()

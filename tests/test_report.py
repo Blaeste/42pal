@@ -14,7 +14,7 @@ from unittest import mock
 
 from pal42 import __version__
 from pal42 import report as report_module
-from pal42.report import full_report, report, report_text
+from pal42.report import full_report, home_as_tilde, report, report_text
 from pal42.session import Session, SessionStore
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,6 +105,33 @@ class TestBytesThatAreNotUtf8(unittest.TestCase):
 		self.assertIn("6.1-caf?", system)
 		self.assertIn("Debi\ufffdn 12", system)
 		text.encode("utf-8")
+
+class TestHomeAsTilde(unittest.TestCase):
+	"""home_as_tilde: the home folder written ~, its real path too, the rule of a report."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def test_the_home_folder_and_its_real_path_behind_a_symlink(self):
+		real = Path(self.tmp.name) / "nfs" / "homes" / "student"
+		real.mkdir(parents=True)
+		home = Path(self.tmp.name) / "home"
+		home.symlink_to(real)
+		with mock.patch.object(Path, "home", return_value=home):
+			self.assertEqual(home_as_tilde(f"{real}/.42pal/testers and {home}/.42pal"), "~/.42pal/testers and ~/.42pal")
+
+	def test_only_a_letter_a_digit_or_an_underscore_after_it_makes_it_another_folder(self):
+		home = Path(self.tmp.name) / "home" / "jdoe"
+		with mock.patch.object(Path, "home", return_value=home):
+			text = home_as_tilde(f"cannot read {home}. {home}-backup {home}/a {home}_old {home}2")
+		self.assertEqual(text, f"cannot read ~. ~-backup ~/a {home}_old {home}2")
+
+	def test_a_home_folder_that_is_the_root_changes_nothing(self):
+		with mock.patch.object(Path, "home", return_value=Path("/")):
+			self.assertEqual(home_as_tilde("/tmp/x"), "/tmp/x")
 
 class TestFullReport(unittest.TestCase):
 	"""full_report: the report of an issue about one subject, with the code and the last trace."""

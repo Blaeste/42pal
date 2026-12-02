@@ -24,6 +24,7 @@ from pathlib import Path
 
 from pal42 import settings
 from pal42.i18n import N_, t
+from pal42.report import home_as_tilde
 from pal42.runners.base import run_program
 from pal42.session import STATE_DIR
 
@@ -262,7 +263,9 @@ def install(tester, root=None, environ=None):
 				shutil.rmtree(path)
 		new.rename(path)
 		if kept:
-			return True, t("Your changes to {tester} were kept in {folder}.", tester=tester.name, folder=_printable(str(kept)))
+			# The path as the student can type it, with no /home/<login> on the screen.
+			return True, t("Your changes to {tester} were kept in {folder}.", tester=tester.name,
+				folder=_printable(home_as_tilde(str(kept))))
 		return True, ""
 	finally:
 		shutil.rmtree(new, ignore_errors=True)
