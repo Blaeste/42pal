@@ -106,8 +106,9 @@ def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 	"""Return what valgrind says about `program` run on `test`.
 
 	"" when every allocation is freed and no memory error is seen; otherwise
-	the report (leaks, invalid reads or writes...), without valgrind's ==pid==
-	marks. None when valgrind is not on the machine: nothing could be checked.
+	the report (leaks, invalid reads or writes...): what valgrind says of the
+	program, without its ==pid== marks nor what it says of itself. None when
+	valgrind is not on the machine: nothing could be checked.
 	A MemoryUnchecked when valgrind was stopped (timeout, signal) before it
 	found any error: the errors it found before count, they are sure. A
 	MemoryUnchecked too when valgrind failed by itself: its log tells, not
@@ -136,24 +137,38 @@ def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 		except OSError:
 			text = None
 	ended = not (result.timed_out or result.signal)
-	if ended and (text is None or OWN_LINE.search(text)):
-		return MemoryUnchecked(False, None, timeout, result.exit_code)
-	# Each line starts with ==12345==, the number of the process: dropped.
-	lines = [re.sub(r"^==\d+== ?", "", line) for line in (text or "").splitlines()]
+	unchecked = (MemoryUnchecked(False, None, timeout, result.exit_code) if ended
+		else MemoryUnchecked(result.timed_out, result.signal, timeout))
+	if text is None:
+		return unchecked
+	# What valgrind says of the program, each line marked ==12345== (the number
+	# of the process, dropped). The other lines are of itself: what it could not
+	# read of the debug information (DWARF 5, the default of clang 14)...
+	lines = [line[mark.end():] for line in text.splitlines() if (mark := PROGRAM_LINE.match(line))]
+	report = "\n".join(lines).strip("\n") + "\n"
 	# Seen to the end, valgrind gives VALGRIND_ERROR for an error: its log
 	# also shows what is none (a block possibly lost), and the program may
-	# give 42 itself. Stopped before, only its log tells.
-	if (result.exit_code == VALGRIND_ERROR or not ended) and _error_found(lines):
-		return "\n".join(lines).strip("\n") + "\n"
-	return "" if ended else MemoryUnchecked(result.timed_out, result.signal, timeout)
+	# give 42 itself.
+	if ended and result.exit_code == VALGRIND_ERROR and _error_found(lines):
+		return report
+	# Its own end (out of memory, a crash of its own) comes with its own stack, no error of the program.
+	if VALGRIND_FAILED.search(text):
+		return unchecked
+	# Stopped before the end, only its log tells.
+	if not ended and _error_found(lines):
+		return report
+	return "" if ended else unchecked
 
 # The first line of what valgrind writes when a signal kills the program.
 DEATH_NOTICE = "Process terminating with default action of signal"
 # A line of the stack of an error: "   at 0x401172: main (prog.c:2)", then "by 0x...".
 STACK_LINE = re.compile(r"\s+(?:at|by) 0x[0-9A-Fa-f]+:")
-# A line valgrind writes of itself, not of the program: "--12345-- ..." (out of
-# memory), "valgrind: ...". What it says of the program starts with ==12345==.
-OWN_LINE = re.compile(r"^(?:--\d+--|valgrind:)", re.MULTILINE)
+# A line of what valgrind says of the program: ==12345== (the number of the process).
+PROGRAM_LINE = re.compile(r"==\d+== ?")
+# What valgrind writes when it cannot go on by itself: out of memory ("Valgrind
+# cannot continue.  Sorry."), a crash of its own ("the 'impossible' happened",
+# then its "host stacktrace:"). Its exit code, 1, may be the program's own.
+VALGRIND_FAILED = re.compile(r"cannot continue|the .impossible. happened|^host stacktrace:", re.MULTILINE)
 
 def _error_found(lines):
 	"""True when valgrind's log `lines` hold an error it found, before the program died if it did.

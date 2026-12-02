@@ -182,6 +182,41 @@ def fake_valgrind(folder, log, then):
 		'for arg in "$@"; do case "$arg" in --log-file=*) log="${arg#--log-file=}";; esac; done\n'
 		f"printf '%b' '{log}' > \"$log\"\n{then}")
 
+def accepts_dwarf_5():
+	"""True when clang is here and compiles with -gdwarf-5."""
+	if not shutil.which("clang"):
+		return False
+	with tempfile.TemporaryDirectory() as tmp:
+		(Path(tmp) / "x.c").write_text("int\tmain(void)\n{\n\treturn (0);\n}\n", encoding="utf-8")
+		return CRunner(("clang", "-gdwarf-5")).compile([Path(tmp) / "x.c"], tmp, "x").ok
+
+@unittest.skipUnless(shutil.which("valgrind") and accepts_dwarf_5(), "valgrind, or clang with -gdwarf-5, is missing")
+class TestDwarf5(unittest.TestCase):
+	"""valgrind 3.18 cannot read all of DWARF 5, the default of clang 14: it says so in its log, even with -q."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.work = Path(self.tmp.name)
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def build(self, code):
+		(self.work / "prog.c").write_text(code, encoding="utf-8")
+		result = CRunner(("clang", "-Wall", "-Wextra", "-Werror", "-gdwarf-5")).compile([self.work / "prog.c"],
+			self.work, "prog")
+		self.assertTrue(result.ok, result.output)
+		return result.binary
+
+	def test_a_leak_is_still_a_leak(self):
+		report = memory_report(self.build(LEAK), TestCase())
+		self.assertIn("10 bytes in 1 blocks are definitely lost", report)
+		self.assertIn("main (prog.c:7)", report)
+		self.assertNotIn("dwarf", report.lower())
+
+	def test_a_clean_program_is_clean_with_no_warning(self):
+		self.assertEqual(memory_report(self.build(NO_LEAK), TestCase()), "")
+
 class TestUnfinishedMemoryCheck(unittest.TestCase):
 	"""valgrind stopped by the timeout: what it had found so far (a fake valgrind)."""
 
@@ -206,10 +241,25 @@ class TestUnfinishedMemoryCheck(unittest.TestCase):
 			"Invalid write of size 1\n   at 0x401136: main (prog.c:5)\n")
 
 	def test_a_valgrind_that_fails_by_itself_is_unchecked(self):
-		"""Out of memory, it writes only its own lines (--pid--, not ==pid==), then gives 1."""
-		valgrind = fake_valgrind(self.tmp.name, "--7-- core    :     8,388,608/    8,388,608 max/curr mmapped\\n", "exit 1")
+		"""Out of memory: its own figures, its own stack (==pid==, at 0x...: ???), then "cannot continue" and 1."""
+		valgrind = fake_valgrind(self.tmp.name,
+			"--7-- core    :     8,388,608/    8,388,608 max/curr mmapped\\nhost stacktrace:\\n"
+			"==7==    at 0x5804284A: ??? (in /usr/libexec/valgrind/memcheck-amd64-linux)\\n"
+			"==7==     Valgrind\\047s memory management: out of memory:\\n==7==     Valgrind cannot continue.  Sorry.\\n",
+			"exit 1")
 		self.assertEqual(memory_report(self.program, TestCase(), valgrind=str(valgrind)),
 			MemoryUnchecked(timed_out=False, signal=None, timeout=30.0, exit_code=1))
+
+	def test_a_leak_is_reported_whatever_valgrind_says_of_itself(self):
+		"""It cannot read some debug information (DWARF 5): its own lines, not the program's, left out of the report."""
+		valgrind = fake_valgrind(self.tmp.name,
+			"### unhandled dwarf2 abbrev form code 0x25\\n--7-- WARNING: Serious error when reading debug info\\n"
+			"==7== 10 bytes in 1 blocks are definitely lost in loss record 1 of 1\\n"
+			"==7==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)\\n==7== \\n",
+			"exit 42")
+		self.assertEqual(memory_report(self.program, TestCase(), valgrind=str(valgrind)),
+			"10 bytes in 1 blocks are definitely lost in loss record 1 of 1\n"
+			"   at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)\n")
 
 	def test_a_warning_without_a_stack_is_no_leak(self):
 		"""The program gives 42, and valgrind wrote a warning: no error comes without its stack."""
