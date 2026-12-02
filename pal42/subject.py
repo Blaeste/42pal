@@ -14,14 +14,11 @@ import json
 import re
 import textwrap
 from functools import lru_cache
-from pathlib import Path
 from string import Template
 
 from pal42 import i18n
+from pal42.catalog import EXERCISES_DIR
 from pal42.i18n import t
-
-# exercises/ is next to the pal42 package (see pal42/catalog.py).
-EXERCISES_DIR = Path(__file__).resolve().parent.parent / "exercises"
 
 # An argument made only of these characters needs no quotes in a shell.
 PLAIN_ARG = re.compile(r"[A-Za-z0-9_./=:,+-]+")
