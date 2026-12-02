@@ -83,6 +83,50 @@ class TestReport(unittest.TestCase):
 		self.assertEqual(dict(report(ROOT, self.store))["exam"],
 			"rank02, level 2, exam mode, subject shift_letters#5, 3 grademe")
 
+	def write(self, path, data):
+		"""Write a state file of 42pal as it would be on disk."""
+		self.store.folder.mkdir(parents=True, exist_ok=True)
+		path.write_text(data if isinstance(data, str) else json.dumps(data))
+
+	def test_an_exam_end_waiting_in_pending_json(self):
+		"""history.json could not be written: the end waits in pending.json, the most recent exam."""
+		self.write(self.store.history_file, [{"exam": "rank03", "end": "passed", "grade": 100, "started_at": 1.0}])
+		self.write(self.store.pending_file, [{"exam": "rank02", "end": "time is up", "grade": 37.5, "started_at": 1000.0}])
+		lines = dict(report(ROOT, self.store))
+		self.assertEqual(lines["waiting"], "1 exam end not in history.json yet: kept in pending.json")
+		self.assertEqual(lines["last exam"], "rank02, time is up, 37.5/100 (not in history.json yet: kept in pending.json)")
+		self.assertEqual(lines["exam"], "none in progress")
+
+	def test_two_exam_ends_waiting_the_last_one_is_the_last_exam(self):
+		self.write(self.store.pending_file, [{"exam": "rank02", "end": "passed", "grade": 100, "started_at": 1000.0},
+			{"exam": "rank03", "end": "given up", "grade": 0, "started_at": 2000.0}])
+		lines = dict(report(ROOT, self.store))
+		self.assertEqual(lines["waiting"], "2 exam ends not in history.json yet: kept in pending.json")
+		self.assertEqual(lines["last exam"], "rank03, given up, 0/100 (not in history.json yet: kept in pending.json)")
+
+	def test_a_session_json_whose_end_waits_in_pending_json_is_not_in_progress(self):
+		self.store.save(self.session())
+		self.write(self.store.pending_file, [{"exam": "rank02", "end": "passed", "grade": 100, "started_at": 1000.0}])
+		self.assertEqual(dict(report(ROOT, self.store))["exam"],
+			"none in progress (the session.json of a finished exam is left)")
+
+	def test_a_pending_json_that_cannot_be_read_is_said(self):
+		"""Ends of exams may be lost there: worth knowing in an issue. The history still gives the last exam."""
+		self.write(self.store.history_file, [{"exam": "rank03", "end": "passed", "grade": 100, "started_at": 1.0}])
+		self.write(self.store.pending_file, '[{"exam": "rank02", "end"')
+		lines = dict(report(ROOT, self.store))
+		self.assertEqual(lines["waiting"], "pending.json is broken: the exam ends in it cannot be read")
+		self.assertEqual(lines["last exam"], "rank03, passed, 100/100")
+		if os.geteuid() != 0:
+			self.store.pending_file.write_text("[]")
+			# No permission: unreadable for now (the folder still lets tearDown remove it).
+			self.store.pending_file.chmod(0)
+			self.assertEqual(dict(report(ROOT, self.store))["waiting"], "pending.json cannot be read for now")
+
+	def test_nothing_waits_no_line(self):
+		self.write(self.store.history_file, [{"exam": "rank03", "end": "passed", "grade": 100, "started_at": 1.0}])
+		self.assertNotIn("waiting", dict(report(ROOT, self.store)))
+
 	def test_odd_entries_of_the_history_are_no_crash(self):
 		"""history.json written by hand: a last entry that is not an object, a grade that is not a number."""
 		self.store.folder.mkdir(parents=True, exist_ok=True)

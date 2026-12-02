@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from pal42 import __version__
-from pal42.session import SessionStore
+from pal42.session import BROKEN, UNREADABLE, SessionStore, read_json
 from pal42.update import ROOT
 
 # What the machine prints may hold bytes UTF-8 cannot read (a branch, a path in latin-1): they become \ufffd.
@@ -100,9 +100,10 @@ def report(root=ROOT, store=None):
 			+ (", stdin not a terminal" if not sys.stdin.isatty() else "")),
 		("tools", tools),
 	]
-	# session.json may stay after the end of its exam: the end kept in it
-	# (ended) when history.json could not be written, or an exam already in
-	# the history whose session.json could not be removed. Neither is in progress.
+	# session.json may stay after the end of its exam: an exam whose end is in
+	# the history or waits for it (store.finished) and whose session.json could
+	# not be removed, or the end kept in it by an older 42pal (ended) when
+	# history.json could not be written. Neither is in progress.
 	session = store.load()
 	# A dict or None (store.load), an empty one ends nothing.
 	ended = session.ended if session is not None else None
@@ -113,9 +114,23 @@ def report(root=ROOT, store=None):
 	else:
 		lines.append(("exam", f"{session.exam}, level {session.level}, {session.mode} mode, "
 			f"subject {session.variant}, {session.attempts} grademe"))
+	# The ends waiting in pending.json for history.json, which could not be written.
+	waiting = store.waiting()
+	if waiting:
+		count = len(waiting)
+		lines.append(("waiting", f"{count} exam end{'' if count == 1 else 's'} not in history.json yet: "
+			"kept in pending.json"))
+	else:
+		found = read_json(store.pending_file, list)[1]
+		if found == BROKEN:
+			lines.append(("waiting", "pending.json is broken: the exam ends in it cannot be read"))
+		elif found == UNREADABLE:
+			lines.append(("waiting", "pending.json cannot be read for now"))
 	history = [entry for entry in store.history() if isinstance(entry, dict)]
-	if ended:
-		# More recent than the last exam of the history.
+	# The most recent end: one waiting came after the history, which could not take it.
+	if waiting:
+		lines.append(("last exam", f"{_exam_over(waiting[-1])} (not in history.json yet: kept in pending.json)"))
+	elif ended:
 		lines.append(("last exam", f"{_exam_over(ended)} (not in history.json yet: kept in session.json)"))
 	elif history:
 		lines.append(("last exam", _exam_over(history[-1])))
