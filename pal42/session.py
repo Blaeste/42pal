@@ -133,8 +133,9 @@ class SessionStore:
 	A broken one is set aside before the next write: moved_aside lists where
 	those files went. One that cannot be opened for now, or set aside, is
 	left as it is, and its write skipped; so is a write that fails (a full
-	disk, a read-only folder): skipped lists those files, once a write. Both
-	for the front-ends to say so; no write raises an OSError.
+	disk, a read-only folder): skipped lists those files, once a write. lost
+	lists the ends of exams kept nowhere (add_history gave LOST). All for the
+	front-ends to say so; no write raises an OSError.
 	"""
 
 	def __init__(self, folder=STATE_DIR):
@@ -145,6 +146,7 @@ class SessionStore:
 		self.grades_file = self.folder / "grades.json"
 		self.moved_aside = []
 		self.skipped = []
+		self.lost = []
 
 	def _read_session(self):
 		"""(the saved session or None, what the file is): a dict that is not a Session, of no known mode, or whose end is not a dict, is BROKEN too."""
@@ -250,7 +252,10 @@ class SessionStore:
 		"""
 		if self._write_waiting([entry]):
 			return KEPT
-		return WAITING if self._add(self.pending_file, entry) else LOST
+		if self._add(self.pending_file, entry):
+			return WAITING
+		self.lost.append(entry)
+		return LOST
 
 	def write_waiting(self):
 		"""Write the ends waiting in pending.json in the history, if it can be: at launch."""
@@ -278,7 +283,7 @@ class SessionStore:
 		for end in [*waiting, *ends]:
 			if not _kept_in(end, history + new):
 				new.append(end)
-		if not self._write(self.history_file, json.dumps(history + new, indent="\t")):
+		if new and not self._write(self.history_file, json.dumps(history + new, indent="\t")):
 			return False
 		if waiting:
 			self._remove(self.pending_file)

@@ -260,11 +260,14 @@ def cannot_resume(variant_id):
 		subject=escape(variant_id)) + "[/]")
 
 # What is not kept when a state file of ~/.42pal cannot be written, by its name
-# (history.json: see file_not_written).
+# (history.json: see history_not_written).
 NOT_WRITTEN = {
 	"session.json": N_("{file} cannot be written: if 42pal stops now, this exam cannot be resumed where it is."),
 	"grades.json": N_("{file} cannot be written: the grademe are not kept in your progress."),
 	"settings.json": N_("{file} cannot be written: the settings chosen are not kept."),
+	# Said alone only when its ends reached the history but it could not be removed after.
+	"pending.json": N_("{file} cannot be removed: the ends it keeps are in your history already, "
+		"never written there twice."),
 }
 
 def file_set_aside(moved):
@@ -275,21 +278,25 @@ def file_set_aside(moved):
 		file=short_path(broken), moved=short_path(moved))
 	return f"[yellow]! {escape(text)}[/]"
 
-def file_not_written(path, waiting=None):
-	"""Say that the state file `path` could not be written, and what is not kept because of it.
+def file_not_written(path):
+	"""Say that the state file `path` could not be written, and what is not kept because of it."""
+	message = NOT_WRITTEN.get(Path(path).name, N_("{file} cannot be written: what it keeps is not saved."))
+	return f"[yellow]! {escape(t(message, file=short_path(path)))}[/]"
 
-	history.json: the ends of exams wait in `waiting` (pending.json), or
-	were lost when it is None (it could not be written either).
+def history_not_written(path, waiting=None):
+	"""Say that history.json (`path`) could not be written: the ends of exams wait in `waiting` (pending.json).
+
+	None: the end of this exam could not be kept anywhere (pending.json could not be written either).
 	"""
-	path = Path(path)
-	if path.name == "history.json" and waiting is not None:
-		text = t("{file} cannot be written: the ends of exams wait in {pending}, "
-			"written in your history as soon as it can be.", file=short_path(path), pending=short_path(waiting))
-	elif path.name == "history.json":
-		text = t("{file} cannot be written: the end of this exam could not be kept.", file=short_path(path))
-	else:
-		message = NOT_WRITTEN.get(path.name, N_("{file} cannot be written: what it keeps is not saved."))
-		text = t(message, file=short_path(path))
+	if waiting is None:
+		return end_not_kept(path)
+	text = t("{file} cannot be written: the ends of exams wait in {pending}, "
+		"written in your history as soon as it can be.", file=short_path(path), pending=short_path(waiting))
+	return f"[yellow]! {escape(text)}[/]"
+
+def end_not_kept(path):
+	"""Say that `path` could not be written, and the end of this exam is kept nowhere."""
+	text = t("{file} cannot be written: the end of this exam could not be kept.", file=short_path(path))
 	return f"[yellow]! {escape(text)}[/]"
 
 def practice_panel(theme, variant, subject, rendu):
