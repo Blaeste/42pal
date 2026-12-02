@@ -14,11 +14,17 @@
 # green, since it moves to a commit that holds it. To move stable at once,
 # run this workflow by hand on main (Actions, tests, Run workflow): it
 # checks everything, then promotes.
+#
+# stable is pushed with a deploy key that may write (its private key is the
+# secret STABLE_DEPLOY_KEY): GitHub refuses a push of the token of the
+# workflow when the commits change .github/workflows/. A push with that key
+# starts the workflows, so a push to stable starts nothing here: its commit
+# was tested on main.
 name: tests
 
 on:
   push:
-    branches: ["**"]
+    branches: ["**", "!stable"]
     paths-ignore: ["**.md", "docs/**", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
   pull_request:
     paths-ignore: ["**.md", "docs/**", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
@@ -72,17 +78,29 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-22.04
     timeout-minutes: 5
+    # The push goes through the deploy key, not the token of the workflow.
     permissions:
-      contents: write
+      contents: read
     # One promotion at a time; a newer one waiting replaces an older one waiting.
     concurrency:
       group: promote-stable
       cancel-in-progress: false
     steps:
+      - name: the deploy key of stable is there
+        env:
+          KEY: ${{ secrets.STABLE_DEPLOY_KEY }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::The secret STABLE_DEPLOY_KEY is empty: stable stays where it is. Add a deploy key that may write (Settings, Deploy keys) and its private key as the Actions secret STABLE_DEPLOY_KEY, or move stable by hand: git push origin $SHA:stable"
+            exit 1
+          fi
       - uses: actions/checkout@v5
         with:
           # Every branch with its history: stable is compared to the commit tested.
           fetch-depth: 0
+          # The remote is reached over ssh with the deploy key, for the push too.
+          ssh-key: ${{ secrets.STABLE_DEPLOY_KEY }}
       - name: stable moves forward to the commit tested
         env:
           SHA: ${{ github.sha }}
@@ -93,7 +111,7 @@ jobs:
               exit 0
             fi
             if ! git merge-base --is-ancestor origin/stable "$SHA"; then
-              echo "::error::stable has commits that $SHA has not (history of main rewritten?): it moves only forward, fix it by hand."
+              echo "::error::stable has commits that $SHA has not (history of main rewritten?): it moves only forward. If main was rewritten on purpose, move stable by hand: git push --force-with-lease origin $SHA:stable"
               exit 1
             fi
           fi
@@ -108,5 +126,5 @@ jobs:
             echo "stable holds $SHA already (a newer promotion passed meanwhile): nothing to do."
             exit 0
           fi
-          echo "::error::stable could not move forward to $SHA."
+          echo "::error::stable could not move forward to $SHA (is the deploy key of STABLE_DEPLOY_KEY allowed to write?). Move it by hand: git push origin $SHA:stable"
           exit 1

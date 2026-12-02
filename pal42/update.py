@@ -82,9 +82,12 @@ def _target(root, timeout):
 	stable, else "". Or (None, "", why) when the install follows no remote
 	branch, or the fetch failed.
 
-	stable is fetched by its name: a clone made with --single-branch does
-	not fetch it otherwise. When the remote has no stable, that fetch fails
-	and the usual one is made: the clone follows its branch, as before.
+	A clone that follows main or stable fetches, at once, its branch and
+	stable by a pattern: a clone made with --single-branch does not fetch
+	stable otherwise, and a pattern that matches nothing is no error, so the
+	fetch fails only when the remote cannot be reached (once: no second wait
+	offline), whatever the language of git. With no stable on the remote,
+	the clone follows its branch, as before.
 	"""
 	branch = (_git(root, "symbolic-ref", "--quiet", "--short", "HEAD") or "").strip()
 	remote = (_git(root, "config", f"branch.{branch}.remote") or "").strip() if branch else ""
@@ -92,12 +95,12 @@ def _target(root, timeout):
 	if not remote or not merge:
 		return None, "", "this install follows no remote branch"
 	stable = f"refs/remotes/{remote}/{STABLE}"
-	fetched = merge in (f"refs/heads/{MAIN}", f"refs/heads/{STABLE}") and _run(root, "fetch", "--quiet",
-		remote, f"+refs/heads/{STABLE}:{stable}", timeout=timeout)[0]
-	if not fetched:
-		ok, why = _run(root, "fetch", "--quiet", remote, timeout=timeout)
-		if not ok:
-			return None, "", why
+	refspecs = ()
+	if merge in (f"refs/heads/{MAIN}", f"refs/heads/{STABLE}"):
+		refspecs = (merge, f"+refs/heads/{STABLE}*:{stable}*")
+	ok, why = _run(root, "fetch", "--quiet", remote, *refspecs, timeout=timeout)
+	if not ok:
+		return None, "", why
 	if merge == f"refs/heads/{STABLE}":
 		return stable, "", ""
 	if merge == f"refs/heads/{MAIN}" and _git(root, "rev-parse", "--quiet", "--verify", stable) is not None:

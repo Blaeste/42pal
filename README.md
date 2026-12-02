@@ -495,11 +495,16 @@ under its own name.
 
 `./42pal check-catalog word_each set_find` checks only the exercises named.
 
-GitHub runs the tests at each push to a branch (not for a tag), on Python
+GitHub runs the tests at each push to a branch (not for a tag, nor for
+`stable`, whose commits were tested on `main`), on Python
 3.10 and 3.13, with clang as `cc` (see
 [.github/workflows/tests.yml](.github/workflows/tests.yml)). On `main`, it
 checks every exercise, then moves the branch `stable`, the one the installs
-follow, forward to the commit tested. On the other branches and the pull
+follow, forward to the commit tested. It pushes with a deploy key that may
+write, whose private key is the Actions secret `STABLE_DEPLOY_KEY` (GitHub
+refuses a push of the token of the workflow that changes the workflows);
+without it, the job fails, and `git push origin <commit>:stable` moves
+`stable` by hand. On the other branches and the pull
 requests, it checks only what changed, with what it can break
 ([tools/ci_scope.py](tools/ci_scope.py)): the exercises changed when only
 exercises changed, and every exercise when the core changed. The docs alone

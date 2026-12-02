@@ -16,6 +16,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from pal42 import update
 from pal42.update import Update, UpdateCheck, apply_update, find_update
 
 def git(*args, cwd):
@@ -119,6 +120,23 @@ class TestUpdate(Repositories):
 		git("push", "-q", cwd=self.other)
 		with mock.patch.dict(os.environ, {"PAL42_NO_UPDATE": "1"}):
 			self.assertIsNone(find_update(self.install))
+
+	def test_offline_the_remote_is_asked_once(self):
+		"""With no network, one fetch fails and the check gives up: no second wait."""
+		git("remote", "set-url", "origin", str(Path(self.tmp.name) / "unreachable.git"), cwd=self.install)
+		commands = []
+		run = update._run
+
+		def counted(root, *args, **options):
+			commands.append(args[0])
+			return run(root, *args, **options)
+		with mock.patch.object(update, "_run", counted):
+			self.assertIsNone(find_update(self.install))
+			self.assertEqual(commands.count("fetch"), 1)
+			ok, why = apply_update(self.install)
+			self.assertEqual(commands.count("fetch"), 2)
+		self.assertFalse(ok)
+		self.assertTrue(why)
 
 	def test_a_commit_message_git_prints_not_in_utf8_is_shown_all_the_same(self):
 		"""A git set to print its log in Latin-1: the bytes are decoded with replacements."""
