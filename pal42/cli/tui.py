@@ -1111,7 +1111,12 @@ class Pal42App(App):
 		self.notify(t("Opening {target}", target=shown), timeout=3)
 
 	async def ask(self, title, items, first, highlight=0, last=None, subtitle=TAGLINE):
-		"""Show a menu; return the value of the item chosen, or BACK."""
+		"""Show a menu; return the value of the item chosen, or BACK.
+
+		What the last action could not keep (a state file set aside or not
+		written) is said first, in a notification.
+		"""
+		self.run_quietly(self.shell.tell_state_files)
 		return await self.push_screen(MenuScreen(title, items, first, highlight, last, subtitle),
 			wait_for_dismiss=True)
 
@@ -1343,8 +1348,11 @@ class Pal42App(App):
 		"""A practice shell with the console, workspace and catalog of the examshell."""
 		shell = self.shell
 		catalog, themes = shell._catalog()
-		return ScreenPracticeShell(shell.console, None, shell.workspace, rng=shell.rng,
+		practice = ScreenPracticeShell(shell.console, None, shell.workspace, rng=shell.rng,
 			catalog=catalog, themes=themes, sleep=shell.sleep, store=shell.store)
+		# The state files said by one shell are not said again by the other.
+		practice.told = shell.told
+		return practice
 
 	async def offer_update(self):
 		"""Offer the newer 42pal found at launch; return True when the app is leaving.

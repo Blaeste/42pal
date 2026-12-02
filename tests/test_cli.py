@@ -26,6 +26,7 @@ from random import Random
 from pal42.cli.practice import PracticeShell
 from pal42.cli.shell import RETRY_OF_MODE, Shell, complete_command
 from pal42.catalog import Catalog, load_catalog
+from pal42 import settings
 from pal42.cli import check, display
 from pal42.cli.workspace import Workspace
 from pal42.exam import load_exam
@@ -1029,6 +1030,61 @@ class TestSessionInShell(unittest.TestCase):
 		self.assertEqual(self.store.session_file.read_bytes(), kept)
 		self.assertIn(self.store.session_file, self.store.skipped)
 		self.assertIn(self.store.history_file, self.store.skipped)
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_each_file_not_written_is_said_once(self):
+		"""~/.42pal read-only: the student is told what is not kept, once a file, not at each grademe."""
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		self.store.folder.chmod(0o500)
+		try:
+			for command in ("grademe", "status", "grademe", "status"):
+				# No wait between the two grademe: both are graded, both kept in grades.json.
+				shell.next_grademe_at = None
+				shell.handle(command)
+		finally:
+			self.store.folder.chmod(0o700)
+		text = " ".join(output(shell).split())
+		self.assertEqual(shell.attempts, 2)
+		self.assertEqual(text.count("session.json cannot be written: if 42pal stops now, "
+			"this exam cannot be resumed where it is."), 1)
+		self.assertEqual(text.count("grades.json cannot be written: the grademe are not kept in your progress."), 1)
+
+	def test_a_broken_history_is_said_with_where_it_went(self):
+		"""history.json cut in the middle: set aside at the end of the exam, its new place said with ~."""
+		self.store.folder.mkdir(parents=True)
+		self.store.history_file.write_text("[{", encoding="utf-8")
+		shell = self.shell("finish")
+		with mock.patch.object(Path, "home", return_value=Path(self.tmp.name)):
+			shell.start(self.exam, 1)
+			shell.command_loop()
+		[moved] = self.store.moved_aside
+		self.assertIn(f"~/.42pal/history.json could not be read: it is kept as ~/.42pal/{moved.name}, "
+			"and a new one is started.", " ".join(output(shell).split()))
+
+	def test_a_settings_file_set_aside_or_not_written_is_said_once(self):
+		"""settings.json: said once each, at the next menu or command."""
+		moved = self.store.folder / "settings.json.broken-20261202-100000"
+		with mock.patch.object(settings, "moved_aside", [moved]), \
+				mock.patch.object(settings, "skipped", [self.store.folder / "settings.json"] * 2):
+			shell = self.shell("status", "status", "finish")
+			shell.start(self.exam, 1)
+			shell.command_loop()
+		text = " ".join(output(shell).split())
+		self.assertEqual(text.count(f"settings.json could not be read: it is kept as {moved.as_posix()}"), 1)
+		self.assertEqual(text.count("settings.json cannot be written: the settings chosen are not kept."), 1)
+
+	def test_a_grademe_of_a_practice_says_it_too(self):
+		"""The practice keeps its grademe in grades.json: one that cannot be written is said."""
+		console = Console(file=io.StringIO(), width=100, color_system=None)
+		practice = PracticeShell(console, Script().ask, Workspace(self.root), rng=Random(1),
+			catalog=ECHO_CATALOG, themes=ECHO_THEMES, sleep=lambda seconds: None, store=self.store)
+		practice.theme = "char_sets"
+		practice.next_subject()
+		with mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")):
+			practice.handle("grademe")
+			practice.handle("grademe")
+		self.assertEqual(" ".join(output(practice).split()).count("grades.json cannot be written"), 1)
 
 	def test_the_log_of_a_grademe_passed_keeps_its_warnings(self):
 		"""OK, then what could not be checked: the log says it too, like the screen."""

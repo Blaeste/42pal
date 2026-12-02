@@ -259,6 +259,27 @@ def cannot_resume(variant_id):
 	return ("[yellow]" + t("Your last exam cannot be resumed: its subject {subject} is gone.",
 		subject=escape(variant_id)) + "[/]")
 
+# What is not kept when a state file of ~/.42pal cannot be written, by its name.
+NOT_WRITTEN = {
+	"session.json": N_("{file} cannot be written: if 42pal stops now, this exam cannot be resumed where it is."),
+	"history.json": N_("{file} cannot be written: the exams that end are not kept in your history."),
+	"grades.json": N_("{file} cannot be written: the grademe are not kept in your progress."),
+	"settings.json": N_("{file} cannot be written: the settings chosen are not kept."),
+}
+
+def file_set_aside(moved):
+	"""Say that a broken state file was moved to `moved` (<name>.broken-<date>), and a new one started."""
+	moved = Path(moved)
+	broken = moved.with_name(moved.name.partition(".broken-")[0])
+	text = t("{file} could not be read: it is kept as {moved}, and a new one is started.",
+		file=short_path(broken), moved=short_path(moved))
+	return f"[yellow]! {escape(text)}[/]"
+
+def file_not_written(path):
+	"""Say that the state file `path` could not be written, and what is not kept because of it."""
+	message = NOT_WRITTEN.get(Path(path).name, N_("{file} cannot be written: what it keeps is not saved."))
+	return f"[yellow]! {escape(t(message, file=short_path(path)))}[/]"
+
 def practice_panel(theme, variant, subject, rendu):
 	"""The panel shown when a practice subject is given."""
 	lines = [

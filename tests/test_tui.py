@@ -8,6 +8,7 @@ Run all the tests from the project root with: python3 -m unittest -v
 
 import asyncio
 import functools
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,7 @@ from random import Random
 from unittest import mock
 
 import pal42.cli  # noqa: F401  (puts vendor/ in Python's path, for textual)
+from pal42 import settings
 from pal42.cli.tui import (
 	LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen,
 	capture_console, run_exam, run_practice,
@@ -639,6 +641,38 @@ class TestNotifications(FullScreenTest):
 			shown = "\n".join(toasts(app))
 			self.assertIn("The download failed: [bold] fatal: bad ref [/x]", shown)
 			self.assertIn("[link] [/x] from a program", shown)
+
+class TestStateFilesSaid(FullScreenTest):
+	"""The state files set aside or not written are said in the full screen too, once each."""
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	@screen_test
+	async def test_in_the_log_of_the_session_once(self):
+		app = self.exam_app()
+		async with app.run_test(size=(100, 40)) as pilot:
+			await self.login_to_exams(pilot)
+			await pilot.press("enter", "enter")
+			await pilot.pause()
+			self.store.folder.chmod(0o500)
+			try:
+				await self.type(pilot, "status")
+				await self.type(pilot, "status")
+			finally:
+				self.store.folder.chmod(0o700)
+			text = " ".join(log_text(app.screen).split())
+			self.assertEqual(text.count("session.json cannot be written"), 1)
+
+	@screen_test
+	async def test_at_the_next_menu(self):
+		moved = self.store.folder / "settings.json.broken-20261202-100000"
+		with mock.patch.object(settings, "moved_aside", [moved]):
+			app = self.exam_app()
+			async with app.run_test(size=(100, 40), notifications=True) as pilot:
+				await self.login(pilot)
+				self.assertEqual(app.screen.title, "What do you want to do?")
+				shown = " ".join(" ".join(toasts(app)).split())
+				self.assertEqual(shown.count("settings.json could not be read: it is kept as"), 1)
+				self.assertIn(moved.name, shown)
 
 class TestExitCode(unittest.TestCase):
 	"""A crash of textual gives an exit code that says so; the terminal is given back as before."""

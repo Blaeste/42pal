@@ -141,6 +141,23 @@ class Shell:
 		self.run_command = subprocess.run
 		# Where the folders of a project are looked for (None: the home folder).
 		self.projects_root = None
+		# The state files already said (set aside, or not written): each one
+		# is said once. A practice started from here shares it.
+		self.told = set()
+
+	def tell_state_files(self):
+		"""Say each state file of ~/.42pal set aside (broken) or not written since the last time: once a file.
+
+		The student learns where a broken file went, and what is not kept.
+		"""
+		store = self.store
+		moved = [*(store.moved_aside if store else ()), *settings.moved_aside]
+		skipped = [*(store.skipped if store else ()), *settings.skipped]
+		for paths, message in ((moved, display.file_set_aside), (skipped, display.file_not_written)):
+			for path in map(Path, paths):
+				if path not in self.told:
+					self.told.add(path)
+					self.console.print(message(path))
 
 	def _reset(self):
 		"""No exam in progress: the state before an exam starts."""
@@ -237,6 +254,7 @@ class Shell:
 			return
 		if self.store:
 			self.store.clear()
+			self.tell_state_files()
 		self._reset()
 
 	def login(self):
@@ -339,6 +357,7 @@ class Shell:
 			elapsed = min(elapsed, self.exam.duration_minutes * 60)
 		self.store.add_history(self._history_entry(end, elapsed))
 		self.store.clear()
+		self.tell_state_files()
 		self._reset()
 
 	def choose_start(self):
@@ -350,6 +369,8 @@ class Shell:
 		(exam, mode, level), PRACTICE when practice is chosen in the first
 		menu, or None to quit.
 		"""
+		# What the last action could not keep, before the first menu.
+		self.tell_state_files()
 		steps = [
 			lambda chosen, first: self.choose_audience(first),
 			lambda chosen, first: self.choose_exam(chosen[0], first),
@@ -409,6 +430,7 @@ class Shell:
 		self.console.print()
 		if number != last:
 			settings.choose_language(codes[number - 1], self.settings_file)
+			self.tell_state_files()
 
 	def _testers(self):
 		"""The testers offered: all of them, even those this system cannot run (said when chosen)."""
@@ -596,6 +618,7 @@ class Shell:
 		testers_core.remember_project(tester, project, self.settings_file)
 		for line in display.tester_report(report, tester, project):
 			self.console.print(line)
+		self.tell_state_files()
 		self.console.print()
 
 	def _can_practise(self):
@@ -633,6 +656,7 @@ class Shell:
 		catalog, themes = self._catalog()
 		practice = PracticeShell(self.console, self.ask, self.workspace, rng=self.rng,
 			catalog=catalog, themes=themes, sleep=self.sleep, store=self.store)
+		practice.told = self.told
 		complete_with(PRACTICE_COMMANDS)
 		if practice.run(theme, first=False) is BACK:
 			complete_with(COMMANDS)
@@ -920,6 +944,7 @@ class Shell:
 			"source": self.exam.id if self.exam else "practice",
 			**({"cheat": True} if self.cheated else {}),
 		})
+		self.tell_state_files()
 
 	def _status(self, text):
 		"""The spinner shown while grading: rich shows it only in a real terminal.
@@ -946,6 +971,7 @@ class Shell:
 		if self.store:
 			self.store.add_history(self._history_entry(end, elapsed))
 			self.store.clear()
+			self.tell_state_files()
 		self.console.print(t("End of the exam. See you soon!"))
 
 	def _history_entry(self, end, elapsed):
@@ -980,6 +1006,7 @@ class Shell:
 				self.passed_levels, self.next_grademe_at, self.warned, self.cheated,
 				params=self.variant.params,
 			))
+			self.tell_state_files()
 
 	def _catalog(self):
 		"""Return the catalog and the themes, loading them the first time."""
