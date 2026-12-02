@@ -349,6 +349,23 @@ class TestInstall(TesterTestCase):
 		self.assertEqual((self.tmp / "copy.modified-20261202-103000" / "n").read_text(), "1")
 		self.assertEqual((self.tmp / "copy.modified-20261202-103000-2" / "n").read_text(), "2")
 
+	def test_what_a_clone_killed_on_its_way_left_is_removed_at_the_next_install(self):
+		"""Only what is older than any install could be: another 42pal may be installing right now."""
+		self.root.mkdir(parents=True)
+		old = time.time() - testers.STALE_CLONE_SECONDS - 60
+		left = []
+		for name in (".libfterator-k1ll3d00", ".pushterator-k1ll3d00"):
+			left.append(self.root / name)
+			left[-1].mkdir()
+			(left[-1] / "half").write_text("")
+			os.utime(left[-1], (old, old))
+		in_progress = self.root / ".libfterator-runn1ng0"
+		in_progress.mkdir()
+		self.install()
+		self.assertEqual([path for path in left if path.exists()], [])
+		self.assertTrue(in_progress.is_dir())
+
+
 	def test_an_error_of_git_that_is_not_utf8_is_no_crash(self):
 		"""git names the folder it could not clone as it is: a byte of latin-1 in it."""
 		url = os.fsdecode(os.fsencode(str(self.tmp)) + b"/caf\xe9")

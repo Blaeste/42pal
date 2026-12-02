@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -129,6 +130,11 @@ READY = "ready"
 # Seconds a clone may take, and a run of a tester.
 CLONE_TIMEOUT = 120
 RUN_TIMEOUT = 600
+# The folder of a clone (.<name>-XXXXXXXX) older than this is what a 42pal
+# killed on its way left: an install takes CLONE_TIMEOUT and a few seconds at
+# most, so it is never one in progress, even of another 42pal. Its age is
+# enough: no lock file, which the NFS homes of a campus may not honor.
+STALE_CLONE_SECONDS = 3600
 
 def find(name):
 	"""The tester called `name`, or None."""
@@ -201,6 +207,23 @@ def set_aside(path, when=None):
 	os.rename(path, target)
 	return target
 
+def _remove_stale_clones(folder):
+	"""Remove from `folder` the clones of any tester left by an install killed on its way (STALE_CLONE_SECONDS)."""
+	now = time.time()
+	prefixes = tuple(f".{tester.name}-" for tester in TESTERS)
+	try:
+		entries = list(Path(folder).iterdir())
+	except OSError:
+		return
+	for entry in entries:
+		try:
+			stale = entry.name.startswith(prefixes) and entry.is_dir() and not entry.is_symlink() \
+				and now - entry.stat().st_mtime > STALE_CLONE_SECONDS
+		except OSError:
+			continue
+		if stale:
+			shutil.rmtree(entry, ignore_errors=True)
+
 def install(tester, root=None, environ=None):
 	"""Clone the tag of the tester and check its commit; return (ok, why).
 
@@ -211,6 +234,7 @@ def install(tester, root=None, environ=None):
 	"""
 	path = folder(tester, root)
 	path.parent.mkdir(parents=True, exist_ok=True)
+	_remove_stale_clones(path.parent)
 	new = Path(tempfile.mkdtemp(prefix=f".{tester.name}-", dir=path.parent))
 	try:
 		url = source(tester, environ)
