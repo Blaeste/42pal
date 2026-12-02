@@ -22,6 +22,14 @@ REFERENCE_FILES = {"c": "ref.c", "python": "ref.py"}
 # Past this many combinations, check-catalog grades this many variants only.
 MAX_VARIANTS = 50
 
+# The real time a test of a reference solution may take, in seconds: for
+# check-catalog only, the grading of a student keeps DEFAULT_TIMEOUT (5 s).
+# check-catalog grades many variants at once, a process for each test, so on
+# a busy machine a test can wait seconds before it even runs. An endless
+# loop is still stopped by RLIMIT_CPU (about this limit + 1 s of computing,
+# see run_command), which counts only the time the program computes.
+CHECK_TIMEOUT = 20
+
 def variants_to_check(exo, max_variants=MAX_VARIANTS):
 	"""Return the variants of `exo` to grade: each combination once.
 
@@ -71,9 +79,9 @@ def check_variant(variant, ref):
 			if source.is_file():
 				shutil.copy(source, Path(rendu) / name)
 		if variant.exercise.language == "c":
-			runner = runner_for("c", DEFAULT_COMMAND + variant.defines)
+			runner = runner_for("c", DEFAULT_COMMAND + variant.defines, CHECK_TIMEOUT)
 		else:
-			runner = runner_for(variant.exercise.language)
+			runner = runner_for(variant.exercise.language, timeout=CHECK_TIMEOUT)
 		try:
 			return grade(variant, rendu, runner)
 		# The oracle or the generator of the exercise failed: said, so that the

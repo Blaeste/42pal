@@ -103,10 +103,10 @@ def selected_exercises(names):
 	"""The exercises the slow tests go through: all of them, or those of PAL42_EXERCISES.
 
 	On GitHub, PAL42_EXERCISES holds the exercises that changed (see
-	tools/ci_scope.py): "all", "none", or names separated by spaces. Unset,
-	as on a machine of a contributor: all of them.
+	tools/ci_scope.py): "all", "none", or names separated by spaces. Unset
+	or empty, as on a machine of a contributor: all of them.
 	"""
-	wanted = os.environ.get("PAL42_EXERCISES", "all").split()
-	if wanted == ["all"]:
+	wanted = os.environ.get("PAL42_EXERCISES", "").split()
+	if not wanted or wanted == ["all"]:
 		return list(names)
 	return [name for name in names if name in wanted]

@@ -173,6 +173,8 @@
 	"Measure a run of characters that belong to a set given as a string": "Mesurer une suite de caractères qui appartiennent à un ensemble donné sous forme de chaîne",
 	"Measure the start of a string free of some characters": "Mesurer le début d'une chaîne sans certains caractères",
 	"Memory leaks or errors (valgrind):": "Fuites ou erreurs de mémoire (valgrind) :",
+	"Memory not checked: the program was killed by {signal} under valgrind on test {number}": "Mémoire non vérifiée : le programme a été tué par {signal} sous valgrind au test {number}",
+	"Memory not checked: valgrind took more than {seconds} s on test {number}": "Mémoire non vérifiée : valgrind a pris plus de {seconds} s au test {number}",
 	"Merge many sorted lists": "Fusionner plusieurs listes triées",
 	"Merge two sorted lists in one pass": "Fusionner deux listes triées en un seul passage",
 	"Mirror letters in the alphabet": "Refléter les lettres dans l'alphabet",

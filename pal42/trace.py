@@ -129,3 +129,16 @@ def leak_trace(number, command, report):
 		"",
 		"Leaks KO",
 	]) + "\n"
+
+def memory_unchecked_warning(number, unchecked):
+	"""Return the warning of test `number`, whose memory valgrind could not check (checks.MemoryUnchecked).
+
+	Translated here, with its fields, unlike the warnings without any: the
+	t() of the front-ends finds no translation of a text already translated,
+	and leaves it as it is.
+	"""
+	if unchecked.timed_out:
+		return t("Memory not checked: valgrind took more than {seconds} s on test {number}",
+			seconds=f"{unchecked.timeout:g}", number=number)
+	return t("Memory not checked: the program was killed by {signal} under valgrind on test {number}",
+		signal=unchecked.signal, number=number)

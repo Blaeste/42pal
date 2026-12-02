@@ -61,6 +61,33 @@ class CRunner:
 				return CompileResult(False, output, None, objects if number == 1 else ())
 		return CompileResult(True, output, workdir / name, objects)
 
+	def objects_for_nm(self, objects):
+		"""The student's `objects` compiled again with -fno-builtin, for nm; `objects` if that fails.
+
+		gcc calls functions of its own choice in place of some, even in -O0:
+		puts for printf("x\\n") and printf("%s\\n", s), putchar for printf("c").
+		nm would find a puts the student never wrote. With -fno-builtin, an
+		object calls what its source calls. The flag stays out of the
+		compilation of the program: it would take away some errors of the
+		moulinette (a strlen of the student's own, declared otherwise). Each
+		object comes from the .c of its name, in its folder: compiled there
+		again, with the same command, into the folder no_builtin.
+		"""
+		built = []
+		for obj in objects:
+			folder = obj.parent / "no_builtin"
+			folder.mkdir(exist_ok=True)
+			step = [*self.command, "-fno-builtin", "-c", obj.with_suffix(".c").name,
+				"-o", str(Path(folder.name) / obj.name)]
+			try:
+				process = subprocess.run(step, cwd=obj.parent, capture_output=True)
+			except FileNotFoundError:
+				return objects
+			if process.returncode != 0:
+				return objects
+			built.append(folder / obj.name)
+		return tuple(built)
+
 	def run(self, program, test, max_output=MAX_OUTPUT):
 		"""Run the compiled `program` on `test`: its arguments and standard input.
 
