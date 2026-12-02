@@ -41,7 +41,8 @@ INTERFACE = ("pal42/cli/", "pal42/report.py", "pal42/progress.py", "pal42/sessio
 	"pal42/testers.py")
 
 # Tests that every exercise goes through, and what all the tests share.
-TESTS_FOR_ALL = ("tests/__init__.py", "tests/helpers.py", "tests/test_reference.py", "tests/test_smoke.py")
+TESTS_FOR_ALL = ("tests/__init__.py", "tests/helpers.py", "tests/test_reference.py", "tests/test_smoke.py",
+	"tests/test_whole_exams.py")
 
 def scope(files):
 	"""From the changed files: "all", "none", or the names of the changed exercises."""
