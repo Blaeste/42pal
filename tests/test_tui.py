@@ -18,6 +18,7 @@ from pal42.cli.tui import (
 	LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen,
 	capture_console,
 )
+from textual.widgets._toast import Toast
 from pal42.cli.workspace import Workspace
 from pal42.session import Session, SessionStore
 from tests.helpers import ECHO_OK
@@ -618,3 +619,22 @@ class TestProgressScreen(FullScreenTest):
 			self.assertIsInstance(app.screen, SessionScreen)
 			self.assertTrue(app.practice)
 			self.assertEqual(app.shell.theme, "find_word")
+
+def toasts(app):
+	"""The text of each notification shown: run_test(notifications=True) shows them."""
+	return [toast.render().plain for toast in app.screen.query(Toast)]
+
+class TestNotifications(FullScreenTest):
+	"""A notification shows its text as it is: an error of git, a path, a program's output can hold [...]."""
+
+	@screen_test
+	async def test_brackets_are_shown_not_read_as_markup(self):
+		app = self.exam_app()
+		async with app.run_test(size=(100, 40), notifications=True) as pilot:
+			await pilot.pause()
+			app.notify("The download failed: [bold] fatal: bad ref [/x]", severity="error")
+			app.run_quietly(lambda: app.shell.console.print("[link] [/x] from a program", markup=False))
+			await pilot.pause()
+			shown = "\n".join(toasts(app))
+			self.assertIn("The download failed: [bold] fatal: bad ref [/x]", shown)
+			self.assertIn("[link] [/x] from a program", shown)

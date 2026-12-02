@@ -1071,6 +1071,15 @@ class Pal42App(App):
 		else:
 			self.exam_flow()
 
+	def notify(self, message, *, markup=False, **options):
+		"""A notification, its text shown as it is by default.
+
+		Its text often comes from outside (an error of git, a path, what a
+		program printed): read as markup, [...] in it would be lost, or end
+		42pal (MarkupError).
+		"""
+		super().notify(message, markup=markup, **options)
+
 	def copy_to_clipboard(self, text):
 		"""Copy `text`: through the terminal, and with a clipboard program if there is one."""
 		super().copy_to_clipboard(text)
