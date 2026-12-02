@@ -7,6 +7,13 @@ two commits. The workflow gives it to the tests in PAL42_EXERCISES: the
 tests that go through every exercise (compiling each ref.c, check-catalog)
 then only go through those. The other tests always run.
 
+A push to main, or a run started by hand on main, checks everything: "all",
+whatever changed. Once green, its commit goes to the installs (the branch
+stable), so it must pass every test, not only those of what changed since
+the push before: that one may have failed, leaving an exercise broken that
+this push does not touch. GitHub tells the event and the branch in
+GITHUB_EVENT_NAME and GITHUB_REF.
+
 - the docs (README, docs/, LICENSE, the issue templates) change nothing to
   check: "none" (the workflow is not even started for them alone);
 - files of exercises: those exercises only;
@@ -20,6 +27,7 @@ then only go through those. The other tests always run.
 With no base commit (a new branch), or when git cannot tell: "all".
 """
 
+import os
 import subprocess
 import sys
 
@@ -53,9 +61,14 @@ def scope(files):
 		return "all"
 	return " ".join(sorted(names)) or "none"
 
-def main(args):
+def checks_everything(environ):
+	"""Whether this run of GitHub checks every exercise: a push to main, or a run started by hand on it."""
+	return (environ.get("GITHUB_REF") == "refs/heads/main"
+		and environ.get("GITHUB_EVENT_NAME") in ("push", "workflow_dispatch"))
+
+def main(args, environ=os.environ):
 	base, head = (args + ["", ""])[:2]
-	if not base or set(base) == {"0"}:
+	if checks_everything(environ) or not base or set(base) == {"0"}:
 		print("all")
 		return 0
 	try:

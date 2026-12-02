@@ -1,9 +1,11 @@
 # The tests at each push and pull request, on the oldest Python 42pal
-# supports and a recent one. Only what changed is checked, with what it can
-# break (tools/ci_scope.py): a change to the docs alone starts nothing, a
-# change to some exercises checks those exercises, and a change to the core
-# checks every exercise. Pushing a tag starts nothing: its commit was
-# tested when it was pushed to a branch.
+# supports and a recent one. On a pull request or a branch other than main,
+# only what changed is checked, with what it can break (tools/ci_scope.py):
+# a change to the docs alone starts nothing, a change to some exercises
+# checks those exercises, and a change to the core checks every exercise.
+# A push to main checks every exercise: a push that failed before it may
+# have left an exercise broken that this one does not touch. Pushing a tag
+# starts nothing: its commit was tested when it was pushed to a branch.
 name: tests
 
 on:
@@ -16,6 +18,8 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-22.04
+    # A full run takes about 8 minutes: more is a test stuck.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -31,6 +35,7 @@ jobs:
       - name: what changed
         id: scope
         run: |
+          # On main, ci_scope.py says "all" (it reads GITHUB_EVENT_NAME and GITHUB_REF).
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
           scope="$(python tools/ci_scope.py "$base" "${{ github.sha }}")"
           echo "Exercises checked: $scope"
