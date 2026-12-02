@@ -39,9 +39,18 @@ from pal42.themes import Theme, load_themes
 from pal42.update import Update
 from pal42.variant import Variant, draw
 from rich.console import Console
-from tests.helpers import ECHO, ECHO_OK, echo_oracle, echo_tests, make_exercise
+from tests.helpers import ECHO, ECHO_OK, SuitePython, echo_oracle, echo_tests, make_exercise
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# ./42pal runs the python3 first in PATH: the one of the tests (tests/helpers.py).
+SUITE_PYTHON = SuitePython()
+
+def setUpModule():
+	SUITE_PYTHON.start()
+
+def tearDownModule():
+	SUITE_PYTHON.stop()
 
 # Made-up themes and catalog: one exercise, playable at rank02 levels 2 and 3.
 THEMES = {"char_sets": Theme("char_sets", "Compare characters", {"rank02": (2, 3)})}
@@ -490,7 +499,7 @@ class TestLauncher(unittest.TestCase):
 			result = subprocess.run(
 				[str(ROOT / "42pal")], input="\npw\n2\n1\n\n\nstatus\nfinish\n",
 				capture_output=True, text=True, timeout=30,
-				env=dict(os.environ, HOME=home),
+				env=SUITE_PYTHON.environ(HOME=home),
 				# A new session has no terminal: nothing can wait on the keyboard.
 				start_new_session=True,
 			)
@@ -515,7 +524,8 @@ class TestLauncher(unittest.TestCase):
 
 	def test_the_hard_option_is_gone(self):
 		"""The mode is chosen in the menu now: --hard is refused."""
-		result = subprocess.run([str(ROOT / "42pal"), "--hard"], capture_output=True, text=True)
+		result = subprocess.run([str(ROOT / "42pal"), "--hard"], capture_output=True, text=True,
+			env=SUITE_PYTHON.environ())
 		self.assertEqual(result.returncode, 2)
 
 @unittest.skipUnless(hasattr(os, "fork"), "needs a pseudo-terminal (Linux, macOS)")
@@ -540,9 +550,8 @@ class TestRealTerminal(unittest.TestCase):
 			errors = Path(home) / "stderr"
 			pid, fd = pty.fork()
 			if pid == 0:
-				os.environ["HOME"] = home
 				os.dup2(os.open(errors, os.O_WRONLY | os.O_CREAT, 0o600), 2)
-				os.execv(str(ROOT / "42pal"), ["42pal"])
+				os.execve(str(ROOT / "42pal"), ["42pal"], SUITE_PYTHON.environ(HOME=home))
 			screen, code = b"", None
 			try:
 				deadline = time.monotonic() + 15
@@ -582,8 +591,7 @@ def run_in_terminal(home, steps, timeout=15):
 	if pid == 0:
 		# The child: becomes ./42pal --plain (the text interface, line by
 		# line), with HOME set to the temporary folder.
-		os.environ["HOME"] = home
-		os.execv(str(ROOT / "42pal"), ["42pal", "--plain"])
+		os.execve(str(ROOT / "42pal"), ["42pal", "--plain"], SUITE_PYTHON.environ(HOME=home))
 	screen = b""
 	deadline = time.monotonic() + timeout
 

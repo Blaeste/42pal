@@ -27,10 +27,20 @@ import unittest
 from pathlib import Path
 
 from pal42.runners import base
+from tests.helpers import SuitePython
 from tests.signal_driver import VISUALIZER_SHOWN
 from tests.test_runner_c import gone_within, stop_if_alive
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# ./42pal runs the python3 first in PATH: the one of the tests (tests/helpers.py).
+SUITE_PYTHON = SuitePython()
+
+def setUpModule():
+	SUITE_PYTHON.start()
+
+def tearDownModule():
+	SUITE_PYTHON.stop()
 
 def default_signals():
 	"""The signals as a new terminal gives them: the tests may run with some ignored (in the background, nohup)."""
@@ -52,10 +62,9 @@ class PseudoTerminalTest(unittest.TestCase):
 		self.pid, self.fd = pty.fork()
 		if self.pid == 0:
 			default_signals()
-			os.environ.update(HOME=str(self.folder), PAL42_NO_UPDATE="1")
 			if cwd:
 				os.chdir(cwd)
-			os.execv(path, argv)
+			os.execve(path, argv, SUITE_PYTHON.environ(HOME=str(self.folder), PAL42_NO_UPDATE="1"))
 		self.addCleanup(stop_if_alive, self.pid)
 
 	def read_screen(self, wait=0.05):
