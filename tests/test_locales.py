@@ -4,9 +4,11 @@ The last test runs check on every catalog of pal42/locales: a text added
 to the code without its translation fails here.
 """
 
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from runpy import run_path
 
@@ -81,12 +83,21 @@ class TestLocalesTool(unittest.TestCase):
 		TOOL["new"]("pt", "Português", ["Practice"], self.locales)
 		self.assertEqual(i18n.languages(self.locales)["pt"], "Português")
 
+	def check(self):
+		"""main(["check", "fr"]): its exit code, and what it prints (kept out of the output of the tests)."""
+		with redirect_stdout(io.StringIO()) as out:
+			code = TOOL["main"](["check", "fr"], code=self.code, locales=self.locales)
+		return code, out.getvalue()
+
 	def test_main_check_gives_exit_code_1_when_something_is_missing(self):
 		self.write("fr", {"_name": "Français"})
-		self.assertEqual(TOOL["main"](["check", "fr"], code=self.code, locales=self.locales), 1)
+		code, out = self.check()
+		self.assertEqual(code, 1)
+		self.assertEqual(out.splitlines()[0], "fr: 3 problems")
+		self.assertIn("missing  'Practice'", out)
 		self.write("fr", {"_name": "Français", "Practice": "a", "Level {level} of {count}": "b {level} {count}",
 			"int main(void) { return (0); }": "c"})
-		self.assertEqual(TOOL["main"](["check", "fr"], code=self.code, locales=self.locales), 0)
+		self.assertEqual(self.check(), (0, "fr: complete\n"))
 
 class TestTheCatalogsOf42pal(unittest.TestCase):
 	"""Every catalog of pal42/locales has every text of the code, with the right fields."""
