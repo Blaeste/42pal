@@ -286,6 +286,26 @@ class TestUpdateScreen(FullScreenTest):
 		self.assertIs(app.return_value, RESTART)
 
 	@screen_test
+	async def test_the_update_is_said_in_the_language_of_42pal(self):
+		"""Updating… is translated like the rest: in French while the pull runs (here, then fails)."""
+		from pal42 import i18n
+		from pal42.update import Update
+		from tests.test_cli import FakeCheck
+		self.addCleanup(i18n.set_language, "en")
+		i18n.set_language("fr")
+		app = self.exam_app()
+		app.update_check = FakeCheck(Update(3, ("feat: add a",)))
+		app.updater = lambda: (False, "no network")
+		async with app.run_test(size=(100, 40), notifications=True) as pilot:
+			await self.login(pilot)
+			await pilot.press("enter")
+			for _ in range(100):
+				await pilot.pause(0.05)
+				if len(toasts(app)) >= 2:
+					break
+			self.assertIn("Mise à jour…", toasts(app))
+
+	@screen_test
 	async def test_not_now_goes_to_the_menus(self):
 		from pal42.update import Update
 		from tests.test_cli import FakeCheck
@@ -673,6 +693,9 @@ class TestStateFilesSaid(FullScreenTest):
 				shown = " ".join(" ".join(toasts(app)).split())
 				self.assertEqual(shown.count("settings.json could not be read: it is kept as"), 1)
 				self.assertIn(moved.name, shown)
+				# A warning, like the yellow ! of the text shell.
+				[toast] = [toast for toast in app.screen.query(Toast) if "settings.json" in toast.render().plain]
+				self.assertTrue(toast.has_class("-warning"))
 
 class TestExitCode(unittest.TestCase):
 	"""A crash of textual gives an exit code that says so; the terminal is given back as before."""

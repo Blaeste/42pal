@@ -20,7 +20,8 @@ GITHUB_EVENT_NAME and GITHUB_REF.
 - the other tests, and the interface (pal42/cli/ but check.py, the report,
   the progress, the session, the updates, the cheat menu, the languages,
   the testers of projects):
-  nothing more to check, they grade no exercise (their own tests run anyway);
+  nothing more to check, they grade no exercise (their own tests run anyway,
+  and tests/test_whole_exams.py still plays the shortest exam through the shell);
 - anything else (pal42/, themes.json, exams/, the launcher, vendor/, the
   workflow, the helpers of the tests...) can change every exercise: "all".
 
@@ -41,7 +42,8 @@ INTERFACE = ("pal42/cli/", "pal42/report.py", "pal42/progress.py", "pal42/sessio
 	"pal42/testers.py")
 
 # Tests that every exercise goes through, and what all the tests share.
-TESTS_FOR_ALL = ("tests/__init__.py", "tests/helpers.py", "tests/test_reference.py", "tests/test_smoke.py")
+TESTS_FOR_ALL = ("tests/__init__.py", "tests/helpers.py", "tests/test_reference.py", "tests/test_smoke.py",
+	"tests/test_whole_exams.py")
 
 def scope(files):
 	"""From the changed files: "all", "none", or the names of the changed exercises."""

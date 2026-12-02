@@ -26,7 +26,8 @@ class TestScope(unittest.TestCase):
 
 	def test_the_core_or_the_catalog_files_check_everything(self):
 		for changed in ("pal42/grader.py", "themes.json", "exams/rank02.json", "42pal", ".github/workflows/tests.yml",
-				"tests/helpers.py", "tests/test_reference.py", "vendor/rich/text.py", "tools/ci_scope.py"):
+				"tests/helpers.py", "tests/test_reference.py", "tests/test_whole_exams.py", "vendor/rich/text.py",
+				"tools/ci_scope.py"):
 			with self.subTest(changed):
 				self.assertEqual(SCOPE(["exercises/c/word_each/ref.c", changed]), "all")
 

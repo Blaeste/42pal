@@ -259,10 +259,10 @@ def cannot_resume(variant_id):
 	return ("[yellow]" + t("Your last exam cannot be resumed: its subject {subject} is gone.",
 		subject=escape(variant_id)) + "[/]")
 
-# What is not kept when a state file of ~/.42pal cannot be written, by its name.
+# What is not kept when a state file of ~/.42pal cannot be written, by its name
+# (history.json: see file_not_written).
 NOT_WRITTEN = {
 	"session.json": N_("{file} cannot be written: if 42pal stops now, this exam cannot be resumed where it is."),
-	"history.json": N_("{file} cannot be written: the exam is not in your history yet; 42pal tries again at the next launch."),
 	"grades.json": N_("{file} cannot be written: the grademe are not kept in your progress."),
 	"settings.json": N_("{file} cannot be written: the settings chosen are not kept."),
 }
@@ -275,10 +275,22 @@ def file_set_aside(moved):
 		file=short_path(broken), moved=short_path(moved))
 	return f"[yellow]! {escape(text)}[/]"
 
-def file_not_written(path):
-	"""Say that the state file `path` could not be written, and what is not kept because of it."""
-	message = NOT_WRITTEN.get(Path(path).name, N_("{file} cannot be written: what it keeps is not saved."))
-	return f"[yellow]! {escape(t(message, file=short_path(path)))}[/]"
+def file_not_written(path, waiting=None):
+	"""Say that the state file `path` could not be written, and what is not kept because of it.
+
+	history.json: the ends of exams wait in `waiting` (pending.json), or
+	were lost when it is None (it could not be written either).
+	"""
+	path = Path(path)
+	if path.name == "history.json" and waiting is not None:
+		text = t("{file} cannot be written: the ends of exams wait in {pending}, "
+			"written in your history as soon as it can be.", file=short_path(path), pending=short_path(waiting))
+	elif path.name == "history.json":
+		text = t("{file} cannot be written: the end of this exam could not be kept.", file=short_path(path))
+	else:
+		message = NOT_WRITTEN.get(path.name, N_("{file} cannot be written: what it keeps is not saved."))
+		text = t(message, file=short_path(path))
+	return f"[yellow]! {escape(text)}[/]"
 
 def practice_panel(theme, variant, subject, rendu):
 	"""The panel shown when a practice subject is given."""

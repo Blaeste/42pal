@@ -3,6 +3,7 @@
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import contextlib
 import errno
 import getpass
 import json
@@ -18,7 +19,7 @@ import io
 import tempfile
 import threading
 import unittest
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from random import Random
 from unittest import mock
@@ -39,9 +40,18 @@ from pal42.themes import Theme, load_themes
 from pal42.update import Update
 from pal42.variant import Variant, draw
 from rich.console import Console
-from tests.helpers import ECHO, ECHO_OK, echo_oracle, echo_tests, make_exercise
+from tests.helpers import ECHO, ECHO_OK, SuitePython, echo_oracle, echo_tests, make_exercise
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# ./42pal runs the python3 first in PATH: the one of the tests (tests/helpers.py).
+SUITE_PYTHON = SuitePython()
+
+def setUpModule():
+	SUITE_PYTHON.start()
+
+def tearDownModule():
+	SUITE_PYTHON.stop()
 
 # Made-up themes and catalog: one exercise, playable at rank02 levels 2 and 3.
 THEMES = {"char_sets": Theme("char_sets", "Compare characters", {"rank02": (2, 3)})}
@@ -490,7 +500,7 @@ class TestLauncher(unittest.TestCase):
 			result = subprocess.run(
 				[str(ROOT / "42pal")], input="\npw\n2\n1\n\n\nstatus\nfinish\n",
 				capture_output=True, text=True, timeout=30,
-				env=dict(os.environ, HOME=home),
+				env=SUITE_PYTHON.environ(HOME=home),
 				# A new session has no terminal: nothing can wait on the keyboard.
 				start_new_session=True,
 			)
@@ -515,7 +525,8 @@ class TestLauncher(unittest.TestCase):
 
 	def test_the_hard_option_is_gone(self):
 		"""The mode is chosen in the menu now: --hard is refused."""
-		result = subprocess.run([str(ROOT / "42pal"), "--hard"], capture_output=True, text=True)
+		result = subprocess.run([str(ROOT / "42pal"), "--hard"], capture_output=True, text=True,
+			env=SUITE_PYTHON.environ())
 		self.assertEqual(result.returncode, 2)
 
 @unittest.skipUnless(hasattr(os, "fork"), "needs a pseudo-terminal (Linux, macOS)")
@@ -540,9 +551,8 @@ class TestRealTerminal(unittest.TestCase):
 			errors = Path(home) / "stderr"
 			pid, fd = pty.fork()
 			if pid == 0:
-				os.environ["HOME"] = home
 				os.dup2(os.open(errors, os.O_WRONLY | os.O_CREAT, 0o600), 2)
-				os.execv(str(ROOT / "42pal"), ["42pal"])
+				os.execve(str(ROOT / "42pal"), ["42pal"], SUITE_PYTHON.environ(HOME=home))
 			screen, code = b"", None
 			try:
 				deadline = time.monotonic() + 15
@@ -582,8 +592,7 @@ def run_in_terminal(home, steps, timeout=15):
 	if pid == 0:
 		# The child: becomes ./42pal --plain (the text interface, line by
 		# line), with HOME set to the temporary folder.
-		os.environ["HOME"] = home
-		os.execv(str(ROOT / "42pal"), ["42pal", "--plain"])
+		os.execve(str(ROOT / "42pal"), ["42pal", "--plain"], SUITE_PYTHON.environ(HOME=home))
 	screen = b""
 	deadline = time.monotonic() + timeout
 
@@ -1295,20 +1304,27 @@ class TestFinishedExam(unittest.TestCase):
 			write_atomic(path, text)
 		return mock.patch("pal42.session.write_atomic", side_effect=write)
 
-	def test_an_end_the_history_could_not_keep_is_written_at_the_next_launch(self):
-		"""session.json is kept with the end of the exam, never offered again; the next launch writes the end."""
+	def waiting(self):
+		"""The ends waiting in pending.json for the history."""
+		if not self.store.pending_file.exists():
+			return []
+		return json.loads(self.store.pending_file.read_text(encoding="utf-8"))
+
+	def test_an_end_the_history_could_not_keep_waits_for_the_next_launch(self):
+		"""The end waits in pending.json, session.json is removed; the next launch writes the end, offers nothing."""
 		shell = self.finish(self.history_fails())
 		self.assertEqual(self.store.history(), [])
-		self.assertEqual(self.store.load().ended["end"], "finish")
-		self.assertIn("history.json cannot be written: the exam is not in your history yet; "
-			"42pal tries again at the next launch.", " ".join(output(shell).split()))
-		# The next launch writes the end in the history, and offers nothing.
+		self.assertEqual([end["end"] for end in self.waiting()], ["finish"])
+		self.assertFalse(self.store.session_file.exists())
+		self.assertIn(f"history.json cannot be written: the ends of exams wait in {self.store.pending_file.as_posix()}, "
+			"written in your history as soon as it can be.", " ".join(output(shell).split()))
 		self.assertFalse(self.shell().restore_saved())
 		self.assertNotOfferedAgain()
+		self.assertFalse(self.store.pending_file.exists())
 
-	def test_an_end_kept_that_reached_the_history_meanwhile_is_not_kept_twice(self):
+	def test_an_end_waiting_that_reached_the_history_meanwhile_is_not_kept_twice(self):
 		self.finish(self.history_fails())
-		self.store.add_history(self.store.load().ended)
+		self.store.history_file.write_text(json.dumps(self.waiting()), encoding="utf-8")
 		self.assertNotOfferedAgain()
 
 	def test_an_exam_abandoned_is_kept_the_same_way(self):
@@ -1318,15 +1334,54 @@ class TestFinishedExam(unittest.TestCase):
 		self.assertTrue(shell.restore_saved())
 		with self.history_fails():
 			shell.abandon_saved()
-		self.assertEqual(self.store.load().ended["end"], "abandoned")
+		self.assertEqual([end["end"] for end in self.waiting()], ["abandoned"])
+		self.assertFalse(self.store.session_file.exists())
 		self.assertFalse(self.shell().restore_saved())
 		self.assertEqual([entry["end"] for entry in self.store.history()], ["abandoned"])
+
+	@unittest.skipIf(os.geteuid() == 0, "root reads a file even without the permission")
+	def test_the_end_of_an_exam_survives_the_next_exam(self):
+		"""history.json unreadable: exam 1 ends; at the next launch it still is, and exam 2 starts and saves.
+
+		The end of exam 1 was in session.json, written over by the first save of exam 2: it waits apart now.
+		"""
+		self.store.folder.mkdir(parents=True)
+		self.store.history_file.write_text("[]", encoding="utf-8")
+		self.store.history_file.chmod(0)
+		self.addCleanup(self.store.history_file.chmod, 0o600)
+		self.finish(contextlib.nullcontext())
+		self.clock.now += 3600
+		second = self.shell()
+		self.assertFalse(second.restore_saved())
+		second.start(self.exam, 1)
+		self.store.history_file.chmod(0o600)
+		third = self.shell()
+		# Exam 2 is resumed; the end of exam 1 went to the history at this launch.
+		self.assertTrue(third.restore_saved())
+		self.assertEqual([(entry["started_at"], entry["end"]) for entry in self.store.history()], [(1000.0, "finish")])
+		third.handle("finish")
+		self.assertEqual([entry["started_at"] for entry in self.store.history()], [1000.0, 5200.0])
+		self.assertEqual(self.waiting(), [])
+
+	def test_a_session_json_with_its_end_inside_goes_the_same_way(self):
+		"""Kept so by the 42pal of 2026-12-02: its end waits, or goes to the history; never resumed."""
+		self.shell().start(self.exam, 1)
+		session = self.store.load()
+		end = {"exam": "rank02", "started_at": session.started_at, "end": "finish"}
+		self.store.save(replace(session, ended=end))
+		with self.history_fails():
+			self.assertFalse(self.shell().restore_saved())
+		self.assertEqual(self.waiting(), [end])
 		self.assertFalse(self.store.session_file.exists())
+		self.assertFalse(self.shell().restore_saved())
+		self.assertEqual(self.store.history(), [end])
 
 	def test_a_full_disk_at_the_end_never_removes_the_exam(self):
-		"""Nothing can be written: session.json stays as last saved, and the exam can still be resumed."""
-		self.finish(mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")))
+		"""Nothing can be written: session.json stays as last saved, the exam can still be resumed, and it is said."""
+		shell = self.finish(mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")))
 		self.assertEqual(self.store.history(), [])
+		self.assertIn("history.json cannot be written: the end of this exam could not be kept.",
+			" ".join(output(shell).split()))
 		self.assertTrue(self.shell().restore_saved())
 
 	def test_an_old_history_without_starts_still_offers_the_exam(self):
