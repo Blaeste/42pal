@@ -32,7 +32,7 @@ from pal42.retry import RetryPolicy
 from pal42.runners import runner_for
 from pal42.progress import exam_rows, summary, weak_themes
 from pal42.report import full_report
-from pal42.session import STATE_DIR, Session, SessionStore
+from pal42.session import LOST, STATE_DIR, Session, SessionStore
 from pal42.themes import load_themes
 from pal42.update import apply_update, restart
 
@@ -153,11 +153,16 @@ class Shell:
 		store = self.store
 		moved = [*(store.moved_aside if store else ()), *settings.moved_aside]
 		skipped = [*(store.skipped if store else ()), *settings.skipped]
-		for paths, message in ((moved, display.file_set_aside), (skipped, display.file_not_written)):
-			for path in map(Path, paths):
-				if path not in self.told:
-					self.told.add(path)
-					self.console.print(message(path))
+		# The ends the history could not take wait in pending.json, unless it could not be written either.
+		waiting = store.pending_file if store and store.pending_file not in store.skipped else None
+		for path in map(Path, moved):
+			if path not in self.told:
+				self.told.add(path)
+				self.console.print(display.file_set_aside(path))
+		for path in map(Path, skipped):
+			if path not in self.told:
+				self.told.add(path)
+				self.console.print(display.file_not_written(path, waiting))
 
 	def _reset(self):
 		"""No exam in progress: the state before an exam starts."""
@@ -307,15 +312,18 @@ class Shell:
 		The subject comes back with the values saved with it, even if an
 		update changed what its seed draws. A session.json of no known mode
 		is broken, and one of an exam over is never resumed: its end goes to
-		the history (if it is not there yet), and the file is removed.
+		the history (if it is not there yet), and the file is removed. The
+		ends waiting for the history (pending.json) are written first.
 		"""
+		if self.store:
+			self.store.write_waiting()
 		session = self.store.load() if self.store else None
 		if session is None:
 			return False
 		if session.ended is not None and not self.store.finished(session):
-			# Over, but the history could not be written at its end: now, if
-			# it can be; else it is kept for the next launch.
-			if not self.store.add_history(session.ended):
+			# Over (kept so by the 42pal of 2026-12-02): its end goes the way
+			# of the others; session.json stays only if it can go nowhere.
+			if self.store.add_history(session.ended) == LOST:
 				return False
 		if session.ended is not None or self.store.finished(session):
 			# Over and in the history: its session.json could not be removed
@@ -366,15 +374,13 @@ class Shell:
 	def _keep_end(self, end, elapsed):
 		"""Keep the exam in the history as `end`, then remove its session.json.
 
-		When the history cannot be written (a full disk, unreadable for a
-		while), session.json is kept, the end in it: the next launch writes
-		it (restore_saved), and never resumes the exam. The student is told.
+		When the history cannot be written (unreadable for a while...), the
+		end waits in pending.json, written at the next launch. When nothing
+		can be written (a full disk), session.json stays as last saved: the
+		exam can be resumed. The student is told either way.
 		"""
-		entry = self._history_entry(end, elapsed)
-		if self.store.add_history(entry):
+		if self.store.add_history(self._history_entry(end, elapsed)) != LOST:
 			self.store.clear()
-		else:
-			self._save(ended=entry)
 		self.tell_state_files()
 
 	def choose_start(self):
@@ -1011,19 +1017,18 @@ class Shell:
 			**({"cheat": True} if self.cheated else {}),
 		}
 
-	def _save(self, ended=None):
+	def _save(self):
 		"""Save the exam in progress, to resume it if the terminal is closed.
 
 		A save that fails (a full disk...) never stops the exam: the last
-		good one stays, and store.skipped lists the file. ended: the history
-		entry of the exam, over, that the history could not keep.
+		good one stays, and store.skipped lists the file.
 		"""
 		if self.store and self.variant:
 			self.store.save(Session(
 				self.exam.id, self.level, self.variant.id, self.started_at,
 				self.mode, self.attempts, self.oks, self.failures,
 				self.passed_levels, self.next_grademe_at, self.warned, self.cheated,
-				params=self.variant.params, ended=ended,
+				params=self.variant.params,
 			))
 			self.tell_state_files()
 

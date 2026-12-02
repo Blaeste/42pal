@@ -3,6 +3,7 @@
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import contextlib
 import errno
 import getpass
 import json
@@ -18,7 +19,7 @@ import io
 import tempfile
 import threading
 import unittest
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from random import Random
 from unittest import mock
@@ -1303,20 +1304,27 @@ class TestFinishedExam(unittest.TestCase):
 			write_atomic(path, text)
 		return mock.patch("pal42.session.write_atomic", side_effect=write)
 
-	def test_an_end_the_history_could_not_keep_is_written_at_the_next_launch(self):
-		"""session.json is kept with the end of the exam, never offered again; the next launch writes the end."""
+	def waiting(self):
+		"""The ends waiting in pending.json for the history."""
+		if not self.store.pending_file.exists():
+			return []
+		return json.loads(self.store.pending_file.read_text(encoding="utf-8"))
+
+	def test_an_end_the_history_could_not_keep_waits_for_the_next_launch(self):
+		"""The end waits in pending.json, session.json is removed; the next launch writes the end, offers nothing."""
 		shell = self.finish(self.history_fails())
 		self.assertEqual(self.store.history(), [])
-		self.assertEqual(self.store.load().ended["end"], "finish")
-		self.assertIn("history.json cannot be written: the exam is not in your history yet; "
-			"42pal tries again at the next launch.", " ".join(output(shell).split()))
-		# The next launch writes the end in the history, and offers nothing.
+		self.assertEqual([end["end"] for end in self.waiting()], ["finish"])
+		self.assertFalse(self.store.session_file.exists())
+		self.assertIn(f"history.json cannot be written: the ends of exams wait in {self.store.pending_file.as_posix()}, "
+			"written in your history as soon as it can be.", " ".join(output(shell).split()))
 		self.assertFalse(self.shell().restore_saved())
 		self.assertNotOfferedAgain()
+		self.assertFalse(self.store.pending_file.exists())
 
-	def test_an_end_kept_that_reached_the_history_meanwhile_is_not_kept_twice(self):
+	def test_an_end_waiting_that_reached_the_history_meanwhile_is_not_kept_twice(self):
 		self.finish(self.history_fails())
-		self.store.add_history(self.store.load().ended)
+		self.store.history_file.write_text(json.dumps(self.waiting()), encoding="utf-8")
 		self.assertNotOfferedAgain()
 
 	def test_an_exam_abandoned_is_kept_the_same_way(self):
@@ -1326,15 +1334,54 @@ class TestFinishedExam(unittest.TestCase):
 		self.assertTrue(shell.restore_saved())
 		with self.history_fails():
 			shell.abandon_saved()
-		self.assertEqual(self.store.load().ended["end"], "abandoned")
+		self.assertEqual([end["end"] for end in self.waiting()], ["abandoned"])
+		self.assertFalse(self.store.session_file.exists())
 		self.assertFalse(self.shell().restore_saved())
 		self.assertEqual([entry["end"] for entry in self.store.history()], ["abandoned"])
+
+	@unittest.skipIf(os.geteuid() == 0, "root reads a file even without the permission")
+	def test_the_end_of_an_exam_survives_the_next_exam(self):
+		"""history.json unreadable: exam 1 ends; at the next launch it still is, and exam 2 starts and saves.
+
+		The end of exam 1 was in session.json, written over by the first save of exam 2: it waits apart now.
+		"""
+		self.store.folder.mkdir(parents=True)
+		self.store.history_file.write_text("[]", encoding="utf-8")
+		self.store.history_file.chmod(0)
+		self.addCleanup(self.store.history_file.chmod, 0o600)
+		self.finish(contextlib.nullcontext())
+		self.clock.now += 3600
+		second = self.shell()
+		self.assertFalse(second.restore_saved())
+		second.start(self.exam, 1)
+		self.store.history_file.chmod(0o600)
+		third = self.shell()
+		# Exam 2 is resumed; the end of exam 1 went to the history at this launch.
+		self.assertTrue(third.restore_saved())
+		self.assertEqual([(entry["started_at"], entry["end"]) for entry in self.store.history()], [(1000.0, "finish")])
+		third.handle("finish")
+		self.assertEqual([entry["started_at"] for entry in self.store.history()], [1000.0, 5200.0])
+		self.assertEqual(self.waiting(), [])
+
+	def test_a_session_json_with_its_end_inside_goes_the_same_way(self):
+		"""Kept so by the 42pal of 2026-12-02: its end waits, or goes to the history; never resumed."""
+		self.shell().start(self.exam, 1)
+		session = self.store.load()
+		end = {"exam": "rank02", "started_at": session.started_at, "end": "finish"}
+		self.store.save(replace(session, ended=end))
+		with self.history_fails():
+			self.assertFalse(self.shell().restore_saved())
+		self.assertEqual(self.waiting(), [end])
 		self.assertFalse(self.store.session_file.exists())
+		self.assertFalse(self.shell().restore_saved())
+		self.assertEqual(self.store.history(), [end])
 
 	def test_a_full_disk_at_the_end_never_removes_the_exam(self):
-		"""Nothing can be written: session.json stays as last saved, and the exam can still be resumed."""
-		self.finish(mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")))
+		"""Nothing can be written: session.json stays as last saved, the exam can still be resumed, and it is said."""
+		shell = self.finish(mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")))
 		self.assertEqual(self.store.history(), [])
+		self.assertIn("history.json cannot be written: the end of this exam could not be kept.",
+			" ".join(output(shell).split()))
 		self.assertTrue(self.shell().restore_saved())
 
 	def test_an_old_history_without_starts_still_offers_the_exam(self):
