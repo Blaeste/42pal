@@ -154,8 +154,9 @@ def _git(args, environ=None, timeout=CLONE_TIMEOUT):
 	if program is None:
 		return False, t("git is missing: install it to download the testers.")
 	try:
-		result = subprocess.run([program, *args], capture_output=True, text=True, timeout=timeout, env=env,
-			stdin=subprocess.DEVNULL)
+		# errors="replace": git says the paths and the urls as they are, maybe not in UTF-8.
+		result = subprocess.run([program, *args], capture_output=True, encoding="utf-8", errors="replace",
+			timeout=timeout, env=env, stdin=subprocess.DEVNULL)
 	except subprocess.TimeoutExpired:
 		return False, t("git took more than {seconds} s.", seconds=timeout)
 	except OSError as error:
@@ -187,7 +188,8 @@ def install(tester, root=None, environ=None):
 		url = source(tester, environ)
 		ok, output = _git(["clone", "--quiet", "--depth", "1", "--branch", tester.tag, url, str(new)], environ)
 		if not ok:
-			return False, t("{tester} {tag} not found at {url}: {why}", tester=tester.name, tag=tester.tag, url=url,
+			return False, t("{tester} {tag} not found at {url}: {why}", tester=tester.name, tag=tester.tag,
+				url=_printable(url),
 				why=output.splitlines()[-1] if output else t("git clone failed."))
 		commit = _commit(new)
 		if commit != tester.commit:

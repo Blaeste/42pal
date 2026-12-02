@@ -309,6 +309,15 @@ class TestInstall(TesterTestCase):
 		self.assertFalse(ok)
 		self.assertEqual(testers.state(self.tester, self.root), testers.READY)
 
+	def test_an_error_of_git_that_is_not_utf8_is_no_crash(self):
+		"""git names the folder it could not clone as it is: a byte of latin-1 in it."""
+		url = os.fsdecode(os.fsencode(str(self.tmp)) + b"/caf\xe9")
+		ok, why = testers.install(replace(self.tester, url=url), self.root, environ={})
+		self.assertFalse(ok)
+		self.assertIn("caf\ufffd", why)
+		# The url said in it can be written too.
+		why.encode("utf-8")
+
 	def test_the_local_repository_given_instead(self):
 		tester = replace(self.tester, url="https://example.invalid/nothing.git")
 		ok, why = testers.install(tester, self.root, environ={"PAL42_TESTER_LIBFTERATOR": str(self.repo),

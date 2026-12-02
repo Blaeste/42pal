@@ -4,13 +4,16 @@ Run all the tests from the project root with: python3 -m unittest -v
 """
 
 import getpass
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pal42 import __version__
+from pal42 import report as report_module
 from pal42.report import full_report, report, report_text
 from pal42.session import Session, SessionStore
 
@@ -61,6 +64,47 @@ class TestReport(unittest.TestCase):
 			cwd=ROOT)
 		self.assertEqual(result.returncode, 0, result.stderr)
 		self.assertIn(f"version     {__version__}", result.stdout)
+
+class TestBytesThatAreNotUtf8(unittest.TestCase):
+	"""What the machine says may hold bytes UTF-8 cannot read (latin-1): never an exception, a \ufffd instead."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.store = SessionStore(Path(self.tmp.name) / "state")
+		self.folder = os.fsencode(self.tmp.name)
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def test_a_branch_whose_name_is_not_utf8(self):
+		repo = self.folder + b"/repo"
+		os.mkdir(repo)
+		for args in ([b"init", b"-q"], [b"-c", b"user.name=x", b"-c", b"user.email=x@x", b"commit", b"-q",
+				b"--allow-empty", b"-m", b"first"], [b"checkout", b"-q", b"-b", b"caf\xe9"]):
+			subprocess.run([b"git", *args], cwd=repo, check=True, capture_output=True)
+		install = dict(report(Path(os.fsdecode(repo)), self.store))["install"]
+		self.assertTrue(install.startswith("git clone, caf\ufffd at "), install)
+
+	def test_a_tool_that_prints_latin1(self):
+		tools = self.folder + b"/bin"
+		os.mkdir(tools)
+		with open(tools + b"/cc", "wb") as cc:
+			cc.write(b"#!/bin/sh\nprintf 'cc version caf\\351\\n'\n")
+		os.chmod(tools + b"/cc", 0o755)
+		with mock.patch.dict(os.environ, PATH=f"{os.fsdecode(tools)}:{os.environ['PATH']}"):
+			self.assertIn("cc: cc version caf\ufffd", dict(report(ROOT, self.store))["tools"])
+
+	def test_a_system_named_in_latin1(self):
+		"""/etc/os-release in latin-1, a kernel whose name came with surrogateescape: the report can be written."""
+		release = Path(self.tmp.name) / "os-release"
+		release.write_bytes(b'NAME=x\nPRETTY_NAME="Debi\xe9n 12"\n')
+		with mock.patch.object(report_module, "OS_RELEASE", release), \
+				mock.patch("platform.release", return_value="6.1-caf\udce9"):
+			system = dict(report(ROOT, self.store))["system"]
+			text = report_text(ROOT, self.store)
+		self.assertIn("6.1-caf?", system)
+		self.assertIn("Debi\ufffdn 12", system)
+		text.encode("utf-8")
 
 class TestFullReport(unittest.TestCase):
 	"""full_report: the report of an issue about one subject, with the code and the last trace."""

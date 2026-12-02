@@ -17,10 +17,15 @@ from pal42 import __version__
 from pal42.session import SessionStore
 from pal42.update import ROOT
 
+# What the machine prints may hold bytes UTF-8 cannot read (a branch, a path in latin-1): they become \ufffd.
+DECODING = {"encoding": "utf-8", "errors": "replace"}
+# The name of the distribution.
+OS_RELEASE = Path("/etc/os-release")
+
 def _first_line(*command):
 	"""The first line that `command` prints, or "missing" if it is not on the machine."""
 	try:
-		done = subprocess.run(command, capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
+		done = subprocess.run(command, capture_output=True, timeout=5, stdin=subprocess.DEVNULL, **DECODING)
 	except (OSError, subprocess.TimeoutExpired):
 		return "missing"
 	output = (done.stdout or done.stderr).strip()
@@ -32,12 +37,12 @@ def _install(root):
 		return "archive (no git)"
 	git = ["git", "-C", str(root)]
 	try:
-		commit = subprocess.run([*git, "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
-			timeout=5).stdout.strip()
-		branch = subprocess.run([*git, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True,
-			timeout=5).stdout.strip()
+		commit = subprocess.run([*git, "rev-parse", "--short", "HEAD"], capture_output=True, timeout=5,
+			**DECODING).stdout.strip()
+		branch = subprocess.run([*git, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, timeout=5,
+			**DECODING).stdout.strip()
 		changed = subprocess.run([*git, "status", "--porcelain", "--untracked-files=no"], capture_output=True,
-			text=True, timeout=5).stdout.strip()
+			timeout=5, **DECODING).stdout.strip()
 	except (OSError, subprocess.TimeoutExpired):
 		return "git clone (git missing)"
 	return f"git clone, {branch} at {commit}" + (" with local changes" if changed else "")
@@ -46,12 +51,14 @@ def _system():
 	"""The system, its kernel and its distribution, as the machine names them."""
 	name = ""
 	try:
-		for line in Path("/etc/os-release").read_text(encoding="utf-8").splitlines():
+		for line in OS_RELEASE.read_text(**DECODING).splitlines():
 			if line.startswith("PRETTY_NAME="):
 				name = ", " + line.split("=", 1)[1].strip('"')
 	except OSError:
 		pass
-	return f"{platform.system()} {platform.release()} {platform.machine()}{name}"
+	system = f"{platform.system()} {platform.release()} {platform.machine()}{name}"
+	# uname's bytes come decoded with surrogateescape: a lone surrogate, which UTF-8 cannot write, becomes "?".
+	return system.encode("utf-8", "replace").decode("utf-8")
 
 def _grade(value):
 	return f"{round(value, 2):g}"

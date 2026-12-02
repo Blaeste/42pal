@@ -1108,6 +1108,14 @@ class TestRenduGit(unittest.TestCase):
 		self.assertTrue((self.root / "rendu/common_chars").is_dir())
 		self.assertFalse((self.root / "rendu/.git").exists())
 
+	def test_a_folder_whose_name_is_not_utf8(self):
+		"""git prints the path of rendu/ as it is: a byte of latin-1 in it is no crash."""
+		odd = Path(os.fsdecode(os.fsencode(self.tmp.name) + b"/caf\xe9"))
+		Workspace(odd / "42pal_exam", remote=odd / "rendu.git").give_subject(self.variant)
+		self.assertTrue((odd / "42pal_exam/rendu/.git").is_dir())
+		remote = subprocess.run(["git", "remote", "get-url", "origin"], cwd=odd / "42pal_exam/rendu", capture_output=True)
+		self.assertEqual(remote.stdout.strip(), os.fsencode(odd / "rendu.git"))
+
 class TestCompletion(unittest.TestCase):
 	"""Tab completes the examshell commands (readline calls complete_command)."""
 
