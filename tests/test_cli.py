@@ -18,10 +18,10 @@ import io
 import tempfile
 import threading
 import unittest
-from unittest import mock
 from dataclasses import asdict
 from pathlib import Path
 from random import Random
+from unittest import mock
 
 from pal42.cli.practice import PracticeShell
 from pal42.cli.shell import RETRY_OF_MODE, Shell, complete_command

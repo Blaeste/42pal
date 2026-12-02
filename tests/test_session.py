@@ -8,11 +8,10 @@ import json
 import os
 import tempfile
 import unittest
-from pathlib import Path
-from unittest import mock
-
 from dataclasses import asdict
 from datetime import datetime
+from pathlib import Path
+from unittest import mock
 
 from pal42.session import Session, SessionStore, set_aside, write_atomic
 
