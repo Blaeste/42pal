@@ -8,11 +8,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pal42.checks import defines_main, memory_report, used_functions
+from pal42.checks import MemoryUnchecked, defines_main, memory_report, used_functions
 from pal42.model import TestCase
 from pal42.runners.c import CRunner
 from tests.test_runner_c import fake_tool
 
+# printf with two values: gcc keeps it a printf (one "%s\n" would become a puts).
 USES_FOUR = r"""#include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -22,7 +23,7 @@ int	main(int ac, char **av)
 	char	*s;
 
 	s = malloc(4);
-	printf("%s\n", av[ac - 1]);
+	printf("%d %s\n", ac, av[0]);
 	write(1, "x", 1);
 	free(s);
 	return (0);
@@ -100,6 +101,12 @@ class TestStudentObjects(unittest.TestCase):
 
 LEAK = "#include <stdlib.h>\n\nint\tmain(void)\n{\n\tchar\t*s;\n\n\ts = malloc(10);\n\ts[0] = 0;\n\treturn (0);\n}\n"
 NO_LEAK = LEAK.replace("\treturn (0);", "\tfree(s);\n\treturn (0);")
+# Killed by a signal under valgrind: with no memory error, or by the one valgrind saw.
+DIVIDES_BY_ZERO = "int\tmain(int ac, char **av)\n{\n\t(void)av;\n\treturn (10 / (ac - 1));\n}\n"
+# n < 0 never comes: the stack overflows first (and the compiler sees an end, no -Winfinite-recursion).
+ENDLESS_RECURSION = ("int\tf(int n)\n{\n\tvolatile char\tb[1000];\n\n\tif (n < 0)\n\t\treturn (0);\n\tb[0] = n;\n\treturn (f(n + 1) + b[0]);\n}\n\n"
+	"int\tmain(void)\n{\n\treturn (f(0));\n}\n")
+READS_NULL = "int\tmain(void)\n{\n\treturn (*(volatile int *)0);\n}\n"
 
 @unittest.skipUnless(shutil.which("valgrind"), "valgrind is not installed")
 class TestMemoryReport(unittest.TestCase):
@@ -129,6 +136,56 @@ class TestMemoryReport(unittest.TestCase):
 		self.assertNotIn("==", report)
 		# The line of the malloc, thanks to -g: main (prog.c:7).
 		self.assertIn("main (prog.c:7)", report)
+
+	def test_a_clean_program_that_returns_42_is_clean(self):
+		"""42 is also the code valgrind gives for an error: with nothing in its report, it is the program's."""
+		self.assertEqual(memory_report(self.build(NO_LEAK.replace("return (0);", "return (42);")), TestCase()), "")
+
+	def test_a_program_killed_without_memory_error_is_unchecked(self):
+		"""valgrind only says how it died (SIGFPE): neither clean nor a leak, leaks are known at the end."""
+		self.assertEqual(memory_report(self.build(DIVIDES_BY_ZERO), TestCase()),
+			MemoryUnchecked(timed_out=False, signal="SIGFPE", timeout=30.0))
+
+	def test_the_stack_overflow_valgrind_tells_is_no_memory_error(self):
+		"""valgrind tells of the stack overflow with no stack of its own: how it died, not an error found."""
+		self.assertEqual(memory_report(self.build(ENDLESS_RECURSION), TestCase()),
+			MemoryUnchecked(timed_out=False, signal="SIGSEGV", timeout=30.0))
+
+	def test_the_memory_error_valgrind_saw_before_the_end_is_reported(self):
+		"""The invalid read that killed the program is a memory error, found for sure."""
+		report = memory_report(self.build(READS_NULL), TestCase())
+		self.assertIn("Invalid read of size 4", report)
+		self.assertIn("main (prog.c:3)", report)
+		self.assertNotIn("==", report)
+
+def fake_valgrind(folder, log, then):
+	"""A valgrind that writes `log` in the file of its --log-file, then runs the shell commands `then`."""
+	return fake_tool(folder, "valgrind_42pal",
+		'for arg in "$@"; do case "$arg" in --log-file=*) log="${arg#--log-file=}";; esac; done\n'
+		f"printf '{log}' > \"$log\"\n{then}")
+
+class TestUnfinishedMemoryCheck(unittest.TestCase):
+	"""valgrind stopped by the timeout: what it had found so far (a fake valgrind)."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.program = Path(self.tmp.name) / "prog"
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def test_a_timeout_without_memory_error_is_unchecked(self):
+		"""A program too slow under valgrind may be right: neither clean nor a leak."""
+		valgrind = fake_valgrind(self.tmp.name, "", "sleep 10")
+		self.assertEqual(memory_report(self.program, TestCase(), timeout=0.5, valgrind=str(valgrind)),
+			MemoryUnchecked(timed_out=True, signal=None, timeout=0.5))
+
+	def test_the_memory_errors_found_before_a_timeout_are_reported(self):
+		"""An invalid write already in the log is a memory error, found for sure."""
+		valgrind = fake_valgrind(self.tmp.name,
+			"==7== Invalid write of size 1\\n==7==    at 0x401136: main (prog.c:5)\\n", "sleep 10")
+		self.assertEqual(memory_report(self.program, TestCase(), timeout=0.5, valgrind=str(valgrind)),
+			"Invalid write of size 1\n   at 0x401136: main (prog.c:5)\n")
 
 class TestWithoutValgrind(unittest.TestCase):
 	"""A machine without valgrind."""

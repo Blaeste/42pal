@@ -9,6 +9,7 @@ import pal42.cli  # noqa: F401  (puts vendor/ in Python's path)
 from types import SimpleNamespace
 
 from pal42 import i18n, trace
+from pal42.checks import MemoryUnchecked
 from pal42.cli import display
 from pal42.cli.shell import COMMANDS, Shell
 from pal42.cli.tui import Pal42App, ScreenShell, capture_console
@@ -98,6 +99,14 @@ class TestFrenchTraces(FrenchTestCase):
 		self.assertIn("+++ moulinette", text)
 		self.assertIn("-ab$", text)
 		self.assertIn("+abc$", text)
+
+	def test_an_unfinished_memory_check(self):
+		"""Translated when made: it has fields, and the front-ends' t() leaves it as it is."""
+		text = trace.memory_unchecked_warning(2, MemoryUnchecked(timed_out=True, signal=None, timeout=30.0))
+		self.assertEqual(text, "Mémoire non vérifiée : valgrind a pris plus de 30 s au test 2")
+		self.assertEqual(i18n.t(text), text)
+		text = trace.memory_unchecked_warning(1, MemoryUnchecked(timed_out=False, signal="SIGXCPU", timeout=30.0))
+		self.assertEqual(text, "Mémoire non vérifiée : le programme a été tué par SIGXCPU sous valgrind au test 1")
 
 	def test_forbidden_functions(self):
 		text = trace.forbidden_trace(["printf"], ["write"])

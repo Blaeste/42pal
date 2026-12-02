@@ -4,17 +4,25 @@ Run all the tests from the project root with: python3 -m unittest -v
 """
 
 import os
+import shutil
 import signal
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
+from pal42.checks import used_functions
 from pal42.model import TestCase
 from pal42.runners.c import CRunner
 
 HELLO = '#include <unistd.h>\n\nint\tmain(void)\n{\n\twrite(1, "hello\\n", 6);\n\treturn (0);\n}\n'
 UNUSED = "int\tmain(void)\n{\n\tint\tx;\n\n\treturn (0);\n}\n"
+# gcc calls puts for the first printf and putchar for the second, even in -O0.
+PRINTF_HELLO = '#include <stdio.h>\n\nint\tmain(void)\n{\n\tprintf("hello\\n");\n\tprintf("!");\n\treturn (0);\n}\n'
+# A strlen of the student's own, declared otherwise than the library's: an error for both compilers.
+OWN_STRLEN = "int\tstrlen(char *s)\n{\n\tint\tn;\n\n\tn = 0;\n\twhile (s[n])\n\t\tn++;\n\treturn (n);\n}\n"
+# The compilers to try a compiler's own behavior with: the cc of the campus is clang.
+COMPILERS = [name for name in ("gcc", "clang") if shutil.which(name)]
 
 class TestCompile(unittest.TestCase):
 	"""CRunner.compile(sources, workdir, name) builds the student's program."""
@@ -111,6 +119,41 @@ class TestCompile(unittest.TestCase):
 		result = CRunner((str(compiler),)).compile([self.write("bad.c", HELLO)], self.work, "bad")
 		self.assertFalse(result.ok)
 		self.assertIn("bad.c:1:7: error: caf\ufffd", result.output)
+
+	@unittest.skipUnless(COMPILERS, "neither gcc nor clang is installed")
+	def test_the_objects_for_nm_call_what_the_source_calls(self):
+		"""Compiled again with -fno-builtin: printf, not the puts and putchar gcc puts in its place."""
+		for compiler in COMPILERS:
+			with self.subTest(compiler=compiler):
+				runner = CRunner((compiler, "-Wall", "-Wextra", "-Werror"))
+				work = self.work / compiler
+				work.mkdir()
+				result = runner.compile([self.write("hello.c", PRINTF_HELLO)], work, "hello")
+				self.assertTrue(result.ok, result.output)
+				objects = runner.objects_for_nm(result.objects)
+				self.assertEqual(used_functions(*objects), {"printf"})
+				# The program is the one of the moulinette's command: its objects are left as they are.
+				self.assertEqual(result.objects, (work / "hello.o",))
+				self.assertNotIn(result.objects[0], objects)
+
+	@unittest.skipUnless(COMPILERS, "neither gcc nor clang is installed")
+	def test_the_compilation_keeps_the_errors_that_fno_builtin_would_hide(self):
+		"""-fno-builtin would take this error away: it is never in the compilation of the program."""
+		for compiler in COMPILERS:
+			with self.subTest(compiler=compiler):
+				work = self.work / compiler
+				work.mkdir()
+				result = CRunner((compiler, "-Wall", "-Wextra", "-Werror")).compile(
+					[self.write("own.c", OWN_STRLEN)], work, "own")
+				self.assertFalse(result.ok)
+				self.assertIn("strlen", result.output)
+
+	def test_the_objects_for_nm_are_the_objects_when_they_cannot_be_compiled_again(self):
+		"""A compiler that fails there, or is gone: nm reads the objects of the program."""
+		result = CRunner().compile([self.write("hello.c", PRINTF_HELLO)], self.work, "hello")
+		failing = fake_tool(self.work.parent, "cc_42pal", "exit 1")
+		self.assertEqual(CRunner((str(failing),)).objects_for_nm(result.objects), result.objects)
+		self.assertEqual(CRunner(("no_such_cc_42pal",)).objects_for_nm(result.objects), result.objects)
 
 	def test_source_already_in_the_work_folder_compiles(self):
 		"""No copy is needed when the file is already in the work folder."""
