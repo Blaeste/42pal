@@ -177,7 +177,11 @@ class SessionStore:
 		self._write(path, json.dumps(entries[-keep:] if keep else entries, indent="\t"))
 
 	def save(self, session):
-		"""Write `session`, replacing the one saved before: set aside if broken, kept (and not written) if unreadable."""
+		"""Write `session`, replacing the one saved before: set aside if broken, kept (and not written) if unreadable.
+
+		A write that fails (a full disk, a read-only folder) leaves the one
+		before; skipped lists the file then, as when it is unreadable.
+		"""
 		if self._writable(self.session_file, self._read_session()[1]):
 			self._write(self.session_file, json.dumps(asdict(session), indent="\t"))
 
