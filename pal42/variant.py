@@ -77,3 +77,18 @@ def draw(exo, seed):
 	rng = random.Random(seed)
 	params = rng.choice(exo.combinations())
 	return Variant(exo, seed, params)
+
+def restore(exo, seed, params):
+	"""The variant of `exo` saved as `seed` and `params`: the same subject, even after an update.
+
+	An update of the exercise can change its combinations, and so what
+	`seed` draws: the params saved with it are kept while they are still
+	one of the allowed combinations. Else (none saved, by an older 42pal,
+	or gone from the exercise) the seed draws the variant, like draw().
+	"""
+	for combination in exo.combinations():
+		# The exercise's own dict, not the saved one: its params in their
+		# order, so that the -D flags come in the same order too.
+		if combination == params:
+			return Variant(exo, seed, combination)
+	return draw(exo, seed)
