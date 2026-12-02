@@ -14,7 +14,7 @@ SETTINGS_FILE = STATE_DIR / "settings.json"
 LANGUAGE_VARIABLE = "PAL42_LANG"
 
 # For the front-ends to say so: where the broken settings files were set aside (settings.json.broken-<date>),
-# and the settings files that could not be read for now, so not written (once a save).
+# and the settings files not written (once a save): unreadable for now, or a write that failed.
 moved_aside = []
 skipped = []
 
@@ -27,18 +27,23 @@ def save(values, path=None):
 
 	A broken file is set aside first (settings.json.broken-<date>), never
 	written over: the new one starts with `values`. Return where it went, or
-	None. One that cannot be read for now is left as it is: nothing is
-	written (skipped lists it).
+	None. One that cannot be read for now, or set aside, is left as it is,
+	and a write that fails (a full disk, a read-only folder) leaves the file
+	as it was: nothing is written (skipped lists it), no error comes out.
 	"""
 	path = path or SETTINGS_FILE
 	saved, found = read_json(path, dict)
-	if found == UNREADABLE:
-		skipped.append(path)
-		return None
-	moved = set_aside(path) if found == BROKEN else None
-	if moved:
-		moved_aside.append(moved)
-	write_atomic(path, json.dumps({**(saved or {}), **values}, indent=2, ensure_ascii=False) + "\n")
+	moved = None
+	if found != UNREADABLE:
+		try:
+			if found == BROKEN:
+				moved = set_aside(path)
+				moved_aside.append(moved)
+			write_atomic(path, json.dumps({**(saved or {}), **values}, indent=2, ensure_ascii=False) + "\n")
+			return moved
+		except OSError:
+			pass
+	skipped.append(path)
 	return moved
 
 def apply_language(environ=None, path=None, folder=None):
