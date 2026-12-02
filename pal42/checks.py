@@ -113,7 +113,9 @@ def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 		text = log.read_text(encoding="utf-8", errors="replace")
 	# Each line starts with ==12345==, the number of the process: dropped.
 	lines = [re.sub(r"^==\d+== ?", "", line) for line in text.splitlines()]
-	return "\n".join(lines).strip("\n") + "\n"
+	report = "\n".join(lines).strip("\n")
+	# An empty report: 42 was the program's own exit code, valgrind found nothing.
+	return report + "\n" if report.strip() else ""
 
 # Modules any Python file may import: type hints and future syntax only.
 ALWAYS_IMPORTABLE = {"typing", "__future__"}

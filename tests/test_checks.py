@@ -130,6 +130,10 @@ class TestMemoryReport(unittest.TestCase):
 		# The line of the malloc, thanks to -g: main (prog.c:7).
 		self.assertIn("main (prog.c:7)", report)
 
+	def test_a_clean_program_that_returns_42_is_clean(self):
+		"""42 is also the code valgrind gives for an error: with nothing in its report, it is the program's."""
+		self.assertEqual(memory_report(self.build(NO_LEAK.replace("return (0);", "return (42);")), TestCase()), "")
+
 class TestWithoutValgrind(unittest.TestCase):
 	"""A machine without valgrind."""
 
