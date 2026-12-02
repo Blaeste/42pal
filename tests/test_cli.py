@@ -23,7 +23,7 @@ from pathlib import Path
 from random import Random
 
 from pal42.cli.practice import PracticeShell
-from pal42.cli.shell import Shell, complete_command
+from pal42.cli.shell import RETRY_OF_MODE, Shell, complete_command
 from pal42.catalog import Catalog, load_catalog
 from pal42.cli import check, display
 from pal42.cli.workspace import Workspace
@@ -31,7 +31,7 @@ from pal42.exam import load_exam
 from pal42.grader import Grade
 from pal42.model import Param
 from pal42.retry import RetryPolicy
-from pal42.session import Session, SessionStore
+from pal42.session import MODES, Session, SessionStore
 from pal42.subject import render
 from pal42.themes import Theme, load_themes
 from pal42.update import Update
@@ -1062,6 +1062,18 @@ class TestResume(unittest.TestCase):
 		shell = self.run_shell("", "pw", "1", "", "", "finish")
 		self.assertIn("cannot be resumed", output(shell))
 		self.assertEqual(shell.level, 1)
+
+	def test_a_session_of_an_unknown_mode_is_not_resumed(self):
+		"""Written by hand, or by a later 42pal: no question, no crash, a new exam starts."""
+		self.store.save(Session(
+			exam="rank02", level=2, variant="echo_first#5", started_at=self.clock.now - 600,
+			mode="speedrun", attempts=2, oks=1, failures=0, passed_levels=[1],
+		))
+		shell = self.run_shell("", "pw", "1", "", "", "finish")
+		self.assertFalse(any("Resume" in prompt for prompt in self.script.prompts))
+		self.assertEqual(shell.level, 1)
+		# The store refuses the modes the shell has no waits for: none other can come back.
+		self.assertEqual(set(RETRY_OF_MODE), set(MODES))
 
 class TestResumeAfterAnUpdate(unittest.TestCase):
 	"""An update of 42pal changed the exercise between two launches: the subject must not change."""

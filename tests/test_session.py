@@ -128,6 +128,16 @@ class TestAFileThatCannotBeRead(unittest.TestCase):
 		self.assertFalse(self.store.session_file.exists())
 		self.assertIn(b"{not json", self.broken("session.json").values())
 
+	def test_a_session_of_an_unknown_mode_is_broken(self):
+		"""Written by hand, or by a later 42pal: not resumed, and set aside before the next write."""
+		for mode in ("speedrun", "", None, ["exam"], 1):
+			content = json.dumps({**asdict(SESSION), "mode": mode}).encode()
+			self.write("session.json", content)
+			self.assertIsNone(self.store.load(), mode)
+			self.store.save(SESSION)
+			self.assertEqual(self.store.load(), SESSION)
+			self.assertIn(content, self.broken("session.json").values())
+
 	def test_a_file_set_aside_before_is_never_written_over(self):
 		when = datetime(2026, 11, 26, 15, 30, 12)
 		for content in (b"[1", b"[2", b"[3"):

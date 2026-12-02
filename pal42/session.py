@@ -23,6 +23,10 @@ STATE_DIR = Path.home() / ".42pal"
 # The grademe kept in grades.json: enough for the progress, never a huge file.
 MAX_GRADES = 5000
 
+# The modes of an exam: a session.json of another mode (written by hand, or
+# by a later 42pal) is broken, never resumed.
+MODES = ("exam", "revision")
+
 def write_atomic(path, text):
 	"""Write `text` in the file `path` at once: all of it, or the file as it was before.
 
@@ -91,7 +95,7 @@ class Session:
 	variant is the subject as exo#seed, enough to draw it again; params
 	are the values drawn for it, so that an update of the exercise cannot
 	change the subject of an exam in progress (None in a session.json of an
-	older 42pal: the seed draws it again). mode is "exam" or "revision". Times are
+	older 42pal: the seed draws it again). mode is one of MODES. Times are
 	seconds since 1970 (time.time()), so that they still make sense after
 	the terminal was closed and opened again.
 	"""
@@ -129,14 +133,15 @@ class SessionStore:
 		self.skipped = []
 
 	def _read_session(self):
-		"""(the saved session or None, what the file is): a dict that is not a Session is BROKEN too."""
+		"""(the saved session or None, what the file is): a dict that is not a Session, or of no known mode, is BROKEN too."""
 		data, found = read_json(self.session_file, dict)
 		if data is None:
 			return None, found
 		try:
-			return Session(**data), FOUND
+			session = Session(**data)
 		except TypeError:
 			return None, BROKEN
+		return (session, FOUND) if session.mode in MODES else (None, BROKEN)
 
 	def _writable(self, path, found):
 		"""True when `path` may be written: a BROKEN one is set aside first, an UNREADABLE one is skipped."""

@@ -287,7 +287,8 @@ class Shell:
 		An exam whose time ran out while away goes to the history without a
 		question; one whose subject is gone cannot be resumed. Both are said.
 		The subject comes back with the values saved with it, even if an
-		update changed what its seed draws.
+		update changed what its seed draws. A session.json of no known mode
+		is broken: there is nothing to resume.
 		"""
 		session = self.store.load() if self.store else None
 		if session is None:
