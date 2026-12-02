@@ -8,7 +8,10 @@ exams, the draw, the subjects written, the grading and the end of an exam.
 
 Like the other tests that go through the catalog, it plays only the exams
 that hold an exercise of PAL42_EXERCISES when that variable names some
-(tests.helpers): on GitHub, the exercises that changed.
+(tests.helpers): on GitHub, the exercises that changed. It is also the only
+test that plays the shell through a whole exam, so it always plays one: with
+no exam to play ("none": a change to the shell, the session or another
+test, see tools/ci_scope.py), the shortest exam.
 
 Run all the tests from the project root with: python3 -m unittest -v
 """
@@ -37,15 +40,18 @@ from tests.helpers import selected_exercises
 THEMES = load_themes()
 CATALOG = load_catalog(themes=THEMES)
 
+def exercise_names(exam):
+	"""The names of the exercises that can be drawn in `exam`, sorted."""
+	return sorted({exo.name for level in exam.playable_levels for exo in exam.exercises_at(level)})
+
+def shortest(exam):
+	"""What makes an exam quick to play: its levels, then its id (the same choice everywhere)."""
+	return exam.level_count, exam.id
+
 def exams_to_play():
-	"""Every exam, or those where an exercise of PAL42_EXERCISES can be drawn."""
-	chosen = []
-	for exam_id in list_exams():
-		exam = load_exam(exam_id, catalog=CATALOG, themes=THEMES)
-		names = sorted({exo.name for level in exam.playable_levels for exo in exam.exercises_at(level)})
-		if selected_exercises(names):
-			chosen.append(exam)
-	return chosen
+	"""Every exam, or those where an exercise of PAL42_EXERCISES can be drawn; else the shortest."""
+	exams = [load_exam(exam_id, catalog=CATALOG, themes=THEMES) for exam_id in list_exams()]
+	return [exam for exam in exams if selected_exercises(exercise_names(exam))] or [min(exams, key=shortest)]
 
 def hand_in(shell):
 	"""Write the reference solution of the current subject in its rendu folder.
@@ -69,10 +75,7 @@ class TestWholeExams(unittest.TestCase):
 	"""Each exam of exams/, passed with the reference solutions."""
 
 	def test_every_exam_can_be_passed_level_by_level(self):
-		exams = exams_to_play()
-		if not exams:
-			self.skipTest("no exam holds an exercise of PAL42_EXERCISES")
-		for exam in exams:
+		for exam in exams_to_play():
 			exam_id = exam.id
 			with self.subTest(exam_id), tempfile.TemporaryDirectory() as tmp:
 				console = Console(file=io.StringIO(), width=100, color_system=None)
@@ -110,11 +113,20 @@ class TestExamsToPlay(unittest.TestCase):
 			os.environ.pop("PAL42_EXERCISES", None)
 			self.assertEqual([exam.id for exam in exams_to_play()], list_exams())
 
-	def test_names_play_the_exams_that_hold_them_and_none_plays_nothing(self):
+	def test_names_play_the_exams_that_hold_them(self):
 		played = self.played("mirror_word")
 		self.assertTrue(played)
 		self.assertLess(len(played), len(list_exams()))
 		for exam_id in played:
-			exam = load_exam(exam_id, catalog=CATALOG, themes=THEMES)
-			self.assertIn("mirror_word", [exo.name for level in exam.playable_levels for exo in exam.exercises_at(level)])
-		self.assertEqual(self.played("none"), [])
+			self.assertIn("mirror_word", exercise_names(load_exam(exam_id, catalog=CATALOG, themes=THEMES)))
+
+	def test_with_no_exam_to_play_the_shortest_is_played_all_the_same(self):
+		"""none (a change to the shell or the session), or an exercise of no exam: one exam, the shortest."""
+		exams = [load_exam(exam_id, catalog=CATALOG, themes=THEMES) for exam_id in list_exams()]
+		fewest = min(exam.level_count for exam in exams)
+		for value in ("none", "no_such_exercise"):
+			with self.subTest(value):
+				played = self.played(value)
+				self.assertEqual(len(played), 1)
+				self.assertEqual(load_exam(played[0], catalog=CATALOG, themes=THEMES).level_count, fewest)
+				self.assertEqual(played, self.played(value))

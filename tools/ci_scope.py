@@ -20,7 +20,8 @@ GITHUB_EVENT_NAME and GITHUB_REF.
 - the other tests, and the interface (pal42/cli/ but check.py, the report,
   the progress, the session, the updates, the cheat menu, the languages,
   the testers of projects):
-  nothing more to check, they grade no exercise (their own tests run anyway);
+  nothing more to check, they grade no exercise (their own tests run anyway,
+  and tests/test_whole_exams.py still plays the shortest exam through the shell);
 - anything else (pal42/, themes.json, exams/, the launcher, vendor/, the
   workflow, the helpers of the tests...) can change every exercise: "all".
 
