@@ -3,6 +3,7 @@
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import errno
 import getpass
 import json
 import os
@@ -999,6 +1000,35 @@ class TestSessionInShell(unittest.TestCase):
 		self.assertEqual(entry["grade"], 25)
 		self.assertEqual((entry["levels_passed"], entry["attempts"], entry["oks"]), ([1], 1, 1))
 		self.assertEqual(entry["end"], "finish")
+
+	def test_a_save_that_fails_lets_the_exam_go_on(self):
+		"""A full disk: no crash, the last good save stays, and store.skipped lists the file."""
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		kept = self.store.session_file.read_bytes()
+		full = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+		with mock.patch("pal42.session.write_atomic", side_effect=full):
+			self.assertFalse(shell.handle("grademe"))
+			self.assertFalse(shell.handle("status"))
+		self.assertEqual(shell.attempts, 1)
+		self.assertEqual(self.store.session_file.read_bytes(), kept)
+		self.assertIn(self.store.session_file, self.store.skipped)
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_a_read_only_folder_lets_the_exam_go_on(self):
+		"""~/.42pal made read-only during the exam: the exam goes on to its end."""
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		kept = self.store.session_file.read_bytes()
+		self.store.folder.chmod(0o500)
+		try:
+			self.assertFalse(shell.handle("grademe"))
+			self.assertTrue(shell.handle("finish"))
+		finally:
+			self.store.folder.chmod(0o700)
+		self.assertEqual(self.store.session_file.read_bytes(), kept)
+		self.assertIn(self.store.session_file, self.store.skipped)
+		self.assertIn(self.store.history_file, self.store.skipped)
 
 class TestResume(unittest.TestCase):
 	"""./42pal again after the terminal was closed: resume the exam."""

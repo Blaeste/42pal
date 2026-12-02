@@ -222,8 +222,8 @@ class TestWrittenAtOnce(unittest.TestCase):
 	def test_a_crash_before_the_replace(self):
 		for write in (lambda: self.store.add_history({"exam": "rank03"}), lambda: self.store.add_grade({"passed": False}),
 				lambda: self.store.save(Session(**{**SESSION.__dict__, "level": 3}))):
-			with mock.patch("pal42.session.os.replace", side_effect=OSError("disk full")):
-				with self.assertRaises(OSError):
+			with mock.patch("pal42.session.os.replace", side_effect=KeyboardInterrupt):
+				with self.assertRaises(KeyboardInterrupt):
 					write()
 			self.assertUntouched()
 
@@ -247,3 +247,61 @@ class TestWrittenAtOnce(unittest.TestCase):
 		write_atomic(link, '{"language": "fr"}')
 		self.assertTrue(link.is_symlink())
 		self.assertEqual(target.read_text(encoding="utf-8"), '{"language": "fr"}')
+
+class TestAWriteThatFails(unittest.TestCase):
+	"""A full disk, a read-only folder: the file stays as it was, its write is skipped (skipped lists it), and no error comes out.
+
+	The exam goes on with the last good save.
+	"""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
+		self.store.add_history({"exam": "rank02"})
+		self.store.add_grade({"passed": True})
+		self.store.save(SESSION)
+		self.files = (self.store.history_file, self.store.grades_file, self.store.session_file)
+		self.before = {path.name: path.read_bytes() for path in self.store.folder.iterdir()}
+
+	def write_everything(self):
+		self.store.add_history({"exam": "rank03"})
+		self.store.add_grade({"passed": False})
+		self.store.save(Session(**{**SESSION.__dict__, "level": 3}))
+
+	def assertUntouched(self):
+		self.assertEqual({path.name: path.read_bytes() for path in self.store.folder.iterdir()}, self.before)
+		self.assertEqual(self.store.moved_aside, [])
+
+	def test_a_full_disk(self):
+		full = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+		for where in ("tempfile.mkstemp", "os.fsync", "os.replace"):
+			with mock.patch(f"pal42.session.{where}", side_effect=full):
+				self.write_everything()
+			self.assertUntouched()
+		self.assertEqual(self.store.skipped, list(self.files) * 3)
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_a_read_only_folder(self):
+		self.store.folder.chmod(0o500)
+		self.addCleanup(self.store.folder.chmod, 0o700)
+		self.write_everything()
+		self.store.clear()
+		self.store.folder.chmod(0o700)
+		self.assertUntouched()
+		history, grades, session = self.files
+		self.assertEqual(self.store.skipped, [history, grades, session, session])
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_a_broken_file_that_cannot_be_set_aside(self):
+		"""Not moved and not written over: left as it is, and its write skipped."""
+		self.store.session_file.write_text("{not json", encoding="utf-8")
+		self.store.folder.chmod(0o500)
+		self.addCleanup(self.store.folder.chmod, 0o700)
+		self.store.save(SESSION)
+		self.store.clear()
+		self.store.folder.chmod(0o700)
+		self.assertEqual(self.store.session_file.read_text(encoding="utf-8"), "{not json")
+		self.assertEqual(list(self.store.folder.glob("*.broken-*")), [])
+		self.assertEqual(self.store.moved_aside, [])
+		self.assertEqual(self.store.skipped, [self.store.session_file] * 2)

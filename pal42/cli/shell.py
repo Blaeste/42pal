@@ -957,7 +957,11 @@ class Shell:
 		}
 
 	def _save(self):
-		"""Save the exam in progress, to resume it if the terminal is closed."""
+		"""Save the exam in progress, to resume it if the terminal is closed.
+
+		A save that fails (a full disk...) never stops the exam: the last
+		good one stays, and store.skipped lists the file.
+		"""
 		if self.store and self.variant:
 			self.store.save(Session(
 				self.exam.id, self.level, self.variant.id, self.started_at,
