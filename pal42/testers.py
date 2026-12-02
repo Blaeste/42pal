@@ -18,6 +18,7 @@ import sys
 import tempfile
 import threading
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from pal42 import settings
@@ -175,11 +176,38 @@ def state(tester, root=None):
 		return MISSING
 	return READY if _commit(path) == tester.commit else OUTDATED
 
+def _changed(path):
+	"""True when the copy in `path` was changed by hand: git sees a change, or cannot tell.
+
+	What the testers build and cache there (build/, __pycache__) is in their
+	.gitignore: git status does not show it.
+	"""
+	ok, output = _git(["-C", str(path), "status", "--porcelain"], timeout=10)
+	return not ok or bool(output)
+
+def set_aside(path, when=None):
+	"""Move the folder `path` to path.modified-<YYYYmmdd-HHMMSS>; return where it went.
+
+	Like session.set_aside: one set aside before, at the same second, is kept
+	too (-2, -3... after the date). when is the date in the name (now).
+	"""
+	path = Path(path)
+	stamp = (when or datetime.now()).strftime("%Y%m%d-%H%M%S")
+	target = path.with_name(f"{path.name}.modified-{stamp}")
+	number = 1
+	while os.path.lexists(target):
+		number += 1
+		target = path.with_name(f"{path.name}.modified-{stamp}-{number}")
+	os.rename(path, target)
+	return target
+
 def install(tester, root=None, environ=None):
 	"""Clone the tag of the tester and check its commit; return (ok, why).
 
 	The new copy takes the place of the old one only once checked: a failed
-	update keeps the tester as it was.
+	update keeps the tester as it was. A copy changed by hand is never
+	removed: it is set aside (set_aside), and why, empty after an install
+	that went well, then says where it is.
 	"""
 	path = folder(tester, root)
 	path.parent.mkdir(parents=True, exist_ok=True)
@@ -195,9 +223,15 @@ def install(tester, root=None, environ=None):
 		if commit != tester.commit:
 			return False, t("The tag {tag} is at the commit {commit}, not the one expected: nothing was installed.",
 				tag=tester.tag, commit=(commit or "?")[:12])
+		kept = None
 		if path.exists():
-			shutil.rmtree(path)
+			if _changed(path):
+				kept = set_aside(path)
+			else:
+				shutil.rmtree(path)
 		new.rename(path)
+		if kept:
+			return True, t("Your changes to {tester} were kept in {folder}.", tester=tester.name, folder=_printable(str(kept)))
 		return True, ""
 	finally:
 		shutil.rmtree(new, ignore_errors=True)

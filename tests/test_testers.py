@@ -14,6 +14,7 @@ import time
 import unittest
 import warnings
 from dataclasses import asdict, replace
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -308,6 +309,45 @@ class TestInstall(TesterTestCase):
 		ok, _ = testers.install(replace(self.tester, tag="v0.0.0"), self.root, environ={})
 		self.assertFalse(ok)
 		self.assertEqual(testers.state(self.tester, self.root), testers.READY)
+
+	def newer(self):
+		"""A new tag of the fake tester, in a new 42pal."""
+		return replace(self.tester, tag="v9.9.10", commit=new_tag(self.repo, "v9.9.10"))
+
+	def kept(self):
+		return sorted(path for path in self.root.iterdir() if path.name.startswith("libfterator.modified-"))
+
+	def test_a_copy_changed_by_hand_is_set_aside_before_an_update(self):
+		"""Never removed without a trace: libfterator.modified-<date>, and install says where."""
+		self.install()
+		copy = self.root / "libfterator"
+		with open(copy / "libfterator", "a") as launcher:
+			launcher.write("# my change\n")
+		(copy / "my_tests.txt").write_text("mine\n")
+		newer = self.newer()
+		ok, why = testers.install(newer, self.root, environ={})
+		self.assertTrue(ok, why)
+		self.assertEqual(testers.state(newer, self.root), testers.READY)
+		[kept] = self.kept()
+		self.assertRegex(kept.name, r"^libfterator\.modified-\d{8}-\d{6}$")
+		self.assertEqual((kept / "my_tests.txt").read_text(), "mine\n")
+		self.assertIn("# my change", (kept / "libfterator").read_text())
+		self.assertIn(str(kept), why)
+
+	def test_a_copy_as_it_was_downloaded_is_replaced_without_a_word(self):
+		self.install()
+		ok, why = testers.install(self.newer(), self.root, environ={})
+		self.assertEqual((ok, why), (True, ""))
+		self.assertEqual(self.kept(), [])
+
+	def test_two_copies_set_aside_at_the_same_second_are_both_kept(self):
+		when = datetime(2026, 12, 2, 10, 30, 0)
+		for number in (1, 2):
+			(self.tmp / "copy").mkdir()
+			(self.tmp / "copy" / "n").write_text(str(number))
+			testers.set_aside(self.tmp / "copy", when)
+		self.assertEqual((self.tmp / "copy.modified-20261202-103000" / "n").read_text(), "1")
+		self.assertEqual((self.tmp / "copy.modified-20261202-103000-2" / "n").read_text(), "2")
 
 	def test_an_error_of_git_that_is_not_utf8_is_no_crash(self):
 		"""git names the folder it could not clone as it is: a byte of latin-1 in it."""

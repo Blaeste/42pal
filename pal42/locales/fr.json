@@ -319,6 +319,7 @@
 	"Write a class that keeps the smallest value on top": "Écrire une classe qui garde la plus petite valeur au sommet",
 	"Write a class that stores words in a prefix tree": "Écrire une classe qui range des mots dans un arbre de préfixes",
 	"You will be asked again next time.": "La question reviendra la prochaine fois.",
+	"Your changes to {tester} were kept in {folder}.": "Tes modifications de {tester} ont été gardées dans {folder}.",
 	"Your choice:": "Ton choix :",
 	"Your exam:": "Ton exam :",
 	"Your files contain a main: for a function, hand in the function only.": "Tes fichiers contiennent un main : pour une fonction, rends la fonction seulement.",
