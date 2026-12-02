@@ -77,7 +77,14 @@ def _system():
 	return system.encode("utf-8", "replace").decode("utf-8")
 
 def _grade(value):
-	return f"{round(value, 2):g}"
+	"""A grade as the history keeps it, 100.00000000000001 written 100; anything else as it is."""
+	if isinstance(value, (int, float)) and not isinstance(value, bool):
+		return f"{round(value, 2):g}"
+	return str(value)
+
+def _exam_over(entry):
+	"""The line of an exam over, from its entry of the history: the exam, its end, its grade."""
+	return f"{entry.get('exam')}, {entry.get('end')}, {_grade(entry.get('grade', 0))}/100"
 
 def report(root=ROOT, store=None):
 	"""The lines of the report: (label, value) pairs, in order."""
@@ -93,16 +100,25 @@ def report(root=ROOT, store=None):
 			+ (", stdin not a terminal" if not sys.stdin.isatty() else "")),
 		("tools", tools),
 	]
+	# session.json may stay after the end of its exam: the end kept in it
+	# (ended) when history.json could not be written, or an exam already in
+	# the history whose session.json could not be removed. Neither is in progress.
 	session = store.load()
-	if session is None:
+	# A dict or None (store.load), an empty one ends nothing.
+	ended = session.ended if session is not None else None
+	if session is None or ended:
 		lines.append(("exam", "none in progress"))
+	elif store.finished(session):
+		lines.append(("exam", "none in progress (the session.json of a finished exam is left)"))
 	else:
 		lines.append(("exam", f"{session.exam}, level {session.level}, {session.mode} mode, "
 			f"subject {session.variant}, {session.attempts} grademe"))
-	history = store.history()
-	if history:
-		last = history[-1]
-		lines.append(("last exam", f"{last.get('exam')}, {last.get('end')}, {_grade(last.get('grade', 0))}/100"))
+	history = [entry for entry in store.history() if isinstance(entry, dict)]
+	if ended:
+		# More recent than the last exam of the history.
+		lines.append(("last exam", f"{_exam_over(ended)} (not in history.json yet: kept in session.json)"))
+	elif history:
+		lines.append(("last exam", _exam_over(history[-1])))
 	return lines
 
 def report_text(root=ROOT, store=None):

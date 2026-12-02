@@ -52,6 +52,43 @@ class TestReport(unittest.TestCase):
 		self.assertEqual(lines["exam"], "rank02, level 2, revision mode, subject shift_letters#5, 3 grademe")
 		self.assertEqual(lines["last exam"], "rank03, passed, 100/100")
 
+	def session(self, **changes):
+		fields = dict(exam="rank02", level=2, variant="shift_letters#5", started_at=1000.0, mode="exam",
+			attempts=3, oks=1, failures=2, passed_levels=[1])
+		fields.update(changes)
+		return Session(**fields)
+
+	def test_an_exam_over_whose_end_waits_in_session_json_is_not_in_progress(self):
+		"""history.json could not be written: the end is kept in session.json (ended), the exam is over."""
+		self.store.add_history({"exam": "rank03", "end": "passed", "grade": 100, "started_at": 1.0})
+		self.store.save(self.session(ended={"exam": "rank02", "end": "time is up", "grade": 37.5,
+			"started_at": 1000.0}))
+		lines = dict(report(ROOT, self.store))
+		self.assertEqual(lines["exam"], "none in progress")
+		# The most recent exam is that one, not the last of the history.
+		self.assertEqual(lines["last exam"], "rank02, time is up, 37.5/100 (not in history.json yet: kept in session.json)")
+
+	def test_the_session_json_left_by_an_exam_already_in_the_history_is_not_in_progress(self):
+		"""It could not be removed at the end (a read-only folder): same exam, same start as the last entry."""
+		self.store.save(self.session())
+		self.store.add_history({"exam": "rank02", "end": "passed", "grade": 100, "started_at": 1000.0})
+		lines = dict(report(ROOT, self.store))
+		self.assertEqual(lines["exam"], "none in progress (the session.json of a finished exam is left)")
+		self.assertEqual(lines["last exam"], "rank02, passed, 100/100")
+
+	def test_an_exam_of_the_same_name_started_later_is_in_progress(self):
+		self.store.save(self.session(started_at=2000.0))
+		self.store.add_history({"exam": "rank02", "end": "passed", "grade": 100, "started_at": 1000.0})
+		self.assertEqual(dict(report(ROOT, self.store))["exam"],
+			"rank02, level 2, exam mode, subject shift_letters#5, 3 grademe")
+
+	def test_odd_entries_of_the_history_are_no_crash(self):
+		"""history.json written by hand: a last entry that is not an object, a grade that is not a number."""
+		self.store.add_history({"exam": "rank02", "end": "passed", "grade": "full"})
+		self.assertEqual(dict(report(ROOT, self.store))["last exam"], "rank02, passed, full/100")
+		self.store.add_history("not an exam")
+		self.assertEqual(dict(report(ROOT, self.store))["last exam"], "rank02, passed, full/100")
+
 	def test_nothing_personal_in_it(self):
 		"""No login, no home folder: it goes to a public issue."""
 		text = report_text(ROOT, self.store)
