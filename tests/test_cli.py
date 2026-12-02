@@ -1030,6 +1030,16 @@ class TestSessionInShell(unittest.TestCase):
 		self.assertIn(self.store.session_file, self.store.skipped)
 		self.assertIn(self.store.history_file, self.store.skipped)
 
+	def test_the_log_of_a_grademe_passed_keeps_its_warnings(self):
+		"""OK, then what could not be checked: the log says it too, like the screen."""
+		passed = Grade(True, "", 3, 3, ("valgrind not found: memory leaks were not checked",))
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		with mock.patch("pal42.cli.shell.grade", return_value=passed):
+			shell.handle("grademe")
+		self.assertEqual(shell.last_trace.read_text(encoding="utf-8"),
+			"OK: 3/3 tests passed\n! valgrind not found: memory leaks were not checked\n")
+
 class TestResume(unittest.TestCase):
 	"""./42pal again after the terminal was closed: resume the exam."""
 

@@ -868,6 +868,8 @@ class Shell:
 				if self.console.is_terminal and left > 0:
 					self.sleep(left)
 			log_text = result.trace or f"OK: {result.tests_passed}/{result.tests_total} tests passed\n"
+			# What could not be checked, in the log too, as on the screen.
+			log_text += "".join(f"! {t(warning)}\n" for warning in result.warnings)
 			log = self.workspace.write_trace(self.attempts + 1, self.variant.name, log_text)
 			self.console.print(display.grade_result(result, log))
 			if not result.passed:
