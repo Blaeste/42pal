@@ -262,7 +262,7 @@ def cannot_resume(variant_id):
 # What is not kept when a state file of ~/.42pal cannot be written, by its name.
 NOT_WRITTEN = {
 	"session.json": N_("{file} cannot be written: if 42pal stops now, this exam cannot be resumed where it is."),
-	"history.json": N_("{file} cannot be written: the exams that end are not kept in your history."),
+	"history.json": N_("{file} cannot be written: the exam is not in your history yet; 42pal tries again at the next launch."),
 	"grades.json": N_("{file} cannot be written: the grademe are not kept in your progress."),
 	"settings.json": N_("{file} cannot be written: the settings chosen are not kept."),
 }

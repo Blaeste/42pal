@@ -457,7 +457,7 @@
 	"not measured": "non mesuré",
 	"{file} could not be read: it is kept as {moved}, and a new one is started.": "{file} était illisible : il est gardé sous {moved}, et un nouveau est commencé.",
 	"{file} cannot be written: if 42pal stops now, this exam cannot be resumed where it is.": "{file} ne peut pas être écrit : si 42pal s'arrête maintenant, cet exam ne pourra pas être repris là où il en est.",
-	"{file} cannot be written: the exams that end are not kept in your history.": "{file} ne peut pas être écrit : les exams qui se terminent ne sont pas gardés dans ton historique.",
+	"{file} cannot be written: the exam is not in your history yet; 42pal tries again at the next launch.": "{file} ne peut pas être écrit : l'exam n'est pas encore dans ton historique ; 42pal réessaie au prochain lancement.",
 	"{file} cannot be written: the grademe are not kept in your progress.": "{file} ne peut pas être écrit : les grademe ne sont pas gardés dans ta progression.",
 	"{file} cannot be written: the settings chosen are not kept.": "{file} ne peut pas être écrit : les réglages choisis ne sont pas gardés.",
 	"{file} cannot be written: what it keeps is not saved.": "{file} ne peut pas être écrit : ce qu'il garde n'est pas enregistré."

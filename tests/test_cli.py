@@ -33,7 +33,7 @@ from pal42.exam import load_exam
 from pal42.grader import Grade
 from pal42.model import Param
 from pal42.retry import RetryPolicy
-from pal42.session import MODES, Session, SessionStore
+from pal42.session import MODES, Session, SessionStore, write_atomic
 from pal42.subject import render
 from pal42.themes import Theme, load_themes
 from pal42.update import Update
@@ -1286,6 +1286,48 @@ class TestFinishedExam(unittest.TestCase):
 		self.finish(Unreadable())
 		self.assertTrue(self.store.session_file.exists())
 		self.assertNotOfferedAgain()
+
+	def history_fails(self):
+		"""Only history.json cannot be written (unreadable for a while...): the other files can."""
+		def write(path, text):
+			if Path(path).name == "history.json":
+				raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+			write_atomic(path, text)
+		return mock.patch("pal42.session.write_atomic", side_effect=write)
+
+	def test_an_end_the_history_could_not_keep_is_written_at_the_next_launch(self):
+		"""session.json is kept with the end of the exam, never offered again; the next launch writes the end."""
+		shell = self.finish(self.history_fails())
+		self.assertEqual(self.store.history(), [])
+		self.assertEqual(self.store.load().ended["end"], "finish")
+		self.assertIn("history.json cannot be written: the exam is not in your history yet; "
+			"42pal tries again at the next launch.", " ".join(output(shell).split()))
+		# The next launch writes the end in the history, and offers nothing.
+		self.assertFalse(self.shell().restore_saved())
+		self.assertNotOfferedAgain()
+
+	def test_an_end_kept_that_reached_the_history_meanwhile_is_not_kept_twice(self):
+		self.finish(self.history_fails())
+		self.store.add_history(self.store.load().ended)
+		self.assertNotOfferedAgain()
+
+	def test_an_exam_abandoned_is_kept_the_same_way(self):
+		"""Resume refused while the history cannot be written: abandoned, written at the next launch."""
+		self.shell().start(self.exam, 1)
+		shell = self.shell()
+		self.assertTrue(shell.restore_saved())
+		with self.history_fails():
+			shell.abandon_saved()
+		self.assertEqual(self.store.load().ended["end"], "abandoned")
+		self.assertFalse(self.shell().restore_saved())
+		self.assertEqual([entry["end"] for entry in self.store.history()], ["abandoned"])
+		self.assertFalse(self.store.session_file.exists())
+
+	def test_a_full_disk_at_the_end_never_removes_the_exam(self):
+		"""Nothing can be written: session.json stays as last saved, and the exam can still be resumed."""
+		self.finish(mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")))
+		self.assertEqual(self.store.history(), [])
+		self.assertTrue(self.shell().restore_saved())
 
 	def test_an_old_history_without_starts_still_offers_the_exam(self):
 		"""History entries of an older 42pal have no started_at: the saved exam is still resumed."""

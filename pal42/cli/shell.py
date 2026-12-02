@@ -306,15 +306,20 @@ class Shell:
 		question; one whose subject is gone cannot be resumed. Both are said.
 		The subject comes back with the values saved with it, even if an
 		update changed what its seed draws. A session.json of no known mode
-		is broken, and one of an exam already in the history is over: there
-		is nothing to resume.
+		is broken, and one of an exam over is never resumed: its end goes to
+		the history (if it is not there yet), and the file is removed.
 		"""
 		session = self.store.load() if self.store else None
 		if session is None:
 			return False
-		if self.store.finished(session):
-			# Over and in the history already: its session.json could not be
-			# removed then. Never resumed, never kept twice; removed if it can be.
+		if session.ended is not None and not self.store.finished(session):
+			# Over, but the history could not be written at its end: now, if
+			# it can be; else it is kept for the next launch.
+			if not self.store.add_history(session.ended):
+				return False
+		if session.ended is not None or self.store.finished(session):
+			# Over and in the history: its session.json could not be removed
+			# then. Never resumed, never kept twice; removed if it can be.
 			self.store.clear()
 			return False
 		catalog, themes = self._catalog()
@@ -355,10 +360,22 @@ class Shell:
 		elapsed = self.clock() - self.started_at
 		if self.mode == "exam":
 			elapsed = min(elapsed, self.exam.duration_minutes * 60)
-		self.store.add_history(self._history_entry(end, elapsed))
-		self.store.clear()
-		self.tell_state_files()
+		self._keep_end(end, elapsed)
 		self._reset()
+
+	def _keep_end(self, end, elapsed):
+		"""Keep the exam in the history as `end`, then remove its session.json.
+
+		When the history cannot be written (a full disk, unreadable for a
+		while), session.json is kept, the end in it: the next launch writes
+		it (restore_saved), and never resumes the exam. The student is told.
+		"""
+		entry = self._history_entry(end, elapsed)
+		if self.store.add_history(entry):
+			self.store.clear()
+		else:
+			self._save(ended=entry)
+		self.tell_state_files()
 
 	def choose_start(self):
 		"""The menus before an exam: who, which exam, which mode, which level.
@@ -969,9 +986,7 @@ class Shell:
 			self.exam, self.passed_levels, self.attempts, self.oks, elapsed, self.grade,
 		))
 		if self.store:
-			self.store.add_history(self._history_entry(end, elapsed))
-			self.store.clear()
-			self.tell_state_files()
+			self._keep_end(end, elapsed)
 		self.console.print(t("End of the exam. See you soon!"))
 
 	def _history_entry(self, end, elapsed):
@@ -993,18 +1008,19 @@ class Shell:
 			**({"cheat": True} if self.cheated else {}),
 		}
 
-	def _save(self):
+	def _save(self, ended=None):
 		"""Save the exam in progress, to resume it if the terminal is closed.
 
 		A save that fails (a full disk...) never stops the exam: the last
-		good one stays, and store.skipped lists the file.
+		good one stays, and store.skipped lists the file. ended: the history
+		entry of the exam, over, that the history could not keep.
 		"""
 		if self.store and self.variant:
 			self.store.save(Session(
 				self.exam.id, self.level, self.variant.id, self.started_at,
 				self.mode, self.attempts, self.oks, self.failures,
 				self.passed_levels, self.next_grademe_at, self.warned, self.cheated,
-				params=self.variant.params,
+				params=self.variant.params, ended=ended,
 			))
 			self.tell_state_files()
 
