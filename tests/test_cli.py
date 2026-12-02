@@ -4,6 +4,7 @@ Run all the tests from the project root with: python3 -m unittest -v
 """
 
 import getpass
+import json
 import os
 import pty
 import re
@@ -17,6 +18,7 @@ import tempfile
 import threading
 import unittest
 from unittest import mock
+from dataclasses import asdict
 from pathlib import Path
 from random import Random
 
@@ -27,12 +29,13 @@ from pal42.cli import check, display
 from pal42.cli.workspace import Workspace
 from pal42.exam import load_exam
 from pal42.grader import Grade
+from pal42.model import Param
 from pal42.retry import RetryPolicy
 from pal42.session import Session, SessionStore
 from pal42.subject import render
 from pal42.themes import Theme, load_themes
 from pal42.update import Update
-from pal42.variant import Variant
+from pal42.variant import Variant, draw
 from rich.console import Console
 from tests.helpers import ECHO, ECHO_OK, echo_oracle, echo_tests, make_exercise
 
@@ -1059,6 +1062,70 @@ class TestResume(unittest.TestCase):
 		shell = self.run_shell("", "pw", "1", "", "", "finish")
 		self.assertIn("cannot be resumed", output(shell))
 		self.assertEqual(shell.level, 1)
+
+class TestResumeAfterAnUpdate(unittest.TestCase):
+	"""An update of 42pal changed the exercise between two launches: the subject must not change."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.root = Path(self.tmp.name) / "42pal_exam"
+		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
+		self.clock = FakeClock()
+
+	@staticmethod
+	def echo(*values):
+		"""echo_first, whose name and file come from its param: values in this order."""
+		return make_exercise(name="echo_first", assignment_name="echo_$mode",
+			expected_files=("echo_$mode.c",), params=(Param("mode", values),),
+			oracle=echo_oracle, generate_tests=echo_tests)
+
+	def shell(self, exercise):
+		console = Console(file=io.StringIO(), width=100, color_system=None)
+		return Shell(console, Script().ask, Script().ask_password, Workspace(self.root),
+			rng=Random(1), clock=self.clock, sleep=lambda seconds: None, store=self.store,
+			catalog=Catalog({"echo_first": exercise}, []), themes=ECHO_THEMES)
+
+	def save(self, exercise, seed, **fields):
+		"""session.json as written by a shell, with `fields` changed (None: the field is not in the file)."""
+		saved = {**asdict(Session("rank02", 1, f"echo_first#{seed}", self.clock.now - 600, "exam", 1, 0, 1,
+			params=draw(exercise, seed).params)), **fields}
+		self.store.folder.mkdir(parents=True, exist_ok=True)
+		self.store.session_file.write_text(
+			json.dumps({key: value for key, value in saved.items() if value is not None}), encoding="utf-8")
+
+	def test_the_saved_subject_comes_back_though_its_seed_now_draws_another(self):
+		"""Same name, same files, same values: the update gave the values in another order."""
+		before = self.shell(self.echo("common", "only_first"))
+		before.begin(load_exam("rank02", catalog=before.catalog, themes=ECHO_THEMES), "exam", 1)
+		saved = before.variant
+		self.assertEqual(self.store.load().params, saved.params)
+		updated = self.echo("only_first", "common")
+		# Two values given the other way round: the same seed always draws the other one.
+		self.assertNotEqual(draw(updated, saved.seed).params, saved.params)
+		after = self.shell(updated)
+		self.assertTrue(after.restore_saved())
+		self.assertEqual(
+			(after.variant.id, after.variant.params, after.variant.name, after.variant.expected_files),
+			(saved.id, saved.params, saved.name, saved.expected_files))
+
+	def test_an_old_session_without_params_is_drawn_again_with_its_seed(self):
+		"""Saved by a 42pal that kept no params: read (never set aside), drawn as before."""
+		updated = self.echo("only_first", "common")
+		self.save(updated, 5, params=None)
+		self.assertNotIn("params", json.loads(self.store.session_file.read_text(encoding="utf-8")))
+		shell = self.shell(updated)
+		self.assertTrue(shell.restore_saved())
+		self.assertEqual((shell.variant.id, shell.variant.params), ("echo_first#5", draw(updated, 5).params))
+		self.assertEqual(self.store.moved_aside, [])
+
+	def test_a_combination_gone_is_drawn_again_with_its_seed(self):
+		"""The update removed the saved value: the seed draws one of the values left."""
+		updated = self.echo("only_first", "all")
+		self.save(updated, 5, params={"mode": "common"})
+		shell = self.shell(updated)
+		self.assertTrue(shell.restore_saved())
+		self.assertEqual((shell.variant.id, shell.variant.params), ("echo_first#5", draw(updated, 5).params))
 
 def git(*args, cwd):
 	"""Run git in `cwd`; return the finished process (output as text)."""

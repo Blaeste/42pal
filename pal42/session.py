@@ -88,8 +88,10 @@ def set_aside(path, when=None):
 class Session:
 	"""An exam in progress, as saved in session.json.
 
-	variant is the subject as exo#seed, enough to draw it again; mode is
-	"exam" or "revision". Times are
+	variant is the subject as exo#seed, enough to draw it again; params
+	are the values drawn for it, so that an update of the exercise cannot
+	change the subject of an exam in progress (None in a session.json of an
+	older 42pal: the seed draws it again). mode is "exam" or "revision". Times are
 	seconds since 1970 (time.time()), so that they still make sense after
 	the terminal was closed and opened again.
 	"""
@@ -106,6 +108,7 @@ class Session:
 	warned: bool = False
 	# True once the cheat menu was used during this exam.
 	cheat: bool = False
+	params: dict | None = None
 
 class SessionStore:
 	"""session.json, history.json and grades.json, in `folder` (~/.42pal by default).

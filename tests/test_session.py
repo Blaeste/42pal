@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from dataclasses import asdict
 from datetime import datetime
 
 from pal42.session import Session, SessionStore, set_aside, write_atomic
@@ -35,6 +36,22 @@ class TestSessionStore(unittest.TestCase):
 		"""Every field comes back as it was, even in a new store."""
 		self.store.save(SESSION)
 		self.assertEqual(SessionStore(self.store.folder).load(), SESSION)
+
+	def test_the_values_of_the_subject_are_saved_with_it(self):
+		"""params, the values drawn: an update that changes the exercise cannot change the subject."""
+		session = Session(**{**SESSION.__dict__, "params": {"mode": "common", "order": "first"}})
+		self.store.save(session)
+		self.assertEqual(SessionStore(self.store.folder).load(), session)
+
+	def test_a_session_saved_before_the_params_is_still_read(self):
+		"""An old session.json, without params: read with params None, never set aside."""
+		old = {key: value for key, value in asdict(SESSION).items() if key != "params"}
+		self.store.folder.mkdir(parents=True)
+		self.store.session_file.write_text(json.dumps(old), encoding="utf-8")
+		self.assertEqual(self.store.load(), SESSION)
+		self.assertIsNone(self.store.load().params)
+		self.store.save(SESSION)
+		self.assertEqual(self.store.moved_aside, [])
 
 	def test_no_session_and_a_broken_file_both_give_none(self):
 		"""Nothing saved, or a file that is not a session: no session, no crash."""
