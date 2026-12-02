@@ -7,7 +7,9 @@ the one before. A broken file (its bytes read, but not what they should
 be) is never written over: it is set aside first (set_aside). One that
 cannot be opened for now (no permission, a disk error) is neither set
 aside nor written: that write is skipped. Reading either gives nothing
-meanwhile. Like the rest of the core, this module never prints.
+meanwhile. A write that fails (a full disk, a read-only folder) is skipped
+too, and leaves the file as it was. Like the rest of the core, this module
+never prints.
 """
 
 import json
@@ -22,6 +24,10 @@ STATE_DIR = Path.home() / ".42pal"
 
 # The grademe kept in grades.json: enough for the progress, never a huge file.
 MAX_GRADES = 5000
+
+# The modes of an exam: a session.json of another mode (written by hand, or
+# by a later 42pal) is broken, never resumed.
+MODES = ("exam", "revision")
 
 def write_atomic(path, text):
 	"""Write `text` in the file `path` at once: all of it, or the file as it was before.
@@ -88,8 +94,10 @@ def set_aside(path, when=None):
 class Session:
 	"""An exam in progress, as saved in session.json.
 
-	variant is the subject as exo#seed, enough to draw it again; mode is
-	"exam" or "revision". Times are
+	variant is the subject as exo#seed, enough to draw it again; params
+	are the values drawn for it, so that an update of the exercise cannot
+	change the subject of an exam in progress (None in a session.json of an
+	older 42pal: the seed draws it again). mode is one of MODES. Times are
 	seconds since 1970 (time.time()), so that they still make sense after
 	the terminal was closed and opened again.
 	"""
@@ -106,15 +114,17 @@ class Session:
 	warned: bool = False
 	# True once the cheat menu was used during this exam.
 	cheat: bool = False
+	params: dict | None = None
 
 class SessionStore:
 	"""session.json, history.json and grades.json, in `folder` (~/.42pal by default).
 
 	A file that cannot be read gives nothing (no session, an empty history).
 	A broken one is set aside before the next write: moved_aside lists where
-	those files went. One that cannot be opened for now is left as it is,
-	and its write skipped: skipped lists those files, once a write. Both for
-	the front-ends to say so.
+	those files went. One that cannot be opened for now, or set aside, is
+	left as it is, and its write skipped; so is a write that fails (a full
+	disk, a read-only folder): skipped lists those files, once a write. Both
+	for the front-ends to say so; no write raises an OSError.
 	"""
 
 	def __init__(self, folder=STATE_DIR):
@@ -126,23 +136,37 @@ class SessionStore:
 		self.skipped = []
 
 	def _read_session(self):
-		"""(the saved session or None, what the file is): a dict that is not a Session is BROKEN too."""
+		"""(the saved session or None, what the file is): a dict that is not a Session, or of no known mode, is BROKEN too."""
 		data, found = read_json(self.session_file, dict)
 		if data is None:
 			return None, found
 		try:
-			return Session(**data), FOUND
+			session = Session(**data)
 		except TypeError:
 			return None, BROKEN
+		return (session, FOUND) if session.mode in MODES else (None, BROKEN)
 
 	def _writable(self, path, found):
-		"""True when `path` may be written: a BROKEN one is set aside first, an UNREADABLE one is skipped."""
+		"""True when `path` may be written: a BROKEN one is set aside first, an UNREADABLE one is skipped.
+
+		So is a BROKEN one that cannot be set aside (a read-only folder).
+		"""
+		if found == BROKEN:
+			try:
+				self.moved_aside.append(set_aside(path))
+			except OSError:
+				found = UNREADABLE
 		if found == UNREADABLE:
 			self.skipped.append(path)
 			return False
-		if found == BROKEN:
-			self.moved_aside.append(set_aside(path))
 		return True
+
+	def _write(self, path, text):
+		"""Write `text` in `path` at once; a write that fails leaves the file as it was, and is skipped."""
+		try:
+			write_atomic(path, text)
+		except OSError:
+			self.skipped.append(path)
 
 	def _add(self, path, entry, keep=None):
 		"""Add `entry` at the end of the list in `path` (the last `keep` only), if it may be written."""
@@ -150,12 +174,12 @@ class SessionStore:
 		if not self._writable(path, found):
 			return
 		entries = (entries or []) + [entry]
-		write_atomic(path, json.dumps(entries[-keep:] if keep else entries, indent="\t"))
+		self._write(path, json.dumps(entries[-keep:] if keep else entries, indent="\t"))
 
 	def save(self, session):
 		"""Write `session`, replacing the one saved before: set aside if broken, kept (and not written) if unreadable."""
 		if self._writable(self.session_file, self._read_session()[1]):
-			write_atomic(self.session_file, json.dumps(asdict(session), indent="\t"))
+			self._write(self.session_file, json.dumps(asdict(session), indent="\t"))
 
 	def load(self):
 		"""Return the saved session, or None if there is none or it is broken.
@@ -168,13 +192,17 @@ class SessionStore:
 	def clear(self):
 		"""Remove the saved session: there is no exam to resume any more.
 
-		A broken one is set aside; one that cannot be read for now is left as it is.
+		A broken one is set aside; one that cannot be read for now, or
+		removed (a read-only folder), is left as it is.
 		"""
 		found = self._read_session()[1]
-		if found in (FOUND, MISSING):
-			self.session_file.unlink(missing_ok=True)
-		else:
+		if found not in (FOUND, MISSING):
 			self._writable(self.session_file, found)
+			return
+		try:
+			self.session_file.unlink(missing_ok=True)
+		except OSError:
+			self.skipped.append(self.session_file)
 
 	def history(self):
 		"""Return the finished exams, oldest first ([] if none, or if it cannot be read)."""

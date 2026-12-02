@@ -14,6 +14,8 @@ from pal42.model import TestCase
 from pal42.runners.c import CRunner
 from pal42.variant import Variant
 from tests.helpers import ECHO, ECHO_OK, echo_oracle, echo_tests, make_exercise
+from tests.test_checks import fake_valgrind
+from tests.test_runner_c import COMPILERS
 
 class TestGrade(unittest.TestCase):
 	"""grade(variant, rendu, runner) on a made-up exercise."""
@@ -262,6 +264,59 @@ class TestGradeFunction(unittest.TestCase):
 		self.assertIn("Forbidden function: strlen", result.trace)
 		self.assertNotIn("printf", result.trace)
 
+# printf only: gcc still calls puts for the first one and putchar for the second, even in -O0.
+PRINTF_ECHO = r"""#include <stdio.h>
+
+int	main(int ac, char **av)
+{
+	if (ac == 2)
+		printf("%s\n", av[1]);
+	else
+		printf("\n");
+	return (0);
+}
+"""
+PUTS_ECHO = PRINTF_ECHO.replace('printf("%s\\n", av[1]);', "puts(av[1]);")
+
+@unittest.skipUnless(COMPILERS, "neither gcc nor clang is installed")
+class TestCallsPutByTheCompiler(unittest.TestCase):
+	"""Only the functions of the source count, not the ones a compiler puts in their place."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.rendu = Path(self.tmp.name)
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def grade(self, code, compiler, allowed):
+		"""Grade `code` for echo_first with the `allowed` functions, compiled like an exam that names `compiler`."""
+		exo = make_exercise(name="echo_first", expected_files=("echo_first.c",), allowed_functions=allowed,
+			oracle=echo_oracle, generate_tests=echo_tests)
+		(self.rendu / "echo_first.c").write_text(code, encoding="utf-8")
+		runner = CRunner((compiler, "-Wall", "-Wextra", "-Werror"))
+		return grade(Variant(exo, 0, {"mode": "common"}), self.rendu, runner)
+
+	def test_printf_is_never_refused_for_the_puts_of_the_compiler(self):
+		for compiler in COMPILERS:
+			with self.subTest(compiler=compiler):
+				result = self.grade(PRINTF_ECHO, compiler, ("printf",))
+				self.assertTrue(result.passed, result.trace)
+
+	def test_a_forbidden_printf_is_named_printf(self):
+		"""The trace names the function the student wrote, and shows the command of the exam."""
+		for compiler in COMPILERS:
+			with self.subTest(compiler=compiler):
+				result = self.grade(PRINTF_ECHO, compiler, ("write",))
+				self.assertIn("Forbidden function: printf\n", result.trace)
+				self.assertNotIn("puts", result.trace)
+
+	def test_a_puts_written_in_the_source_is_refused(self):
+		for compiler in COMPILERS:
+			with self.subTest(compiler=compiler):
+				result = self.grade(PUTS_ECHO, compiler, ("printf",))
+				self.assertIn("Forbidden function: puts\n", result.trace)
+
 LEAKY_ECHO = r"""#include <stdlib.h>
 #include <unistd.h>
 
@@ -348,6 +403,21 @@ class TestLeaks(unittest.TestCase):
 		result = self.grade(LEAKY_ECHO, valgrind="no_such_valgrind")
 		self.assertTrue(result.passed, result.trace)
 		self.assertIn("valgrind", result.warnings[0])
+
+	def test_an_unfinished_memory_check_passes_with_a_warning_that_says_why(self):
+		"""valgrind killed before the end (SIGKILL, like the OOM killer): neither KO nor clean."""
+		tools = tempfile.TemporaryDirectory()
+		self.addCleanup(tools.cleanup)
+		valgrind = fake_valgrind(tools.name, "", "kill -s KILL $$")
+		steps = []
+		result = self.grade(CLEAN_ECHO, valgrind=str(valgrind),
+			progress=lambda number, total, step="output": steps.append(step))
+		self.assertTrue(result.passed, result.trace)
+		self.assertEqual(result.trace, "")
+		self.assertEqual(result.warnings,
+			("Memory not checked: the program was killed by SIGKILL under valgrind on test 1",))
+		# The next tests would likely end the same way, after 30 s for a slow program: not run.
+		self.assertEqual(steps.count("memory"), 1)
 
 LIST_HEADER = "#ifndef FT_LIST_H\n# define FT_LIST_H\n\ntypedef struct s_list\n{\n\tstruct s_list\t*next;\n\tint\t\t\t\tvalue;\n}\tt_list;\n\nint\tft_list_size(t_list *begin);\n\n#endif\n"
 

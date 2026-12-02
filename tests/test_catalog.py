@@ -7,8 +7,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pal42.catalog import EXERCISES_DIR, load_catalog
+from pal42.catalog import EXERCISES_DIR, Catalog, load_catalog
+from pal42.model import Param
 from pal42.variant import draw
+from tests.helpers import make_exercise
 
 # A valid exercise.py, to write in a temporary exercises/ folder.
 EXERCISE_SOURCE = """
@@ -104,3 +106,18 @@ class TestRealCatalog(unittest.TestCase):
 	def test_real_catalog_has_no_warning(self):
 		"""Every folder of exercises/ gives an exercise: none is skipped."""
 		self.assertEqual(load_catalog().warnings, [])
+
+class TestSavedVariant(unittest.TestCase):
+	"""catalog.variant(id, params): the subject of a saved exam, found again."""
+
+	def test_a_variant_comes_back_with_its_saved_params(self):
+		"""exo#seed and the params saved with it: the same subject, even if an update changed the draw."""
+		before = Catalog({"char_filter": make_exercise()}, [])
+		saved = before.variant("char_filter#17")
+		after = Catalog({"char_filter": make_exercise(params=(Param("mode", ("all", "none", "common", "only_first")),))}, [])
+		self.assertEqual(after.variant("char_filter#17", saved.params).params, saved.params)
+		# Without params (an old session.json), or params gone: drawn with the seed.
+		for params in (None, {"mode": "gone"}):
+			self.assertEqual(after.variant("char_filter#17", params).params,
+				draw(after.exercises["char_filter"], 17).params, params)
+		self.assertIsNone(after.variant("gone#17", saved.params))
