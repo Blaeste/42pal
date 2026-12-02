@@ -4,6 +4,7 @@ Run all the tests from the project root with: python3 -m unittest -v
 """
 
 import getpass
+import json
 import os
 import subprocess
 import sys
@@ -84,9 +85,11 @@ class TestReport(unittest.TestCase):
 
 	def test_odd_entries_of_the_history_are_no_crash(self):
 		"""history.json written by hand: a last entry that is not an object, a grade that is not a number."""
-		self.store.add_history({"exam": "rank02", "end": "passed", "grade": "full"})
+		self.store.folder.mkdir(parents=True, exist_ok=True)
+		self.store.history_file.write_text(json.dumps([{"exam": "rank02", "end": "passed", "grade": "full"}]))
 		self.assertEqual(dict(report(ROOT, self.store))["last exam"], "rank02, passed, full/100")
-		self.store.add_history("not an exam")
+		self.store.history_file.write_text(json.dumps([{"exam": "rank02", "end": "passed", "grade": "full"},
+			"not an exam"]))
 		self.assertEqual(dict(report(ROOT, self.store))["last exam"], "rank02, passed, full/100")
 
 	def test_nothing_personal_in_it(self):
