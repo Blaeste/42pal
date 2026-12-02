@@ -786,7 +786,12 @@ class TestNoHorizontalScrollInTheExam(FullScreenTest):
 			await self.login_to_exams(pilot)
 			await pilot.press("enter", "enter")
 			await pilot.pause()
-			await self.type(pilot, "x" * 150)
+			# Put in the command line at once: 150 key presses one by one took 14 s.
+			command = app.screen.query_one("#command")
+			command.value = "x" * 150
+			await pilot.press("enter")
+			await pilot.pause()
+			self.assertIn("x" * 60, log_text(app.screen))
 			log = app.screen.query_one("#log")
 			self.assertLessEqual(log.virtual_size.width, log.scrollable_content_region.width)
 
