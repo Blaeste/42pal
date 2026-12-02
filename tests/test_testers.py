@@ -365,6 +365,14 @@ class TestInstall(TesterTestCase):
 		self.assertEqual([path for path in left if path.exists()], [])
 		self.assertTrue(in_progress.is_dir())
 
+	def test_without_git_a_copy_there_is_ready_not_an_update_that_can_only_fail(self):
+		"""Its commit cannot be read, nor a new one downloaded: the copy there runs."""
+		self.install()
+		newer = replace(self.tester, tag="v9.9.10", commit="f" * 40)
+		with mock.patch.dict(os.environ, {"PATH": str(self.tmp / "nothing")}):
+			self.assertEqual(testers.state(newer, self.root), testers.READY)
+			self.assertEqual(testers.state(newer, self.tmp / "elsewhere"), testers.MISSING)
+		self.assertEqual(testers.state(newer, self.root), testers.OUTDATED)
 
 	def test_an_error_of_git_that_is_not_utf8_is_no_crash(self):
 		"""git names the folder it could not clone as it is: a byte of latin-1 in it."""

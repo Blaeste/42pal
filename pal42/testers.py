@@ -176,10 +176,17 @@ def _commit(path):
 	return output if ok else None
 
 def state(tester, root=None):
-	"""MISSING (never downloaded), OUTDATED (another commit than the one of 42pal) or READY."""
+	"""MISSING (never downloaded), OUTDATED (another commit than the one of 42pal) or READY.
+
+	Without git, the commit of the copy cannot be read, and no other could be
+	downloaded: an update could only fail. The copy there is READY: it runs
+	as it is, and its version is checked again once git is back.
+	"""
 	path = folder(tester, root)
 	if not (path / tester.launcher).is_file():
 		return MISSING
+	if shutil.which("git") is None:
+		return READY
 	return READY if _commit(path) == tester.commit else OUTDATED
 
 def _changed(path):
