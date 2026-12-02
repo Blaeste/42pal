@@ -1293,6 +1293,9 @@ class Pal42App(App):
 			self.notify(f"{t('The download failed:')} {why}", severity="error", timeout=10)
 			return state == testers_core.OUTDATED
 		self.notify(t("{tester} is ready ({tag}).", tester=tester.name, tag=tester.tag), timeout=3)
+		# A note of the install, already translated (the student's changes kept aside...).
+		if why:
+			self.notify(why, severity="warning", timeout=10)
 		return True
 
 	async def test_folders(self, tester):

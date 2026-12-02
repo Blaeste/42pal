@@ -23,7 +23,7 @@ from pal42.cli.workspace import Workspace
 from rich.console import Console
 from tests.test_cli import ECHO_CATALOG, ECHO_THEMES, FakeClock, Script
 from tests.test_testers import DefaultState, fake_tester, new_tag, results
-from tests.test_tui import FullScreenTest, log_text, screen_test
+from tests.test_tui import FullScreenTest, log_text, screen_test, toasts
 
 # Never the real ~/.42pal: a test that forgets its settings_file or its testers root fails loudly (tests/test_testers.py).
 DEFAULT_STATE = DefaultState()
@@ -201,6 +201,19 @@ class TestTheTextMenus(TestersTestCase):
 		self.assertIn("The download failed", text)
 		self.assertEqual(text.count("1. libfterator"), 2)
 
+	def test_the_note_of_an_install_is_shown_as_it_is(self):
+		"""install() can succeed with a note (the student's changes kept aside): said after the ready line."""
+		ready = f"libfterator is ready ({self.tester.tag})."
+		for note, last_lines in (("note [x] and [/y]", [ready, "note [x] and [/y]"]), ("", [ready])):
+			console = Console(file=io.StringIO(), width=100, color_system=None)
+			shell = Shell(console, Script("y").ask, None, Workspace(self.folder / "exam"),
+				catalog=ECHO_CATALOG, themes=ECHO_THEMES)
+			self.configure(shell)
+			with mock.patch.object(testers, "install", lambda *args: (True, note)):
+				self.assertTrue(shell._tester_ready(self.tester))
+			lines = console.file.getvalue().splitlines()
+			self.assertEqual(lines[-len(last_lines):], last_lines, note)
+
 	def test_a_new_version_offered_and_refused_runs_the_one_installed(self):
 		testers.install(self.tester, self.testers_root, environ={})
 		newer = replace(self.tester, tag="v9.9.10", commit=new_tag(self.repo, "v9.9.10"))
@@ -336,6 +349,23 @@ class TestTheScreens(FullScreenTest, TestersTestCase):
 			await self.give_folder(pilot, self.folder / "nothing")
 			self.assertIsInstance(app.screen, FolderScreen)
 			self.assertIn("No folder here", str(app.screen.query_one("#folder-status").render()))
+
+	@screen_test
+	async def test_the_note_of_an_install_is_a_notification(self):
+		for note in ("note [x] and [/y]", ""):
+			app = self.app()
+			with mock.patch.object(testers, "install", lambda *args: (True, note)):
+				async with app.run_test(size=(100, 40), notifications=True) as pilot:
+					await self.to_testers(pilot)
+					await pilot.press("enter")
+					await pilot.pause()
+					await pilot.press("enter")
+					await self.wait_for(pilot, FolderScreen)
+					await pilot.pause()
+					shown = toasts(app)
+			self.assertIn(f"libfterator is ready ({self.tester.tag}).", shown)
+			self.assertEqual(note in shown, bool(note))
+			self.assertEqual(len(shown), 3 if note else 2, shown)
 
 	@screen_test
 	async def test_the_download_refused(self):

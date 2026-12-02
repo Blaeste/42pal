@@ -520,6 +520,9 @@ class Shell:
 			self.console.print()
 			return state == testers_core.OUTDATED
 		self.console.print(f"[green]{t('{tester} is ready ({tag}).', tester=escape(tester.name), tag=tester.tag)}[/]")
+		# A note of the install, already translated (the student's changes kept aside...).
+		if why:
+			self.console.print(why, markup=False)
 		return True
 
 	def _ask_project(self, tester):
