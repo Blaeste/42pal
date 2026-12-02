@@ -12,11 +12,12 @@ import tempfile
 import unittest
 from pathlib import Path
 from random import Random
+from unittest import mock
 
 import pal42.cli  # noqa: F401  (puts vendor/ in Python's path, for textual)
 from pal42.cli.tui import (
 	LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen,
-	capture_console,
+	capture_console, run_exam, run_practice,
 )
 from textual.widgets._toast import Toast
 from pal42.cli.workspace import Workspace
@@ -638,3 +639,32 @@ class TestNotifications(FullScreenTest):
 			shown = "\n".join(toasts(app))
 			self.assertIn("The download failed: [bold] fatal: bad ref [/x]", shown)
 			self.assertIn("[link] [/x] from a program", shown)
+
+class TestExitCode(unittest.TestCase):
+	"""A crash of textual gives an exit code that says so; the terminal is given back as before."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.workspace = Workspace(Path(self.tmp.name) / "42pal_exam")
+		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
+
+	def app_ending_with(self, code):
+		"""Pal42App as textual leaves it: run() gives nothing back after a crash, return_code says 1."""
+		class Ended:
+			practice = False
+			update_check = None
+			return_code = code
+			def __init__(app, shell, practice=False, theme=None):
+				app.shell = shell
+			def run(app):
+				return None
+		return Ended
+
+	def test_a_crash_gives_1_and_a_normal_end_0(self):
+		for code, expected in ((1, 1), (0, 0), (None, 0)):
+			with mock.patch("pal42.cli.tui.Pal42App", self.app_ending_with(code)), \
+					mock.patch("pal42.cli.tui.finish_in_terminal") as finish:
+				self.assertEqual(run_exam(self.workspace, self.store), expected, code)
+				self.assertEqual(run_practice(self.workspace), expected, code)
+			self.assertEqual(finish.call_count, 2)

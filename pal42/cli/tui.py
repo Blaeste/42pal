@@ -1554,6 +1554,7 @@ def run_exam(workspace, store, update_check=None):
 	"""42pal in full screen, on the real terminal; return the exit code.
 
 	update_check: the check for a newer 42pal started at launch, if any.
+	A crash of the full screen gives textual's code (1), not 0.
 	"""
 	shell = ScreenShell(capture_console(), None, None, workspace=workspace, store=store)
 	app = Pal42App(shell)
@@ -1561,7 +1562,7 @@ def run_exam(workspace, store, update_check=None):
 	final = app.run()
 	# Practice chosen in the first menu: the app ends with the practice shell.
 	finish_in_terminal(final, app.shell, practice=app.practice)
-	return 0
+	return app.return_code or 0
 
 def run_practice(workspace, theme=None):
 	"""Practice in full screen, on the real terminal; return the exit code.
@@ -1574,6 +1575,8 @@ def run_practice(workspace, theme=None):
 		Console().print(t("No exercise to practise '{theme}' yet. Themes: {themes}",
 			theme=escape(theme), themes=", ".join(choices)))
 		return 1
-	final = Pal42App(shell, practice=True, theme=theme).run()
+	app = Pal42App(shell, practice=True, theme=theme)
+	final = app.run()
 	finish_in_terminal(final, shell, practice=True)
-	return 0
+	# A crash of the full screen gives textual's code (1), not 0.
+	return app.return_code or 0
