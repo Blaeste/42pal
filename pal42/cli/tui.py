@@ -1114,9 +1114,9 @@ class Pal42App(App):
 		"""Show a menu; return the value of the item chosen, or BACK.
 
 		What the last action could not keep (a state file set aside or not
-		written) is said first, in a notification.
+		written) is said first, in a warning: the yellow of the text shell.
 		"""
-		self.run_quietly(self.shell.tell_state_files)
+		self.run_quietly(self.shell.tell_state_files, severity="warning")
 		return await self.push_screen(MenuScreen(title, items, first, highlight, last, subtitle),
 			wait_for_dismiss=True)
 
@@ -1174,8 +1174,8 @@ class Pal42App(App):
 			current = step.menu
 		screen.finish_command(False, printed)
 
-	def run_quietly(self, action):
-		"""Run action() in the shell; what it printed is shown as a notification."""
+	def run_quietly(self, action, severity="information"):
+		"""Run action() in the shell; what it printed is shown as a notification of `severity`."""
 		console = self.shell.console
 		console.begin_capture()
 		try:
@@ -1183,7 +1183,7 @@ class Pal42App(App):
 		finally:
 			printed = console.end_capture()
 		if printed.strip():
-			self.notify(Text.from_ansi(printed).plain.strip(), timeout=8)
+			self.notify(Text.from_ansi(printed).plain.strip(), severity=severity, timeout=8)
 		return result
 
 	# The examshell, when a practice took its place (Back gives it back).

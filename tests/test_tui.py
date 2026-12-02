@@ -693,6 +693,9 @@ class TestStateFilesSaid(FullScreenTest):
 				shown = " ".join(" ".join(toasts(app)).split())
 				self.assertEqual(shown.count("settings.json could not be read: it is kept as"), 1)
 				self.assertIn(moved.name, shown)
+				# A warning, like the yellow ! of the text shell.
+				[toast] = [toast for toast in app.screen.query(Toast) if "settings.json" in toast.render().plain]
+				self.assertTrue(toast.has_class("-warning"))
 
 class TestExitCode(unittest.TestCase):
 	"""A crash of textual gives an exit code that says so; the terminal is given back as before."""
