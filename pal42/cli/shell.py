@@ -288,10 +288,16 @@ class Shell:
 		question; one whose subject is gone cannot be resumed. Both are said.
 		The subject comes back with the values saved with it, even if an
 		update changed what its seed draws. A session.json of no known mode
-		is broken: there is nothing to resume.
+		is broken, and one of an exam already in the history is over: there
+		is nothing to resume.
 		"""
 		session = self.store.load() if self.store else None
 		if session is None:
+			return False
+		if self.store.finished(session):
+			# Over and in the history already: its session.json could not be
+			# removed then. Never resumed, never kept twice; removed if it can be.
+			self.store.clear()
 			return False
 		catalog, themes = self._catalog()
 		try:
@@ -945,6 +951,9 @@ class Shell:
 		return {
 			"exam": self.exam.id,
 			"title": self.exam.title,
+			# With the exam, what finds it again: a session.json that could not
+			# be removed at its end is never resumed (store.finished).
+			"started_at": self.started_at,
 			"ended_at": datetime.fromtimestamp(self.clock()).isoformat(timespec="seconds"),
 			"levels_passed": self.passed_levels,
 			"grade": self.grade,

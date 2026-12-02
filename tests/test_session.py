@@ -74,6 +74,18 @@ class TestSessionStore(unittest.TestCase):
 		SessionStore(self.store.folder).add_history(second)
 		self.assertEqual(SessionStore(self.store.folder).history(), [first, second])
 
+	def test_an_exam_already_in_the_history_is_finished(self):
+		"""Same exam, same start: its end is kept, its session.json could not be removed then."""
+		self.store.add_history({"exam": "rank02", "end": "finish"})
+		self.assertFalse(self.store.finished(SESSION))
+		self.store.add_history({"exam": "rank03", "started_at": SESSION.started_at})
+		self.store.add_history({"exam": "rank02", "started_at": SESSION.started_at + 1})
+		self.assertFalse(self.store.finished(SESSION))
+		self.store.add_history({"exam": "rank02", "started_at": SESSION.started_at, "end": "finish"})
+		self.assertTrue(self.store.finished(SESSION))
+		self.store.history_file.write_text("[{", encoding="utf-8")
+		self.assertFalse(self.store.finished(SESSION))
+
 	def test_broken_history_gives_an_empty_one(self):
 		"""history.json cut in the middle: an empty history, no crash."""
 		self.store.folder.mkdir(parents=True)

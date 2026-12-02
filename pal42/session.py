@@ -181,6 +181,19 @@ class SessionStore:
 		if self._writable(self.session_file, self._read_session()[1]):
 			self._write(self.session_file, json.dumps(asdict(session), indent="\t"))
 
+	def finished(self, session):
+		"""True when `session` is in the history already (same exam, same start): it is over.
+
+		Its session.json could not be removed at its end (a read-only
+		folder, a file unreadable for a while): it must never be resumed, nor
+		kept twice. The entries of an older 42pal have no started_at: never.
+		"""
+		return any(
+			isinstance(entry, dict) and entry.get("exam") == session.exam
+			and entry.get("started_at") == session.started_at
+			for entry in self.history()
+		)
+
 	def load(self):
 		"""Return the saved session, or None if there is none or it is broken.
 

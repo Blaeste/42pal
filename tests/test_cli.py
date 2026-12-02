@@ -1169,6 +1169,65 @@ class TestResumeAfterAnUpdate(unittest.TestCase):
 		self.assertTrue(shell.restore_saved())
 		self.assertEqual((shell.variant.id, shell.variant.params), ("echo_first#5", draw(updated, 5).params))
 
+class TestFinishedExam(unittest.TestCase):
+	"""An exam over whose session.json could not be removed: never offered again, never kept twice."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.root = Path(self.tmp.name) / "42pal_exam"
+		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
+		self.exam = load_exam("rank02", catalog=ECHO_CATALOG, themes=ECHO_THEMES)
+		self.clock = FakeClock()
+
+	def shell(self):
+		console = Console(file=io.StringIO(), width=100, color_system=None)
+		return Shell(console, Script().ask, Script().ask_password, Workspace(self.root),
+			rng=Random(1), clock=self.clock, sleep=lambda seconds: None,
+			store=self.store, catalog=ECHO_CATALOG, themes=ECHO_THEMES)
+
+	def finish(self, when_clearing):
+		"""Start an exam, then finish it with `when_clearing` (a context) around the end."""
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		self.clock.now += 600
+		with when_clearing:
+			self.assertTrue(shell.handle("finish"))
+		return shell
+
+	def assertNotOfferedAgain(self):
+		[entry] = self.store.history()
+		self.assertEqual((entry["exam"], entry["started_at"]), ("rank02", 1000.0))
+		later = self.shell()
+		self.assertFalse(later.restore_saved())
+		self.assertEqual(len(self.store.history()), 1)
+		self.assertFalse(self.store.session_file.exists())
+
+	def test_a_session_json_that_could_not_be_removed(self):
+		"""unlink refused (a read-only folder...): the exam is in the history, session.json still there."""
+		self.finish(mock.patch.object(Path, "unlink", side_effect=PermissionError(errno.EACCES, "denied")))
+		self.assertTrue(self.store.session_file.exists())
+		self.assertNotOfferedAgain()
+
+	@unittest.skipIf(os.geteuid() == 0, "root reads a file even without the permission")
+	def test_a_session_json_that_could_not_be_read_at_the_end(self):
+		"""No permission at the end of the exam: kept as it was, then readable again at the next launch."""
+		class Unreadable:
+			def __enter__(context):
+				self.store.session_file.chmod(0)
+			def __exit__(context, *error):
+				self.store.session_file.chmod(0o600)
+		self.finish(Unreadable())
+		self.assertTrue(self.store.session_file.exists())
+		self.assertNotOfferedAgain()
+
+	def test_an_old_history_without_starts_still_offers_the_exam(self):
+		"""History entries of an older 42pal have no started_at: the saved exam is still resumed."""
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		self.store.add_history({"exam": "rank02", "end": "finish", "seconds": 600})
+		self.assertTrue(self.shell().restore_saved())
+
 def git(*args, cwd):
 	"""Run git in `cwd`; return the finished process (output as text)."""
 	return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
