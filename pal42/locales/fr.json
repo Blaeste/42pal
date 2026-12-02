@@ -302,6 +302,7 @@
 	"Unknown command: {command}. Type help for the list.": "Commande inconnue : {command}. Tape help pour la liste.",
 	"Update it now?": "Le mettre à jour maintenant ?",
 	"Update now": "Mettre à jour",
+	"Updating…": "Mise à jour…",
 	"Update now?": "Mettre à jour maintenant ?",
 	"Update {tester} to get its visualizer.": "Mets {tester} à jour pour avoir son visualiseur.",
 	"Visualize": "Visualiser",

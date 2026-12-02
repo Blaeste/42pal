@@ -286,6 +286,26 @@ class TestUpdateScreen(FullScreenTest):
 		self.assertIs(app.return_value, RESTART)
 
 	@screen_test
+	async def test_the_update_is_said_in_the_language_of_42pal(self):
+		"""Updating… is translated like the rest: in French while the pull runs (here, then fails)."""
+		from pal42 import i18n
+		from pal42.update import Update
+		from tests.test_cli import FakeCheck
+		self.addCleanup(i18n.set_language, "en")
+		i18n.set_language("fr")
+		app = self.exam_app()
+		app.update_check = FakeCheck(Update(3, ("feat: add a",)))
+		app.updater = lambda: (False, "no network")
+		async with app.run_test(size=(100, 40), notifications=True) as pilot:
+			await self.login(pilot)
+			await pilot.press("enter")
+			for _ in range(100):
+				await pilot.pause(0.05)
+				if len(toasts(app)) >= 2:
+					break
+			self.assertIn("Mise à jour…", toasts(app))
+
+	@screen_test
 	async def test_not_now_goes_to_the_menus(self):
 		from pal42.update import Update
 		from tests.test_cli import FakeCheck

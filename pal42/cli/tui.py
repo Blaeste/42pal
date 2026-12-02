@@ -1381,7 +1381,7 @@ class Pal42App(App):
 			return True
 		if choice == "later":
 			return False
-		self.notify("Updating…", timeout=3)
+		self.notify(t("Updating…"), timeout=3)
 		ok, why = await asyncio.to_thread(self.updater)
 		if not ok:
 			self.notify(t("The update failed, nothing was changed: {why}", why=why), severity="error", timeout=10)
