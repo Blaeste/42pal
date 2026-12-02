@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from dataclasses import asdict
 from datetime import datetime
 
 from pal42.session import Session, SessionStore, set_aside, write_atomic
@@ -35,6 +36,22 @@ class TestSessionStore(unittest.TestCase):
 		"""Every field comes back as it was, even in a new store."""
 		self.store.save(SESSION)
 		self.assertEqual(SessionStore(self.store.folder).load(), SESSION)
+
+	def test_the_values_of_the_subject_are_saved_with_it(self):
+		"""params, the values drawn: an update that changes the exercise cannot change the subject."""
+		session = Session(**{**SESSION.__dict__, "params": {"mode": "common", "order": "first"}})
+		self.store.save(session)
+		self.assertEqual(SessionStore(self.store.folder).load(), session)
+
+	def test_a_session_saved_before_the_params_is_still_read(self):
+		"""An old session.json, without params: read with params None, never set aside."""
+		old = {key: value for key, value in asdict(SESSION).items() if key != "params"}
+		self.store.folder.mkdir(parents=True)
+		self.store.session_file.write_text(json.dumps(old), encoding="utf-8")
+		self.assertEqual(self.store.load(), SESSION)
+		self.assertIsNone(self.store.load().params)
+		self.store.save(SESSION)
+		self.assertEqual(self.store.moved_aside, [])
 
 	def test_no_session_and_a_broken_file_both_give_none(self):
 		"""Nothing saved, or a file that is not a session: no session, no crash."""
@@ -110,6 +127,16 @@ class TestAFileThatCannotBeRead(unittest.TestCase):
 		self.store.clear()
 		self.assertFalse(self.store.session_file.exists())
 		self.assertIn(b"{not json", self.broken("session.json").values())
+
+	def test_a_session_of_an_unknown_mode_is_broken(self):
+		"""Written by hand, or by a later 42pal: not resumed, and set aside before the next write."""
+		for mode in ("speedrun", "", None, ["exam"], 1):
+			content = json.dumps({**asdict(SESSION), "mode": mode}).encode()
+			self.write("session.json", content)
+			self.assertIsNone(self.store.load(), mode)
+			self.store.save(SESSION)
+			self.assertEqual(self.store.load(), SESSION)
+			self.assertIn(content, self.broken("session.json").values())
 
 	def test_a_file_set_aside_before_is_never_written_over(self):
 		when = datetime(2026, 11, 26, 15, 30, 12)
@@ -195,8 +222,8 @@ class TestWrittenAtOnce(unittest.TestCase):
 	def test_a_crash_before_the_replace(self):
 		for write in (lambda: self.store.add_history({"exam": "rank03"}), lambda: self.store.add_grade({"passed": False}),
 				lambda: self.store.save(Session(**{**SESSION.__dict__, "level": 3}))):
-			with mock.patch("pal42.session.os.replace", side_effect=OSError("disk full")):
-				with self.assertRaises(OSError):
+			with mock.patch("pal42.session.os.replace", side_effect=KeyboardInterrupt):
+				with self.assertRaises(KeyboardInterrupt):
 					write()
 			self.assertUntouched()
 
@@ -220,3 +247,61 @@ class TestWrittenAtOnce(unittest.TestCase):
 		write_atomic(link, '{"language": "fr"}')
 		self.assertTrue(link.is_symlink())
 		self.assertEqual(target.read_text(encoding="utf-8"), '{"language": "fr"}')
+
+class TestAWriteThatFails(unittest.TestCase):
+	"""A full disk, a read-only folder: the file stays as it was, its write is skipped (skipped lists it), and no error comes out.
+
+	The exam goes on with the last good save.
+	"""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
+		self.store.add_history({"exam": "rank02"})
+		self.store.add_grade({"passed": True})
+		self.store.save(SESSION)
+		self.files = (self.store.history_file, self.store.grades_file, self.store.session_file)
+		self.before = {path.name: path.read_bytes() for path in self.store.folder.iterdir()}
+
+	def write_everything(self):
+		self.store.add_history({"exam": "rank03"})
+		self.store.add_grade({"passed": False})
+		self.store.save(Session(**{**SESSION.__dict__, "level": 3}))
+
+	def assertUntouched(self):
+		self.assertEqual({path.name: path.read_bytes() for path in self.store.folder.iterdir()}, self.before)
+		self.assertEqual(self.store.moved_aside, [])
+
+	def test_a_full_disk(self):
+		full = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+		for where in ("tempfile.mkstemp", "os.fsync", "os.replace"):
+			with mock.patch(f"pal42.session.{where}", side_effect=full):
+				self.write_everything()
+			self.assertUntouched()
+		self.assertEqual(self.store.skipped, list(self.files) * 3)
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_a_read_only_folder(self):
+		self.store.folder.chmod(0o500)
+		self.addCleanup(self.store.folder.chmod, 0o700)
+		self.write_everything()
+		self.store.clear()
+		self.store.folder.chmod(0o700)
+		self.assertUntouched()
+		history, grades, session = self.files
+		self.assertEqual(self.store.skipped, [history, grades, session, session])
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_a_broken_file_that_cannot_be_set_aside(self):
+		"""Not moved and not written over: left as it is, and its write skipped."""
+		self.store.session_file.write_text("{not json", encoding="utf-8")
+		self.store.folder.chmod(0o500)
+		self.addCleanup(self.store.folder.chmod, 0o700)
+		self.store.save(SESSION)
+		self.store.clear()
+		self.store.folder.chmod(0o700)
+		self.assertEqual(self.store.session_file.read_text(encoding="utf-8"), "{not json")
+		self.assertEqual(list(self.store.folder.glob("*.broken-*")), [])
+		self.assertEqual(self.store.moved_aside, [])
+		self.assertEqual(self.store.skipped, [self.store.session_file] * 2)

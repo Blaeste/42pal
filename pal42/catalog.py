@@ -11,7 +11,7 @@ from runpy import run_path
 
 from pal42.model import Exercise
 from pal42.themes import load_themes
-from pal42.variant import draw
+from pal42.variant import restore
 
 # exercises/ is next to the pal42 package, at the root of the project.
 EXERCISES_DIR = Path(__file__).resolve().parent.parent / "exercises"
@@ -34,17 +34,19 @@ class Catalog:
 			if exo.language == language and theme in exo.themes
 		]
 
-	def variant(self, variant_id):
+	def variant(self, variant_id, params=None):
 		"""Return the variant named `variant_id` (exo#seed), or None if unknown.
 
 		The same exercise and seed give the same variant: that is how a saved
-		exam finds its subject again.
+		exam finds its subject again. params are the values saved with it:
+		kept while the exercise still allows them, even if an update changed
+		what the seed draws (see variant.restore).
 		"""
 		name, _, seed = variant_id.partition("#")
 		# ASCII digits only: "²" passes str.isdigit(), then int() refuses it.
 		if name not in self.exercises or not (seed.isascii() and seed.isdigit()):
 			return None
-		return draw(self.exercises[name], int(seed))
+		return restore(self.exercises[name], int(seed), params)
 
 class SkippedFolder(Exception):
 	"""A folder of exercises/ that gives no exercise; the message says why."""

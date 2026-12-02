@@ -286,6 +286,9 @@ class Shell:
 
 		An exam whose time ran out while away goes to the history without a
 		question; one whose subject is gone cannot be resumed. Both are said.
+		The subject comes back with the values saved with it, even if an
+		update changed what its seed draws. A session.json of no known mode
+		is broken: there is nothing to resume.
 		"""
 		session = self.store.load() if self.store else None
 		if session is None:
@@ -295,7 +298,7 @@ class Shell:
 			exam = load_exam(session.exam, catalog=catalog, themes=themes)
 		except ExamError:
 			exam = None
-		variant = catalog.variant(session.variant)
+		variant = catalog.variant(session.variant, session.params)
 		if exam is None or variant is None:
 			self.store.clear()
 			self.console.print(display.cannot_resume(session.variant))
@@ -954,12 +957,17 @@ class Shell:
 		}
 
 	def _save(self):
-		"""Save the exam in progress, to resume it if the terminal is closed."""
+		"""Save the exam in progress, to resume it if the terminal is closed.
+
+		A save that fails (a full disk...) never stops the exam: the last
+		good one stays, and store.skipped lists the file.
+		"""
 		if self.store and self.variant:
 			self.store.save(Session(
 				self.exam.id, self.level, self.variant.id, self.started_at,
 				self.mode, self.attempts, self.oks, self.failures,
 				self.passed_levels, self.next_grademe_at, self.warned, self.cheated,
+				params=self.variant.params,
 			))
 
 	def _catalog(self):
