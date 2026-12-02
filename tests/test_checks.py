@@ -3,10 +3,12 @@
 Run all the tests from the project root with: python3 -m unittest -v
 """
 
+import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pal42.checks import MemoryUnchecked, defines_main, memory_report, used_functions
 from pal42.model import TestCase
@@ -107,6 +109,8 @@ DIVIDES_BY_ZERO = "int\tmain(int ac, char **av)\n{\n\t(void)av;\n\treturn (10 / 
 ENDLESS_RECURSION = ("int\tf(int n)\n{\n\tvolatile char\tb[1000];\n\n\tif (n < 0)\n\t\treturn (0);\n\tb[0] = n;\n\treturn (f(n + 1) + b[0]);\n}\n\n"
 	"int\tmain(void)\n{\n\treturn (f(0));\n}\n")
 READS_NULL = "int\tmain(void)\n{\n\treturn (*(volatile int *)0);\n}\n"
+# A pointer to the middle of the block: "possibly lost", which valgrind shows with its stack but is no error here.
+POSSIBLY_LOST = "#include <stdlib.h>\n\nchar\t*g_p;\n\nint\tmain(void)\n{\n\tg_p = malloc(10);\n\tg_p += 5;\n\treturn (0);\n}\n"
 
 @unittest.skipUnless(shutil.which("valgrind"), "valgrind is not installed")
 class TestMemoryReport(unittest.TestCase):
@@ -151,6 +155,20 @@ class TestMemoryReport(unittest.TestCase):
 		self.assertEqual(memory_report(self.build(ENDLESS_RECURSION), TestCase()),
 			MemoryUnchecked(timed_out=False, signal="SIGSEGV", timeout=30.0))
 
+	def test_a_block_possibly_lost_is_shown_by_valgrind_but_no_leak(self):
+		"""Only definite and indirect leaks are errors: valgrind's exit code says whether it found one."""
+		self.assertEqual(memory_report(self.build(POSSIBLY_LOST), TestCase()), "")
+
+	def test_a_program_that_exits_with_1_is_clean(self):
+		"""1 is also the code of a valgrind that fails: the log, not the code, tells them apart."""
+		self.assertEqual(memory_report(self.build(NO_LEAK.replace("return (0);", "return (1);")), TestCase()), "")
+
+	def test_a_valgrind_that_cannot_start_is_unchecked_not_clean(self):
+		"""Its tool missing: valgrind says so on its stderr and writes no log, the program never runs."""
+		with mock.patch.dict(os.environ, {"VALGRIND_LIB": str(self.work / "nothing")}):
+			self.assertEqual(memory_report(self.build(LEAK), TestCase()),
+				MemoryUnchecked(timed_out=False, signal=None, timeout=30.0, exit_code=1))
+
 	def test_the_memory_error_valgrind_saw_before_the_end_is_reported(self):
 		"""The invalid read that killed the program is a memory error, found for sure."""
 		report = memory_report(self.build(READS_NULL), TestCase())
@@ -162,7 +180,7 @@ def fake_valgrind(folder, log, then):
 	"""A valgrind that writes `log` in the file of its --log-file, then runs the shell commands `then`."""
 	return fake_tool(folder, "valgrind_42pal",
 		'for arg in "$@"; do case "$arg" in --log-file=*) log="${arg#--log-file=}";; esac; done\n'
-		f"printf '{log}' > \"$log\"\n{then}")
+		f"printf '%b' '{log}' > \"$log\"\n{then}")
 
 class TestUnfinishedMemoryCheck(unittest.TestCase):
 	"""valgrind stopped by the timeout: what it had found so far (a fake valgrind)."""
@@ -186,6 +204,18 @@ class TestUnfinishedMemoryCheck(unittest.TestCase):
 			"==7== Invalid write of size 1\\n==7==    at 0x401136: main (prog.c:5)\\n", "sleep 10")
 		self.assertEqual(memory_report(self.program, TestCase(), timeout=0.5, valgrind=str(valgrind)),
 			"Invalid write of size 1\n   at 0x401136: main (prog.c:5)\n")
+
+	def test_a_valgrind_that_fails_by_itself_is_unchecked(self):
+		"""Out of memory, it writes only its own lines (--pid--, not ==pid==), then gives 1."""
+		valgrind = fake_valgrind(self.tmp.name, "--7-- core    :     8,388,608/    8,388,608 max/curr mmapped\\n", "exit 1")
+		self.assertEqual(memory_report(self.program, TestCase(), valgrind=str(valgrind)),
+			MemoryUnchecked(timed_out=False, signal=None, timeout=30.0, exit_code=1))
+
+	def test_a_warning_without_a_stack_is_no_leak(self):
+		"""The program gives 42, and valgrind wrote a warning: no error comes without its stack."""
+		valgrind = fake_valgrind(self.tmp.name,
+			"==7== Warning: set address range perms: large range [0x1, 0x2) (defined)\\n", "exit 42")
+		self.assertEqual(memory_report(self.program, TestCase(), valgrind=str(valgrind)), "")
 
 class TestWithoutValgrind(unittest.TestCase):
 	"""A machine without valgrind."""

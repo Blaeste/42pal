@@ -140,5 +140,8 @@ def memory_unchecked_warning(number, unchecked):
 	if unchecked.timed_out:
 		return t("Memory not checked: valgrind took more than {seconds} s on test {number}",
 			seconds=f"{unchecked.timeout:g}", number=number)
+	if unchecked.signal is None:
+		return t("Memory not checked: valgrind could not run the program on test {number} (exit code {code})",
+			number=number, code=unchecked.exit_code)
 	return t("Memory not checked: the program was killed by {signal} under valgrind on test {number}",
 		signal=unchecked.signal, number=number)

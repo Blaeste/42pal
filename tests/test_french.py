@@ -107,6 +107,8 @@ class TestFrenchTraces(FrenchTestCase):
 		self.assertEqual(i18n.t(text), text)
 		text = trace.memory_unchecked_warning(1, MemoryUnchecked(timed_out=False, signal="SIGXCPU", timeout=30.0))
 		self.assertEqual(text, "Mémoire non vérifiée : le programme a été tué par SIGXCPU sous valgrind au test 1")
+		text = trace.memory_unchecked_warning(1, MemoryUnchecked(timed_out=False, signal=None, timeout=30.0, exit_code=1))
+		self.assertEqual(text, "Mémoire non vérifiée : valgrind n'a pas pu lancer le programme au test 1 (code de sortie 1)")
 
 	def test_forbidden_functions(self):
 		text = trace.forbidden_trace(["printf"], ["write"])

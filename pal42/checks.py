@@ -93,11 +93,14 @@ class MemoryUnchecked:
 	Neither clean nor a leak: the leaks are only known at the end, and a
 	right program may just be too slow under valgrind. timed_out tells
 	whether it took more than `timeout` seconds; otherwise signal names the
-	signal that killed it ("SIGXCPU", "SIGKILL"...).
+	signal that killed it ("SIGXCPU", "SIGKILL"...). exit_code, when neither,
+	is the code of a valgrind that failed by itself (its tool missing, out of
+	memory): the program did not run under it, or not to its end.
 	"""
 	timed_out: bool
 	signal: str | None
 	timeout: float
+	exit_code: int | None = None
 
 def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 	"""Return what valgrind says about `program` run on `test`.
@@ -106,7 +109,9 @@ def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 	the report (leaks, invalid reads or writes...), without valgrind's ==pid==
 	marks. None when valgrind is not on the machine: nothing could be checked.
 	A MemoryUnchecked when valgrind was stopped (timeout, signal) before it
-	found any error: the errors it found before count, they are sure.
+	found any error: the errors it found before count, they are sure. A
+	MemoryUnchecked too when valgrind failed by itself: its log tells, not
+	its exit code alone, which may be the program's own (1, 42...).
 	The timeout is long: a program runs much slower under valgrind.
 	"""
 	with tempfile.TemporaryDirectory() as tmp:
@@ -124,35 +129,38 @@ def memory_report(program, test, timeout=30.0, valgrind="valgrind"):
 			result = run_command(argv, test.stdin, timeout, cwd=Path(program).parent)
 		except FileNotFoundError:
 			return None
-		ended = not (result.timed_out or result.signal)
-		if ended and result.exit_code != VALGRIND_ERROR:
-			return ""
 		try:
 			text = log.read_text(encoding="utf-8", errors="replace")
-		# Stopped before it opened its log.
+		# No log: valgrind never started the program (it says why on its stderr),
+		# or was stopped before it opened its log.
 		except OSError:
-			text = ""
+			text = None
+	ended = not (result.timed_out or result.signal)
+	if ended and (text is None or OWN_LINE.search(text)):
+		return MemoryUnchecked(False, None, timeout, result.exit_code)
 	# Each line starts with ==12345==, the number of the process: dropped.
-	lines = [re.sub(r"^==\d+== ?", "", line) for line in text.splitlines()]
-	report = "\n".join(lines).strip("\n") + "\n"
-	if ended:
-		# An empty report: 42 was the program's own exit code, valgrind found nothing.
-		return report if report.strip() else ""
-	if _error_before_death(lines):
-		return report
-	return MemoryUnchecked(result.timed_out, result.signal, timeout)
+	lines = [re.sub(r"^==\d+== ?", "", line) for line in (text or "").splitlines()]
+	# Seen to the end, valgrind gives VALGRIND_ERROR for an error: its log
+	# also shows what is none (a block possibly lost), and the program may
+	# give 42 itself. Stopped before, only its log tells.
+	if (result.exit_code == VALGRIND_ERROR or not ended) and _error_found(lines):
+		return "\n".join(lines).strip("\n") + "\n"
+	return "" if ended else MemoryUnchecked(result.timed_out, result.signal, timeout)
 
 # The first line of what valgrind writes when a signal kills the program.
 DEATH_NOTICE = "Process terminating with default action of signal"
 # A line of the stack of an error: "   at 0x401172: main (prog.c:2)", then "by 0x...".
 STACK_LINE = re.compile(r"\s+(?:at|by) 0x[0-9A-Fa-f]+:")
+# A line valgrind writes of itself, not of the program: "--12345-- ..." (out of
+# memory), "valgrind: ...". What it says of the program starts with ==12345==.
+OWN_LINE = re.compile(r"^(?:--\d+--|valgrind:)", re.MULTILINE)
 
-def _error_before_death(lines):
-	"""True when valgrind's log `lines` hold an error found before the program died.
+def _error_found(lines):
+	"""True when valgrind's log `lines` hold an error it found, before the program died if it did.
 
 	Each error comes with the stack where it happened. What comes without
-	one ("Stack overflow in thread #1: can't grow stack"), or after the
-	notice of the death, only tells how the program died.
+	one ("Warning: ...", "Stack overflow in thread #1: can't grow stack"),
+	or after the notice of the death, is no error of the program.
 	"""
 	for line in lines:
 		if line.startswith(DEATH_NOTICE):
