@@ -13,6 +13,7 @@ from pal42.model import TestCase
 from pal42.runners.c import CRunner
 from tests.test_runner_c import fake_tool
 
+# printf with two values: gcc keeps it a printf (one "%s\n" would become a puts).
 USES_FOUR = r"""#include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -22,7 +23,7 @@ int	main(int ac, char **av)
 	char	*s;
 
 	s = malloc(4);
-	printf("%s\n", av[ac - 1]);
+	printf("%d %s\n", ac, av[0]);
 	write(1, "x", 1);
 	free(s);
 	return (0);
