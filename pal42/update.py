@@ -32,20 +32,29 @@ class Update:
 	count: int
 	changes: tuple[str, ...]
 
-def _git(root, *args, timeout=10):
-	"""Run git in `root`; return its output, or None if it failed or took too long.
+def _run(root, *args, timeout=10):
+	"""Run git in `root`: (True, its output) if it worked, else (False, why it failed).
 
 	git never asks a question here: no password prompt for an https remote,
 	no passphrase for an ssh one. It fails instead, and the check gives up.
+	Its output is decoded with replacements: a message or a file name that
+	is not UTF-8 does not stop anything.
 	"""
 	env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
 	env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
 	try:
-		result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-			timeout=timeout, env=env, stdin=subprocess.DEVNULL)
-	except (OSError, subprocess.TimeoutExpired):
-		return None
-	return result.stdout if result.returncode == 0 else None
+		result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, encoding="utf-8",
+			errors="replace", timeout=timeout, env=env, stdin=subprocess.DEVNULL)
+	except (OSError, subprocess.TimeoutExpired) as error:
+		return False, str(error)
+	if result.returncode != 0:
+		return False, (result.stderr or result.stdout).strip() or f"git {args[0]} failed"
+	return True, result.stdout
+
+def _git(root, *args, timeout=10):
+	"""Run git in `root`; return its output, or None if it failed or took too long."""
+	ok, output = _run(root, *args, timeout=timeout)
+	return output if ok else None
 
 def find_update(root=ROOT, timeout=FETCH_TIMEOUT):
 	"""Fetch the remote; return an Update if the install can go forward to it, else None.
@@ -75,16 +84,8 @@ def apply_update(root=ROOT):
 	--ff-only: the pull only moves forward; it never merges, and git refuses
 	it, changing nothing, if a file changed by hand would be overwritten.
 	"""
-	env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-	env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
-	try:
-		result = subprocess.run(["git", "-C", str(root), "pull", "--ff-only", "--quiet"],
-			capture_output=True, text=True, timeout=60, env=env, stdin=subprocess.DEVNULL)
-	except (OSError, subprocess.TimeoutExpired) as error:
-		return False, str(error)
-	if result.returncode != 0:
-		return False, (result.stderr or result.stdout).strip()
-	return True, ""
+	ok, why = _run(root, "pull", "--ff-only", "--quiet", timeout=60)
+	return (True, "") if ok else (False, why)
 
 def restart():
 	"""Start 42pal again, the new version, with the same arguments.

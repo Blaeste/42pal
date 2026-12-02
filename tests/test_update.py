@@ -96,6 +96,29 @@ class TestUpdate(unittest.TestCase):
 		with mock.patch.dict(os.environ, {"PAL42_NO_UPDATE": "1"}):
 			self.assertIsNone(find_update(self.install))
 
+	def test_a_commit_message_git_prints_not_in_utf8_is_shown_all_the_same(self):
+		"""A git set to print its log in Latin-1: the bytes are decoded with replacements."""
+		commit(self.other, "b.txt", "café")
+		git("push", "-q", cwd=self.other)
+		git("config", "i18n.logOutputEncoding", "latin1", cwd=self.install)
+		self.assertEqual(find_update(self.install), Update(1, ("caf\ufffd",)))
+
+	def test_a_failure_that_names_a_file_not_in_utf8_says_why(self):
+		"""The error of git lists the file changed by hand with the bytes of its name."""
+		name = os.fsdecode(b"caf\xe9.txt")
+		try:
+			commit(self.other, name, "first")
+		except (OSError, subprocess.CalledProcessError):
+			self.skipTest("this file system refuses a name that is not UTF-8")
+		git("push", "-q", cwd=self.other)
+		git("pull", "-q", cwd=self.install)
+		commit(self.other, name, "second")
+		git("push", "-q", cwd=self.other)
+		(self.install / name).write_text("edited by hand", encoding="utf-8")
+		ok, why = apply_update(self.install)
+		self.assertFalse(ok)
+		self.assertIn("caf\ufffd.txt", why)
+
 class TestUpdateCheck(unittest.TestCase):
 	"""The check runs in a thread, while the student logs in."""
 
