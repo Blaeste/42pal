@@ -1071,6 +1071,15 @@ class Pal42App(App):
 		else:
 			self.exam_flow()
 
+	def notify(self, message, *, markup=False, **options):
+		"""A notification, its text shown as it is by default.
+
+		Its text often comes from outside (an error of git, a path, what a
+		program printed): read as markup, [...] in it would be lost, or end
+		42pal (MarkupError).
+		"""
+		super().notify(message, markup=markup, **options)
+
 	def copy_to_clipboard(self, text):
 		"""Copy `text`: through the terminal, and with a clipboard program if there is one."""
 		super().copy_to_clipboard(text)
@@ -1102,7 +1111,12 @@ class Pal42App(App):
 		self.notify(t("Opening {target}", target=shown), timeout=3)
 
 	async def ask(self, title, items, first, highlight=0, last=None, subtitle=TAGLINE):
-		"""Show a menu; return the value of the item chosen, or BACK."""
+		"""Show a menu; return the value of the item chosen, or BACK.
+
+		What the last action could not keep (a state file set aside or not
+		written) is said first, in a notification.
+		"""
+		self.run_quietly(self.shell.tell_state_files)
 		return await self.push_screen(MenuScreen(title, items, first, highlight, last, subtitle),
 			wait_for_dismiss=True)
 
@@ -1279,6 +1293,9 @@ class Pal42App(App):
 			self.notify(f"{t('The download failed:')} {why}", severity="error", timeout=10)
 			return state == testers_core.OUTDATED
 		self.notify(t("{tester} is ready ({tag}).", tester=tester.name, tag=tester.tag), timeout=3)
+		# A note of the install, already translated (the student's changes kept aside...).
+		if why:
+			self.notify(why, severity="warning", timeout=10)
 		return True
 
 	async def test_folders(self, tester):
@@ -1334,8 +1351,11 @@ class Pal42App(App):
 		"""A practice shell with the console, workspace and catalog of the examshell."""
 		shell = self.shell
 		catalog, themes = shell._catalog()
-		return ScreenPracticeShell(shell.console, None, shell.workspace, rng=shell.rng,
+		practice = ScreenPracticeShell(shell.console, None, shell.workspace, rng=shell.rng,
 			catalog=catalog, themes=themes, sleep=shell.sleep, store=shell.store)
+		# The state files said by one shell are not said again by the other.
+		practice.told = shell.told
+		return practice
 
 	async def offer_update(self):
 		"""Offer the newer 42pal found at launch; return True when the app is leaving.
@@ -1545,6 +1565,7 @@ def run_exam(workspace, store, update_check=None):
 	"""42pal in full screen, on the real terminal; return the exit code.
 
 	update_check: the check for a newer 42pal started at launch, if any.
+	A crash of the full screen gives textual's code (1), not 0.
 	"""
 	shell = ScreenShell(capture_console(), None, None, workspace=workspace, store=store)
 	app = Pal42App(shell)
@@ -1552,7 +1573,7 @@ def run_exam(workspace, store, update_check=None):
 	final = app.run()
 	# Practice chosen in the first menu: the app ends with the practice shell.
 	finish_in_terminal(final, app.shell, practice=app.practice)
-	return 0
+	return app.return_code or 0
 
 def run_practice(workspace, theme=None):
 	"""Practice in full screen, on the real terminal; return the exit code.
@@ -1565,6 +1586,8 @@ def run_practice(workspace, theme=None):
 		Console().print(t("No exercise to practise '{theme}' yet. Themes: {themes}",
 			theme=escape(theme), themes=", ".join(choices)))
 		return 1
-	final = Pal42App(shell, practice=True, theme=theme).run()
+	app = Pal42App(shell, practice=True, theme=theme)
+	final = app.run()
 	finish_in_terminal(final, shell, practice=True)
-	return 0
+	# A crash of the full screen gives textual's code (1), not 0.
+	return app.return_code or 0

@@ -8,16 +8,20 @@ Run all the tests from the project root with: python3 -m unittest -v
 
 import asyncio
 import functools
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from random import Random
+from unittest import mock
 
 import pal42.cli  # noqa: F401  (puts vendor/ in Python's path, for textual)
+from pal42 import settings
 from pal42.cli.tui import (
 	LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen,
-	capture_console,
+	capture_console, run_exam, run_practice,
 )
+from textual.widgets._toast import Toast
 from pal42.cli.workspace import Workspace
 from pal42.session import Session, SessionStore
 from tests.helpers import ECHO_OK
@@ -618,3 +622,83 @@ class TestProgressScreen(FullScreenTest):
 			self.assertIsInstance(app.screen, SessionScreen)
 			self.assertTrue(app.practice)
 			self.assertEqual(app.shell.theme, "find_word")
+
+def toasts(app):
+	"""The text of each notification shown: run_test(notifications=True) shows them."""
+	return [toast.render().plain for toast in app.screen.query(Toast)]
+
+class TestNotifications(FullScreenTest):
+	"""A notification shows its text as it is: an error of git, a path, a program's output can hold [...]."""
+
+	@screen_test
+	async def test_brackets_are_shown_not_read_as_markup(self):
+		app = self.exam_app()
+		async with app.run_test(size=(100, 40), notifications=True) as pilot:
+			await pilot.pause()
+			app.notify("The download failed: [bold] fatal: bad ref [/x]", severity="error")
+			app.run_quietly(lambda: app.shell.console.print("[link] [/x] from a program", markup=False))
+			await pilot.pause()
+			shown = "\n".join(toasts(app))
+			self.assertIn("The download failed: [bold] fatal: bad ref [/x]", shown)
+			self.assertIn("[link] [/x] from a program", shown)
+
+class TestStateFilesSaid(FullScreenTest):
+	"""The state files set aside or not written are said in the full screen too, once each."""
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	@screen_test
+	async def test_in_the_log_of_the_session_once(self):
+		app = self.exam_app()
+		async with app.run_test(size=(100, 40)) as pilot:
+			await self.login_to_exams(pilot)
+			await pilot.press("enter", "enter")
+			await pilot.pause()
+			self.store.folder.chmod(0o500)
+			try:
+				await self.type(pilot, "status")
+				await self.type(pilot, "status")
+			finally:
+				self.store.folder.chmod(0o700)
+			text = " ".join(log_text(app.screen).split())
+			self.assertEqual(text.count("session.json cannot be written"), 1)
+
+	@screen_test
+	async def test_at_the_next_menu(self):
+		moved = self.store.folder / "settings.json.broken-20261202-100000"
+		with mock.patch.object(settings, "moved_aside", [moved]):
+			app = self.exam_app()
+			async with app.run_test(size=(100, 40), notifications=True) as pilot:
+				await self.login(pilot)
+				self.assertEqual(app.screen.title, "What do you want to do?")
+				shown = " ".join(" ".join(toasts(app)).split())
+				self.assertEqual(shown.count("settings.json could not be read: it is kept as"), 1)
+				self.assertIn(moved.name, shown)
+
+class TestExitCode(unittest.TestCase):
+	"""A crash of textual gives an exit code that says so; the terminal is given back as before."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.workspace = Workspace(Path(self.tmp.name) / "42pal_exam")
+		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
+
+	def app_ending_with(self, code):
+		"""Pal42App as textual leaves it: run() gives nothing back after a crash, return_code says 1."""
+		class Ended:
+			practice = False
+			update_check = None
+			return_code = code
+			def __init__(app, shell, practice=False, theme=None):
+				app.shell = shell
+			def run(app):
+				return None
+		return Ended
+
+	def test_a_crash_gives_1_and_a_normal_end_0(self):
+		for code, expected in ((1, 1), (0, 0), (None, 0)):
+			with mock.patch("pal42.cli.tui.Pal42App", self.app_ending_with(code)), \
+					mock.patch("pal42.cli.tui.finish_in_terminal") as finish:
+				self.assertEqual(run_exam(self.workspace, self.store), expected, code)
+				self.assertEqual(run_practice(self.workspace), expected, code)
+			self.assertEqual(finish.call_count, 2)

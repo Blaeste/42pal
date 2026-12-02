@@ -18,21 +18,22 @@ import io
 import tempfile
 import threading
 import unittest
-from unittest import mock
 from dataclasses import asdict
 from pathlib import Path
 from random import Random
+from unittest import mock
 
 from pal42.cli.practice import PracticeShell
 from pal42.cli.shell import RETRY_OF_MODE, Shell, complete_command
 from pal42.catalog import Catalog, load_catalog
+from pal42 import settings
 from pal42.cli import check, display
 from pal42.cli.workspace import Workspace
 from pal42.exam import load_exam
 from pal42.grader import Grade
 from pal42.model import Param
 from pal42.retry import RetryPolicy
-from pal42.session import MODES, Session, SessionStore
+from pal42.session import MODES, Session, SessionStore, write_atomic
 from pal42.subject import render
 from pal42.themes import Theme, load_themes
 from pal42.update import Update
@@ -1030,6 +1031,71 @@ class TestSessionInShell(unittest.TestCase):
 		self.assertIn(self.store.session_file, self.store.skipped)
 		self.assertIn(self.store.history_file, self.store.skipped)
 
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_each_file_not_written_is_said_once(self):
+		"""~/.42pal read-only: the student is told what is not kept, once a file, not at each grademe."""
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		self.store.folder.chmod(0o500)
+		try:
+			for command in ("grademe", "status", "grademe", "status"):
+				# No wait between the two grademe: both are graded, both kept in grades.json.
+				shell.next_grademe_at = None
+				shell.handle(command)
+		finally:
+			self.store.folder.chmod(0o700)
+		text = " ".join(output(shell).split())
+		self.assertEqual(shell.attempts, 2)
+		self.assertEqual(text.count("session.json cannot be written: if 42pal stops now, "
+			"this exam cannot be resumed where it is."), 1)
+		self.assertEqual(text.count("grades.json cannot be written: the grademe are not kept in your progress."), 1)
+
+	def test_a_broken_history_is_said_with_where_it_went(self):
+		"""history.json cut in the middle: set aside at the end of the exam, its new place said with ~."""
+		self.store.folder.mkdir(parents=True)
+		self.store.history_file.write_text("[{", encoding="utf-8")
+		shell = self.shell("finish")
+		with mock.patch.object(Path, "home", return_value=Path(self.tmp.name)):
+			shell.start(self.exam, 1)
+			shell.command_loop()
+		[moved] = self.store.moved_aside
+		self.assertIn(f"~/.42pal/history.json could not be read: it is kept as ~/.42pal/{moved.name}, "
+			"and a new one is started.", " ".join(output(shell).split()))
+
+	def test_a_settings_file_set_aside_or_not_written_is_said_once(self):
+		"""settings.json: said once each, at the next menu or command."""
+		moved = self.store.folder / "settings.json.broken-20261202-100000"
+		with mock.patch.object(settings, "moved_aside", [moved]), \
+				mock.patch.object(settings, "skipped", [self.store.folder / "settings.json"] * 2):
+			shell = self.shell("status", "status", "finish")
+			shell.start(self.exam, 1)
+			shell.command_loop()
+		text = " ".join(output(shell).split())
+		self.assertEqual(text.count(f"settings.json could not be read: it is kept as {moved.as_posix()}"), 1)
+		self.assertEqual(text.count("settings.json cannot be written: the settings chosen are not kept."), 1)
+
+	def test_a_grademe_of_a_practice_says_it_too(self):
+		"""The practice keeps its grademe in grades.json: one that cannot be written is said."""
+		console = Console(file=io.StringIO(), width=100, color_system=None)
+		practice = PracticeShell(console, Script().ask, Workspace(self.root), rng=Random(1),
+			catalog=ECHO_CATALOG, themes=ECHO_THEMES, sleep=lambda seconds: None, store=self.store)
+		practice.theme = "char_sets"
+		practice.next_subject()
+		with mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")):
+			practice.handle("grademe")
+			practice.handle("grademe")
+		self.assertEqual(" ".join(output(practice).split()).count("grades.json cannot be written"), 1)
+
+	def test_the_log_of_a_grademe_passed_keeps_its_warnings(self):
+		"""OK, then what could not be checked: the log says it too, like the screen."""
+		passed = Grade(True, "", 3, 3, ("valgrind not found: memory leaks were not checked",))
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		with mock.patch("pal42.cli.shell.grade", return_value=passed):
+			shell.handle("grademe")
+		self.assertEqual(shell.last_trace.read_text(encoding="utf-8"),
+			"OK: 3/3 tests passed\n! valgrind not found: memory leaks were not checked\n")
+
 class TestResume(unittest.TestCase):
 	"""./42pal again after the terminal was closed: resume the exam."""
 
@@ -1168,6 +1234,107 @@ class TestResumeAfterAnUpdate(unittest.TestCase):
 		shell = self.shell(updated)
 		self.assertTrue(shell.restore_saved())
 		self.assertEqual((shell.variant.id, shell.variant.params), ("echo_first#5", draw(updated, 5).params))
+
+class TestFinishedExam(unittest.TestCase):
+	"""An exam over whose session.json could not be removed: never offered again, never kept twice."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.tmp.cleanup)
+		self.root = Path(self.tmp.name) / "42pal_exam"
+		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
+		self.exam = load_exam("rank02", catalog=ECHO_CATALOG, themes=ECHO_THEMES)
+		self.clock = FakeClock()
+
+	def shell(self):
+		console = Console(file=io.StringIO(), width=100, color_system=None)
+		return Shell(console, Script().ask, Script().ask_password, Workspace(self.root),
+			rng=Random(1), clock=self.clock, sleep=lambda seconds: None,
+			store=self.store, catalog=ECHO_CATALOG, themes=ECHO_THEMES)
+
+	def finish(self, when_clearing):
+		"""Start an exam, then finish it with `when_clearing` (a context) around the end."""
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		self.clock.now += 600
+		with when_clearing:
+			self.assertTrue(shell.handle("finish"))
+		return shell
+
+	def assertNotOfferedAgain(self):
+		[entry] = self.store.history()
+		self.assertEqual((entry["exam"], entry["started_at"]), ("rank02", 1000.0))
+		later = self.shell()
+		self.assertFalse(later.restore_saved())
+		self.assertEqual(len(self.store.history()), 1)
+		self.assertFalse(self.store.session_file.exists())
+
+	def test_a_session_json_that_could_not_be_removed(self):
+		"""unlink refused (a read-only folder...): the exam is in the history, session.json still there."""
+		self.finish(mock.patch.object(Path, "unlink", side_effect=PermissionError(errno.EACCES, "denied")))
+		self.assertTrue(self.store.session_file.exists())
+		self.assertNotOfferedAgain()
+
+	@unittest.skipIf(os.geteuid() == 0, "root reads a file even without the permission")
+	def test_a_session_json_that_could_not_be_read_at_the_end(self):
+		"""No permission at the end of the exam: kept as it was, then readable again at the next launch."""
+		class Unreadable:
+			def __enter__(context):
+				self.store.session_file.chmod(0)
+			def __exit__(context, *error):
+				self.store.session_file.chmod(0o600)
+		self.finish(Unreadable())
+		self.assertTrue(self.store.session_file.exists())
+		self.assertNotOfferedAgain()
+
+	def history_fails(self):
+		"""Only history.json cannot be written (unreadable for a while...): the other files can."""
+		def write(path, text):
+			if Path(path).name == "history.json":
+				raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+			write_atomic(path, text)
+		return mock.patch("pal42.session.write_atomic", side_effect=write)
+
+	def test_an_end_the_history_could_not_keep_is_written_at_the_next_launch(self):
+		"""session.json is kept with the end of the exam, never offered again; the next launch writes the end."""
+		shell = self.finish(self.history_fails())
+		self.assertEqual(self.store.history(), [])
+		self.assertEqual(self.store.load().ended["end"], "finish")
+		self.assertIn("history.json cannot be written: the exam is not in your history yet; "
+			"42pal tries again at the next launch.", " ".join(output(shell).split()))
+		# The next launch writes the end in the history, and offers nothing.
+		self.assertFalse(self.shell().restore_saved())
+		self.assertNotOfferedAgain()
+
+	def test_an_end_kept_that_reached_the_history_meanwhile_is_not_kept_twice(self):
+		self.finish(self.history_fails())
+		self.store.add_history(self.store.load().ended)
+		self.assertNotOfferedAgain()
+
+	def test_an_exam_abandoned_is_kept_the_same_way(self):
+		"""Resume refused while the history cannot be written: abandoned, written at the next launch."""
+		self.shell().start(self.exam, 1)
+		shell = self.shell()
+		self.assertTrue(shell.restore_saved())
+		with self.history_fails():
+			shell.abandon_saved()
+		self.assertEqual(self.store.load().ended["end"], "abandoned")
+		self.assertFalse(self.shell().restore_saved())
+		self.assertEqual([entry["end"] for entry in self.store.history()], ["abandoned"])
+		self.assertFalse(self.store.session_file.exists())
+
+	def test_a_full_disk_at_the_end_never_removes_the_exam(self):
+		"""Nothing can be written: session.json stays as last saved, and the exam can still be resumed."""
+		self.finish(mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")))
+		self.assertEqual(self.store.history(), [])
+		self.assertTrue(self.shell().restore_saved())
+
+	def test_an_old_history_without_starts_still_offers_the_exam(self):
+		"""History entries of an older 42pal have no started_at: the saved exam is still resumed."""
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		self.store.add_history({"exam": "rank02", "end": "finish", "seconds": 600})
+		self.assertTrue(self.shell().restore_saved())
 
 def git(*args, cwd):
 	"""Run git in `cwd`; return the finished process (output as text)."""

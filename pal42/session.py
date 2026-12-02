@@ -99,7 +99,9 @@ class Session:
 	change the subject of an exam in progress (None in a session.json of an
 	older 42pal: the seed draws it again). mode is one of MODES. Times are
 	seconds since 1970 (time.time()), so that they still make sense after
-	the terminal was closed and opened again.
+	the terminal was closed and opened again. ended is the history entry
+	of an exam over whose history could not be written: the exam is kept
+	until it can be, never resumed.
 	"""
 	exam: str
 	level: int
@@ -115,6 +117,7 @@ class Session:
 	# True once the cheat menu was used during this exam.
 	cheat: bool = False
 	params: dict | None = None
+	ended: dict | None = None
 
 class SessionStore:
 	"""session.json, history.json and grades.json, in `folder` (~/.42pal by default).
@@ -136,7 +139,7 @@ class SessionStore:
 		self.skipped = []
 
 	def _read_session(self):
-		"""(the saved session or None, what the file is): a dict that is not a Session, or of no known mode, is BROKEN too."""
+		"""(the saved session or None, what the file is): a dict that is not a Session, of no known mode, or whose end is not a dict, is BROKEN too."""
 		data, found = read_json(self.session_file, dict)
 		if data is None:
 			return None, found
@@ -144,7 +147,9 @@ class SessionStore:
 			session = Session(**data)
 		except TypeError:
 			return None, BROKEN
-		return (session, FOUND) if session.mode in MODES else (None, BROKEN)
+		if session.mode not in MODES or not isinstance(session.ended, (dict, type(None))):
+			return None, BROKEN
+		return session, FOUND
 
 	def _writable(self, path, found):
 		"""True when `path` may be written: a BROKEN one is set aside first, an UNREADABLE one is skipped.
@@ -162,24 +167,43 @@ class SessionStore:
 		return True
 
 	def _write(self, path, text):
-		"""Write `text` in `path` at once; a write that fails leaves the file as it was, and is skipped."""
+		"""Write `text` in `path` at once; True when written. A write that fails leaves the file as it was, and is skipped."""
 		try:
 			write_atomic(path, text)
 		except OSError:
 			self.skipped.append(path)
+			return False
+		return True
 
 	def _add(self, path, entry, keep=None):
-		"""Add `entry` at the end of the list in `path` (the last `keep` only), if it may be written."""
+		"""Add `entry` at the end of the list in `path` (the last `keep` only), if it may be written; True when written."""
 		entries, found = read_json(path, list)
 		if not self._writable(path, found):
-			return
+			return False
 		entries = (entries or []) + [entry]
-		self._write(path, json.dumps(entries[-keep:] if keep else entries, indent="\t"))
+		return self._write(path, json.dumps(entries[-keep:] if keep else entries, indent="\t"))
 
 	def save(self, session):
-		"""Write `session`, replacing the one saved before: set aside if broken, kept (and not written) if unreadable."""
+		"""Write `session`, replacing the one saved before: set aside if broken, kept (and not written) if unreadable.
+
+		A write that fails (a full disk, a read-only folder) leaves the one
+		before; skipped lists the file then, as when it is unreadable.
+		"""
 		if self._writable(self.session_file, self._read_session()[1]):
 			self._write(self.session_file, json.dumps(asdict(session), indent="\t"))
+
+	def finished(self, session):
+		"""True when `session` is in the history already (same exam, same start): it is over.
+
+		Its session.json could not be removed at its end (a read-only
+		folder, a file unreadable for a while): it must never be resumed, nor
+		kept twice. The entries of an older 42pal have no started_at: never.
+		"""
+		return any(
+			isinstance(entry, dict) and entry.get("exam") == session.exam
+			and entry.get("started_at") == session.started_at
+			for entry in self.history()
+		)
 
 	def load(self):
 		"""Return the saved session, or None if there is none or it is broken.
@@ -209,8 +233,8 @@ class SessionStore:
 		return read_json(self.history_file, list)[0] or []
 
 	def add_history(self, entry):
-		"""Add a finished exam (a dict) at the end of the history."""
-		self._add(self.history_file, entry)
+		"""Add a finished exam (a dict) at the end of the history; True when written, False when skipped."""
+		return self._add(self.history_file, entry)
 
 	def grades(self):
 		"""Return each grademe kept, oldest first ([] if none, or if it cannot be read)."""

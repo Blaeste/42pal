@@ -113,11 +113,34 @@ class TestSettings(LocalesTestCase):
 
 	def test_a_crash_while_saving_keeps_the_settings_before(self):
 		settings.save({"language": "fr"}, self.file)
-		with mock.patch("pal42.session.os.replace", side_effect=OSError("disk full")):
-			with self.assertRaises(OSError):
+		with mock.patch("pal42.session.os.replace", side_effect=KeyboardInterrupt):
+			with self.assertRaises(KeyboardInterrupt):
 				settings.save({"language": "en"}, self.file)
 		self.assertEqual(settings.load(self.file), {"language": "fr"})
 		self.assertEqual([path.name for path in self.folder.iterdir() if path.name.startswith(".settings")], [])
+
+	def test_a_write_that_fails_keeps_the_settings_before(self):
+		"""A full disk: no error comes out, the file stays as it was, skipped lists it."""
+		self.addCleanup(settings.skipped.clear)
+		settings.save({"language": "fr"}, self.file)
+		with mock.patch("pal42.session.os.replace", side_effect=OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))):
+			self.assertIsNone(settings.save({"language": "en"}, self.file))
+		self.assertEqual(settings.load(self.file), {"language": "fr"})
+		self.assertEqual([path.name for path in self.folder.iterdir() if path.name.startswith(".settings")], [])
+		self.assertEqual(settings.skipped, [self.file])
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_a_broken_settings_file_in_a_read_only_folder_is_left_as_it_is(self):
+		self.addCleanup(settings.skipped.clear)
+		self.file.write_bytes(b"[1, 2")
+		self.folder.chmod(0o500)
+		try:
+			self.assertIsNone(settings.save({"language": "fr"}, self.file))
+		finally:
+			self.folder.chmod(0o700)
+		self.assertEqual(self.file.read_bytes(), b"[1, 2")
+		self.assertEqual(list(self.folder.glob("settings.json.broken-*")), [])
+		self.assertEqual((settings.moved_aside, settings.skipped), ([], [self.file]))
 
 	def test_a_broken_settings_file_is_ignored(self):
 		self.file.write_text("[1, 2", encoding="utf-8")

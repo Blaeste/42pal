@@ -8,11 +8,10 @@ import json
 import os
 import tempfile
 import unittest
-from pathlib import Path
-from unittest import mock
-
 from dataclasses import asdict
 from datetime import datetime
+from pathlib import Path
+from unittest import mock
 
 from pal42.session import Session, SessionStore, set_aside, write_atomic
 
@@ -73,6 +72,31 @@ class TestSessionStore(unittest.TestCase):
 		self.store.add_history(first)
 		SessionStore(self.store.folder).add_history(second)
 		self.assertEqual(SessionStore(self.store.folder).history(), [first, second])
+
+	def test_an_exam_already_in_the_history_is_finished(self):
+		"""Same exam, same start: its end is kept, its session.json could not be removed then."""
+		self.store.add_history({"exam": "rank02", "end": "finish"})
+		self.assertFalse(self.store.finished(SESSION))
+		self.store.add_history({"exam": "rank03", "started_at": SESSION.started_at})
+		self.store.add_history({"exam": "rank02", "started_at": SESSION.started_at + 1})
+		self.assertFalse(self.store.finished(SESSION))
+		self.store.add_history({"exam": "rank02", "started_at": SESSION.started_at, "end": "finish"})
+		self.assertTrue(self.store.finished(SESSION))
+		self.store.history_file.write_text("[{", encoding="utf-8")
+		self.assertFalse(self.store.finished(SESSION))
+
+	def test_add_history_says_whether_it_was_written(self):
+		"""False when the write is skipped: the shell then keeps the session.json of the exam."""
+		self.assertTrue(self.store.add_history({"exam": "rank02"}))
+		with mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")):
+			self.assertFalse(self.store.add_history({"exam": "rank03"}))
+		self.assertEqual(self.store.history(), [{"exam": "rank02"}])
+
+	def test_the_end_of_an_exam_is_kept_with_it(self):
+		"""ended: the history entry of an exam over, kept until the history can be written."""
+		session = Session(**{**SESSION.__dict__, "ended": {"exam": "rank02", "end": "finish"}})
+		self.store.save(session)
+		self.assertEqual(SessionStore(self.store.folder).load(), session)
 
 	def test_broken_history_gives_an_empty_one(self):
 		"""history.json cut in the middle: an empty history, no crash."""
@@ -137,6 +161,12 @@ class TestAFileThatCannotBeRead(unittest.TestCase):
 			self.store.save(SESSION)
 			self.assertEqual(self.store.load(), SESSION)
 			self.assertIn(content, self.broken("session.json").values())
+
+	def test_a_session_whose_end_is_not_a_dict_is_broken(self):
+		for ended in ("finish", [1], 3):
+			content = json.dumps({**asdict(SESSION), "ended": ended}).encode()
+			self.write("session.json", content)
+			self.assertIsNone(self.store.load(), ended)
 
 	def test_a_file_set_aside_before_is_never_written_over(self):
 		when = datetime(2026, 11, 26, 15, 30, 12)
