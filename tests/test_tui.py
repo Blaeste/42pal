@@ -715,6 +715,7 @@ class TestExitCode(unittest.TestCase):
 			practice = False
 			update_check = None
 			return_code = code
+			crash = None
 			def __init__(app, shell, practice=False, theme=None):
 				app.shell = shell
 			def run(app):
@@ -728,6 +729,18 @@ class TestExitCode(unittest.TestCase):
 				self.assertEqual(run_exam(self.workspace, self.store), expected, code)
 				self.assertEqual(run_practice(self.workspace), expected, code)
 			self.assertEqual(finish.call_count, 2)
+
+	def test_the_traceback_of_a_crash_is_printed_whole_on_stderr(self):
+		"""Once the terminal is given back, as it is: a long path is never cut, to be pasted in an issue."""
+		crash = f"Traceback (most recent call last):\n  File \"/{'x' * 300}/tui.py\", line 1, in f\nValueError: boom\n"
+		ended = self.app_ending_with(1)
+		ended.crash = crash
+		for run in (lambda: run_exam(self.workspace, self.store), lambda: run_practice(self.workspace)):
+			stdout, stderr = io.StringIO(), io.StringIO()
+			with mock.patch("pal42.cli.tui.Pal42App", ended), mock.patch("pal42.cli.tui.finish_in_terminal"), \
+					contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+				self.assertEqual(run(), 1)
+			self.assertEqual((stdout.getvalue(), stderr.getvalue()), ("", crash))
 
 @contextlib.contextmanager
 def without_modules(*names):
@@ -752,8 +765,10 @@ class TestACrash(FullScreenTest):
 	async def test_an_error_leaves_with_its_traceback_and_1(self):
 		app = self.exam_app()
 
+		long_path = f"/lost+found/{'x' * 200}/Makefile"
+
 		def crash():
-			raise PermissionError(13, "Permission denied", "/lost+found/Makefile")
+			raise PermissionError(13, "Permission denied", long_path)
 
 		left = []
 
@@ -773,8 +788,9 @@ class TestACrash(FullScreenTest):
 			await asyncio.wait_for(run(), 20)
 		self.assertTrue(left, "frozen: the app never left")
 		self.assertEqual(app.return_code, 1)
-		# Kept, and printed on stderr once the screen is gone.
-		for text in (app.crash, stderr.getvalue()):
-			self.assertIn("Traceback (most recent call last)", text)
-			self.assertIn("in crash", text)
-			self.assertIn("PermissionError: [Errno 13] Permission denied: '/lost+found/Makefile'", text)
+		# Kept whole for run_exam and run_practice, which print it once the terminal is given back: textual prints
+		# nothing (its console would cut the long lines).
+		self.assertIn("Traceback (most recent call last)", app.crash)
+		self.assertIn("in crash", app.crash)
+		self.assertIn(f"\nPermissionError: [Errno 13] Permission denied: '{long_path}'\n", app.crash)
+		self.assertEqual(stderr.getvalue(), "")

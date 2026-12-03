@@ -1062,7 +1062,7 @@ class Pal42App(App):
 	# Where Settings keeps the language (None: ~/.42pal/settings.json; the tests give their own).
 	settings_file = None
 	updater = staticmethod(apply_update)
-	# The traceback of the error that ended the app, if one did (printed on stderr once the screen is gone).
+	# The traceback of the error that ended the app, if one did (print_crash says it once the screen is gone).
 	crash = None
 
 	def __init__(self, shell, practice=False, theme=None, user=None):
@@ -1088,16 +1088,17 @@ class Pal42App(App):
 		super().notify(message, markup=markup, **options)
 
 	def _fatal_error(self):
-		"""Leave after an error nobody expected: a plain traceback, kept in crash and on stderr, and code 1.
+		"""Leave after an error nobody expected: its plain traceback kept in crash, and code 1.
 
 		textual's own traceback needs pygments, not vendored on purpose
 		(vendor/README.md): its crash handler failed in turn, and the screen
 		froze with nothing answering. textual has set return_code to 1.
+		Nothing goes to textual's console, which would cut the long lines:
+		print_crash writes the traceback as it is.
 		"""
 		error = sys.exc_info()[1] or self._exception
 		self.crash = "".join(traceback.format_exception(type(error), error, error.__traceback__))
 		self.bell()
-		self._exit_renderables.append(Text(self.crash))
 		self._close_messages_no_wait()
 
 	def copy_to_clipboard(self, text):
@@ -1581,6 +1582,16 @@ def finish_in_terminal(final, shell, practice=False):
 	elif not practice and shell.variant is not None and shell.store and shell.store.load():
 		console.print(t("Exam stopped: run ./42pal again to resume it."))
 
+def print_crash(app):
+	"""The traceback of the error that ended the full screen, if one did, on stderr as it is.
+
+	Called once the terminal is given back: no line is cut, so that it can
+	be pasted in an issue unchanged.
+	"""
+	if app.crash:
+		sys.stderr.write(app.crash)
+		sys.stderr.flush()
+
 def run_exam(workspace, store, update_check=None):
 	"""42pal in full screen, on the real terminal; return the exit code.
 
@@ -1591,6 +1602,7 @@ def run_exam(workspace, store, update_check=None):
 	app = Pal42App(shell)
 	app.update_check = update_check
 	final = app.run()
+	print_crash(app)
 	# Practice chosen in the first menu: the app ends with the practice shell.
 	finish_in_terminal(final, app.shell, practice=app.practice)
 	return app.return_code or 0
@@ -1608,6 +1620,7 @@ def run_practice(workspace, theme=None):
 		return 1
 	app = Pal42App(shell, practice=True, theme=theme)
 	final = app.run()
+	print_crash(app)
 	finish_in_terminal(final, shell, practice=True)
 	# A crash of the full screen gives textual's code (1), not 0.
 	return app.return_code or 0
