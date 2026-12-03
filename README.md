@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/42pal.png" alt="42pal: an Exam Rank 02 session in the examshell simulator, with the trace of a failed grademe" width="760">
+  <img src="docs/images/42pal.png" alt="42pal: the login screen of the examshell simulator for 42 students" width="760">
 </p>
 
 # 42pal — 42 Exam Trainer & Project Tester
@@ -12,7 +12,7 @@
 **An examshell simulator for 42 students.** Train for **Exam Rank 02 to 06**
 and the **Piscine exams (01, 02, 03, Final)** on random variants of every
 subject, graded on your machine like the moulinette. Then test your
-**libft, ft_printf, get_next_line and push_swap**.
+**libft**, **ft_printf**, **get_next_line** and **push_swap**.
 
 🇫🇷 [Lire en français](README.fr.md)
 
@@ -23,22 +23,34 @@ git clone -b stable https://github.com/Blaeste/42pal.git && cd 42pal && ./42pal
 Runs on the campus machines: **no install, no sudo, no pip**.
 
 - 🎲 **Random variants**: train on the skill, not on one subject learned by heart
-- ⏱️ **Real exam rules**: levels, timer, growing waits after a KO (or a relaxed revision mode)
+- ⏱️ **Real exam rules**: levels, a timer, and a longer cooldown after each KO (or a relaxed revision mode)
 - 🧾 **Moulinette-style traces**: a `cat -e` diff of what you printed against what was expected
-- 🧪 **Project testers**: norm, Makefile, unit tests, leaks, and visualizers
-- 📈 **Progress**: your history, best grades, and the themes you fail the most
+- 🧪 **Project testers**: norm, Makefile, unit tests, memory leaks, and visualizers
+- 📈 **Progress tracking**: your history, best grades, and the themes you fail most
 - 🇬🇧 🇫🇷 English or French, subjects included
 
 > The subjects are written for 42pal: no real exam subject is in this
 > repository. Not affiliated with 42.
 
+## Contents
+
+- [Install](#install)
+- [Take an exam](#take-an-exam)
+- [Practice a single theme](#practice-a-single-theme)
+- [Test your projects](#test-your-projects)
+- [Language](#language)
+- [The catalog](#the-catalog)
+- [Report a problem](#report-a-problem)
+- [Contributing](#contributing)
+- [License](#license)
+
 ## Install
 
 You need Linux with:
 
-- Python 3.10 or newer (the system `python3` is enough),
-- a C compiler called `cc`, and `nm` (binutils),
-- optionally `valgrind` (memory leaks) and `git` (to push your rendu).
+- Python 3.10 or newer (the system `python3` is enough);
+- a C compiler available as `cc`, and `nm` (binutils);
+- optionally, `valgrind` (memory leaks) and `git` (to push your rendu).
 
 ```sh
 git clone -b stable https://github.com/Blaeste/42pal.git
@@ -46,22 +58,23 @@ cd 42pal
 ./42pal
 ```
 
-Or download the archive of the latest release (**Releases** on the page of
-the repository), unpack it and run `./42pal` in its folder. It holds only
-what runs 42pal: no tests, no reference solutions. Updates come through
-git: with the archive, download the next release instead.
+You can also download the archive of the
+[latest release](https://github.com/Blaeste/42pal/releases/latest), unpack
+it and run `./42pal` inside. It contains only what 42pal needs to run: no
+tests, no reference solutions. Updates go through git, so with the archive,
+just download the next release.
 
-A new version reaches you once the tests of GitHub passed on it: the branch
-`stable` moves forward to it then. `./42pal` says so after the login and
-offers to update: yes moves your clone forward to it (like `git pull`, never
-back), then 42pal starts again on the new version. A clone of `main` goes
-over to `stable` at its first update. It never asks for a password: with no
-network, or a remote that needs one, it says nothing.
+**Updates.** A new version is released only once the CI passes on it: the
+`stable` branch then moves forward to it. After you log in, `./42pal` tells
+you and offers to update. If you accept, your clone moves forward to that
+version (like `git pull`, never backwards) and 42pal restarts on it. A clone
+of `main` switches to `stable` on its first update. It never asks for a
+password: with no network, or a remote that requires one, it stays silent.
 `PAL42_NO_UPDATE=1 ./42pal` turns the check off.
 
-No `pip`, no virtual environment: the libraries of the display,
+No `pip`, no virtual environment: the display libraries,
 [textual](https://github.com/Textualize/textual) and
-[rich](https://github.com/Textualize/rich), are copied in `vendor/` (see
+[rich](https://github.com/Textualize/rich), are bundled in `vendor/` (see
 [vendor/README.md](vendor/README.md)).
 
 ## Take an exam
@@ -71,94 +84,98 @@ No `pip`, no virtual environment: the libraries of the display,
 ```
 
 <p align="center">
-  <img src="docs/images/menu.png" alt="The first menu: the exams of the piscine and of the students, practice, the testers, the settings" width="760">
+  <img src="docs/images/menu.png" alt="The 42pal main menu: piscine and cursus exams, practice, project testers, settings" width="760">
 </p>
 
-In a terminal, 42pal opens **full screen**: move in the menus with the arrow
-keys (or `j` and `k`) and Enter, or with the mouse; `Esc` goes back to the
-menu before. During the exam, the screen shows the level, the grade and the
-time left (it runs live), the subject (`PgUp` and `PgDn` scroll it), a log of
-your commands, and the `examshell>` line where you type them. The paths of
-the subject, of your rendu and of the traces, and the web addresses, open with
-a click: a file in its default application, a folder in the file manager, a
-page in the browser (`xdg-open`, or `open` on macOS). To copy a prototype
-or a header, select it with the mouse in the subject (or in the log; a
-double-click takes the whole subject), then press Ctrl+C (or Ctrl+Shift+C,
-in the terminals that do not keep it for themselves): it goes to the
-clipboard (through the terminal, and `xclip`, `xsel` or `wl-copy` when there
-is one). Ctrl+C with nothing selected, or Ctrl+Q, leaves. Shift+drag also
-works: it is the terminal's own selection. `./42pal --plain` gives
-the text interface, line by line; it is also used when the input is not a
-terminal (answers sent through a pipe). There, the terminal opens the paths
-with a Ctrl+click, if it knows links.
+In a terminal, 42pal opens **full screen**. During an exam, the screen shows
+the level, your grade, the time left (updated live), the subject, a log of
+your commands, and the `examshell>` prompt where you type them.
 
-1. **Log in** like at the exam. The login defaults to your user name; the
-   password can be anything, it is never checked nor kept.
-2. **Choose what to do**: the exams of the piscine (piscineux), those of
-   the students (cursus), or practice (see
-   [Practise one theme](#practise-one-theme)). Then **choose the exam**
-   among the ones for you: one of the 4 piscine exams, or one of the 5
-   ranks for a student. Then choose the **mode** (see below). Exam mode starts at level 1,
-   like the real exam; revision mode asks the **starting level**, among the
-   levels that have exercises. Each menu says what its choices mean: the
-   levels and length of each exam, the waits of each mode, the points of a
-   level. Its last choice goes back to the menu before (Quit in the first
-   one).
-3. **Read the subject**: it is shown on the screen and written in
-   `~/42pal_exam/subjects/<name>/subject.en.txt` (and in `subject.fr.txt`
-   when 42pal speaks French, see [Settings](#settings-english-or-french)).
+| Key | Action |
+|---|---|
+| ↑ ↓ or `j` `k`, Enter, mouse | move through the menus |
+| `Esc` | go back to the previous menu |
+| `PgUp` / `PgDn` | scroll the subject |
+| select with the mouse, then Ctrl+C (or Ctrl+Shift+C) | copy, e.g. a prototype or a header |
+| double-click | select the whole subject |
+| Shift+drag | use the terminal's own selection |
+| click a path or a web address | open it: a file in its default app, a folder in the file manager, a page in the browser |
+| Ctrl+C with nothing selected, or Ctrl+Q | quit |
+
+Copying goes through the terminal, and through `xclip`, `xsel` or
+`wl-copy` when one is installed. Links open with `xdg-open` (or `open` on
+macOS). Use Ctrl+Shift+C in terminals that keep Ctrl+C for themselves.
+
+`./42pal --plain` gives a line-by-line text interface; it is also used when
+the input is not a terminal (answers piped in). In that mode, your terminal
+opens paths with Ctrl+click, if it supports links.
+
+1. **Log in** like at the real exam. The login defaults to your user name;
+   the password can be anything: it is never checked or stored.
+2. **Choose what to do**: the piscine exams (for pisciners), the cursus
+   exams (for students), or practice (see
+   [Practice a single theme](#practice-a-single-theme)). Then **choose the
+   exam**: one of the 4 piscine exams, or one of the 5 cursus ranks. Then
+   choose the **mode** (see below). Exam mode starts at level 1, like the
+   real exam; revision mode lets you pick the **starting level** among those
+   that have exercises. Each menu explains its options: the levels and
+   duration of each exam, the cooldowns of each mode, the points per level.
+   The last option goes back (Quit in the main menu).
+3. **Read the subject**: it is shown on screen and written to
+   `~/42pal_exam/subjects/<name>/subject.en.txt` (and to `subject.fr.txt`
+   when 42pal is in French, see [Language](#language)).
 4. **Write your code** in `~/42pal_exam/rendu/<name>/`.
 5. **Type `grademe`** at the `examshell>` prompt.
 
 <p align="center">
-  <img src="docs/images/session.png" alt="An exam: the subject, then the trace of a failed grademe in the log" width="760">
+  <img src="docs/images/session.png" alt="An Exam Rank 02 session in 42pal: the subject, then the trace of a failed grademe in the log" width="760">
 </p>
 
 ```
 ~/42pal_exam/
 ├── subjects/<name>/subject.en.txt   the subject
 ├── rendu/<name>/                    your code
-└── traces/                          a trace for each grademe
+└── traces/                          one trace per grademe
 ```
 
 ### Commands
 
-| Command | Or | What it does |
+| Command | Short | What it does |
 |---|---|---|
 | `grademe` | `g` | grades your work |
-| `status` | `s` | exam, level, subject, time spent and left, next grademe |
+| `status` | `s` | shows the exam, level, subject, time spent and left, and when the next grademe is allowed |
 | `report` | `r` | writes a report for an issue: the subject, your code, the last trace (see [Report a problem](#report-a-problem)) |
-| `finish` | `f` | ends the exam, with a summary |
-| `back` | `b` | back to the menus, after a wrong click in them (it asks first; Escape in full screen) |
+| `finish` | `f` | ends the exam and shows a summary |
+| `back` | `b` | returns to the menus after a wrong click (asks first; Esc in full screen) |
 | `help` | `?` | lists the commands |
 
-`back` forgets an exam with no grademe yet; after a grademe, the exam goes to
-your history as abandoned. In a practice, it loses nothing.
+`back` discards an exam with no grademe yet; after a grademe, the exam is
+saved to your history as abandoned. In practice mode, you lose nothing.
 
-Type the command (or its letter), then Enter. The up and down arrows bring
-back the commands you typed: up then Enter runs the last one again. The
-right arrow (full screen) or Tab (text interface) completes a command. The grading runs while the screen stays
-alive, with the number of the test being run.
+Type the command (or its letter), then Enter. The up and down arrows recall
+previous commands: up then Enter reruns the last one. The right arrow (full
+screen) or Tab (text interface) completes a command. The screen stays
+responsive while grading, and shows which test is running.
 
 ### What grademe checks
 
 In C, your files are compiled with `cc -Wall -Wextra -Werror`, then:
 
-- the files the subject expects must be there;
-- no forbidden function may be used (only those in "Allowed functions");
-- each test must not crash nor run more than 5 seconds, and must print
-  exactly what is expected;
+- every file the subject expects must be present;
+- no forbidden function may be used (only those under "Allowed functions");
+- each test must not crash or run longer than 5 seconds, and must print
+  exactly the expected output;
 - for some exercises, `valgrind` must find no leak.
 
-In Python, the syntax of your file is checked first (`python3 -m
-py_compile`), then:
+In Python, your file's syntax is checked first (`python3 -m py_compile`),
+then:
 
-- no module may be imported but those in "Allowed imports", and no call
-  listed in "Forbidden" may be made (read in your code, comments and strings
-  left out);
-- each test calls your function (or the methods of your class) and must
-  not raise nor run more than 5 seconds; what it returns must be exactly
-  the expected value. The trace shows the call and both values:
+- no module may be imported except those under "Allowed imports", and no
+  call listed under "Forbidden" may be used (your code is scanned with
+  comments and strings left out);
+- each test calls your function (or your class's methods), which must not
+  raise or run longer than 5 seconds, and must return exactly the expected
+  value. The trace shows the call and both values:
 
 ```
 = Test 2 =======================================================================
@@ -171,9 +188,9 @@ $> sort_by_digits(['a1', 'b22', 'c'])
 Diff KO
 ```
 
-**OK**: you go to the next level, with a new subject. **KO**: the trace is
-shown in the terminal and written in `traces/` (the path can be clicked).
-The student's lines are marked `-`, the expected ones `+`, shown like
+**OK**: you move on to the next level, with a new subject. **KO**: the trace
+is shown in the terminal and saved to `traces/` (the path is clickable).
+Your lines are marked `-` and the expected ones `+`, displayed like
 `cat -e`:
 
 ```
@@ -186,126 +203,125 @@ $> ./forward_shift_2 | cat -e
 Diff KO
 ```
 
-### Two modes: exam and revision
+### Exam mode and revision mode
 
-After a KO, you keep the same subject, and the next grademe must wait a
-little longer after each failure. The mode, chosen after the exam, sets
-these waits and the time:
+After a KO, you keep the same subject, and you must wait a little longer
+before each new grademe. The mode, chosen after the exam, sets these
+cooldowns and the time limit:
 
-| Mode | Waits after the 1st, 2nd, 3rd... KO | Time |
+| Mode | Cooldown after the 1st, 2nd, 3rd… KO | Time limit |
 |---|---|---|
-| Exam | 0.5, 2.5, 3, 5.5, 8.5, 14, 22.5... min, like 42_EXAM | the real duration (Exam Rank 02: 3 h) |
-| Revision (Enter) | 0, 1, 2, 3, 5 min: the first retry is free | no time limit |
+| Exam | 0.5, 2.5, 3, 5.5, 8.5, 14, 22.5… min, like 42_EXAM | the real duration (Exam Rank 02: 3 h) |
+| Revision (Enter) | 0, 1, 2, 3, 5 min: the first retry is free | none |
 
-Each grademe tells what a KO would cost, and `status` shows when the next
-one is allowed. Each passed level is worth 100 divided by the number of
-levels (25 points at rank 02), for a grade out of 100.
+Each grademe tells you what a KO would cost, and `status` shows when the
+next one is allowed. Each passed level is worth 100 divided by the number of
+levels (25 points at Rank 02), for a grade out of 100.
 
-### Time, resume and history
+### Timer, resume and history
 
-- In exam mode, when the time is up, the exam ends (in full screen, at once;
-  in the text interface, at the next command): a late grademe is not graded.
-  You are warned once, 10 minutes before the end.
-- Closed the terminal, or pressed Ctrl-C? Run `./42pal` again: it offers to
-  resume your exam, with the same subject; the time kept running.
-- Every finished exam is kept in `~/.42pal/history.json`, and every
+- In exam mode, the exam ends when time is up (immediately in full screen;
+  at the next command in the text interface): a late grademe is not graded.
+  You get one warning, 10 minutes before the end.
+- Closed the terminal, or pressed Ctrl+C? Run `./42pal` again: it offers to
+  resume your exam with the same subject; the clock kept running.
+- Every finished exam is saved in `~/.42pal/history.json`, and every
   `grademe` (its subject, its theme, OK or KO) in `~/.42pal/grades.json`.
-  Once there is one, the first menu offers **Progress**: how many exams you
-  took, your best grades, and the themes that fail the most; pick one to
-  practise it at once.
-- `~/42pal_exam/rendu/` is also a git repository: `git add`, `git commit` and
-  `git push` work like at the exam, but grademe grades your files whether
-  they are committed or not.
+  Once there is one, the main menu offers **Progress**: how many exams you
+  took, your best grades, and the themes you fail most; pick one to
+  practice it right away.
+- `~/42pal_exam/rendu/` is also a git repository: `git add`, `git commit`
+  and `git push` work like at the exam, but grademe grades your files
+  whether they are committed or not.
 
-## Practise one theme
+## Practice a single theme
 
-Choose **Practice** in the first menu of `./42pal`, or go straight to it:
+Choose **Practice** in the main menu of `./42pal`, or jump straight to it:
 
 ```sh
-./42pal practice                       # a menu of the languages, then of the themes
+./42pal practice                       # pick a language, then a theme
 ./42pal practice --theme letter_rotation
 ```
 
-Subjects of one theme, one after the other: no timer, no wait. The first
-menu of practice chooses C or Python; Back in the theme menu returns to it
-(and Back in the language menu returns to the first menu of 42pal).
-A passed `grademe` (`g`) gives the next subject; `next` (`n`) skips to
-another one; `finish` (`f`) stops. It opens full screen too, unless `--plain`
-is given.
+You get subjects of one theme, one after another: no timer, no cooldown. The
+first practice menu asks for C or Python; Back in the theme menu returns to
+it (and Back in the language menu returns to the main menu). A passed
+`grademe` (`g`) gives you the next subject; `next` (`n`) skips to another
+one; `finish` (`f`) stops. Practice opens full screen too, unless you pass
+`--plain`.
 
 ## Test your projects
 
-Choose **Testers** in the first menu of `./42pal`, then a tester:
+Choose **Testers** in the main menu of `./42pal`, then a tester:
 
 | Tester | Project | What it checks |
 |---|---|---|
-| [libfterator](https://github.com/Blaeste/Libfterator) | libft, subject v19.3 | the subject (files, Makefile, header, README, norm), the 43 functions, leaks, overflows, failed `malloc` |
-| [Pushterator](https://github.com/Blaeste/Pushterator) | push_swap, subject of 2026 | the Makefile, the code, the README, errors, sorting, the four strategies and their complexity, `--bench`, the benchmarks of 100 and 500, the checker of the bonus, leaks |
-| [Linerator](https://github.com/Blaeste/Linerator) | get_next_line | the subject (files, header, the build with and without `BUFFER_SIZE`, the functions allowed, README, norm), every `BUFFER_SIZE` from 1 to 10000000, the standard input, bad fds, failed `read` and `malloc`, reading little, the bonus, leaks |
-| [Printerator](https://github.com/Blaeste/Printerator) | ft_printf, subject 12.1 | the subject (Makefile, `ar`, header, libft, functions allowed, README, norm), every conversion against printf, every flag of the bonus, random formats, failed `write` and `malloc`, leaks |
+| [libfterator](https://github.com/Blaeste/Libfterator) | libft, subject v19.3 | the subject (files, Makefile, header, README, norm), all 43 functions, leaks, overflows, failed `malloc` |
+| [Pushterator](https://github.com/Blaeste/Pushterator) | push_swap, 2026 subject | the Makefile, the code, the README, error handling, sorting, the four strategies and their complexity, `--bench`, the 100 and 500 benchmarks, the bonus checker, leaks |
+| [Linerator](https://github.com/Blaeste/Linerator) | get_next_line | the subject (files, header, building with and without `BUFFER_SIZE`, allowed functions, README, norm), every `BUFFER_SIZE` from 1 to 10000000, standard input, invalid fds, failed `read` and `malloc`, minimal reads, the bonus, leaks |
+| [Printerator](https://github.com/Blaeste/Printerator) | ft_printf, subject 12.1 | the subject (Makefile, `ar`, header, libft, allowed functions, README, norm), every conversion against printf, every bonus flag, random formats, failed `write` and `malloc`, leaks |
 
 <p align="center">
-  <img src="docs/images/testers.png" alt="The results of Pushterator: the tests by suite, the warnings, the undefined cases" width="760">
+  <img src="docs/images/testers.png" alt="Pushterator results in 42pal: tests by suite, warnings, undefined behaviors" width="760">
 </p>
 
 The first time, 42pal asks before downloading the tester: it clones the
-version 42pal is made for (a tag) into `~/.42pal/testers/` and checks its
-commit. A newer 42pal can bring a newer version; it asks again before
-updating. Nothing else uses the network.
+version 42pal was built for (a tag) into `~/.42pal/testers/` and verifies
+its commit. A newer 42pal may bring a newer tester version; it asks again
+before updating. Nothing else uses the network.
 
-Then choose the folder of your project. 42pal looks for it in your home
-folder (the folders with a `libft.h` for libfterator, with a Makefile that
-builds push_swap for Pushterator, with a `get_next_line.c` for Linerator,
-with a Makefile that builds libftprintf.a for Printerator), the one tested
-last first:
+Then pick your project folder. 42pal searches your home folder for
+candidates (folders with a `libft.h` for libfterator, a Makefile that builds
+push_swap for Pushterator, a `get_next_line.c` for Linerator, a Makefile
+that builds libftprintf.a for Printerator), with the last one tested first:
 
-- in full screen, the list below the path shows them as they are found;
-  type a path and the list follows it, with the folders in it (★ for a
-  project, `..` to go up). ↑↓ move, Enter opens a folder or tests a
+- in full screen, the list below the path fills in as folders are found;
+  type a path and the list follows, showing the folders inside it (★ marks a
+  project, `..` goes up). ↑↓ to move, Enter opens a folder or tests a
   project, Tab completes;
-- in `--plain`, a small shell: the folders found by their number, `ls`,
-  `cd`, `test` (or Enter alone), `help`, Tab completes.
+- with `--plain`, a small shell: pick a found folder by its number, or use
+  `ls`, `cd`, `test` (or just Enter), `help`; Tab completes.
 
-The tester runs on a copy, never on your files. 42pal shows it at work,
-live: the checks of the subject as they are done, a bar of the tests and
-the failures as they come. Then the whole report, in the language of
-42pal: each check of the subject, each function with its failing tests,
-the undefined cases (not counted), the verdict and the full log. `r` runs
-it again, `f` tests another folder. With Pushterator, Linerator and
-Printerator, `v` opens their visualizer (of the sort, of the reads, the
-comparator of ft_printf and printf; `Visualize` in `--plain`): 42pal steps
-aside, and comes back when it is left.
+The tester runs on a copy, never on your files. 42pal shows it working
+live: the subject checks as they run, a progress bar of the tests, and
+failures as they happen. Then comes the full report, in 42pal's language:
+each subject check, each function with its failing tests, the undefined
+behaviors (not counted), the verdict and the full log. `r` reruns it, `f`
+tests another folder. With Pushterator, Linerator and Printerator, `v`
+opens their visualizer (of the sort, of the reads, or the ft_printf vs
+printf comparator; `Visualize` with `--plain`): 42pal steps aside and comes
+back when you close it.
 
 <p align="center">
-  <img src="docs/images/visualizer.png" alt="The visualizer of Pushterator: the stacks a and b, the operation now, the counts and the recap" width="760">
+  <img src="docs/images/visualizer.png" alt="The Pushterator visualizer: stacks a and b, the current operation, the counters and the recap" width="760">
 </p>
 
 libfterator, Linerator and Printerator need Linux (or WSL), `cc` and `git`
-(and `make` for libfterator and Printerator); Pushterator runs on macOS too.
-Each one works on its own too, in its own clone: `./libfterator
-/path/to/libft`, `./pushterator /path/to/push_swap`, `./linerator
-/path/to/get_next_line`, `./printerator /path/to/ft_printf`.
+(and `make` for libfterator and Printerator); Pushterator also runs on
+macOS. Each one also works on its own, from its own clone:
+`./libfterator /path/to/libft`, `./pushterator /path/to/push_swap`,
+`./linerator /path/to/get_next_line`, `./printerator /path/to/ft_printf`.
 
-## Settings: English or French
+## Language
 
-Choose **Settings** in the first menu: it lists the languages, each under
-its own name (English, Français). The choice applies at once and is kept in
-`~/.42pal/settings.json`; `PAL42_LANG=fr ./42pal` chooses it for one run.
+Choose **Settings** in the main menu: it lists the languages, each in its
+own name (English, Français). The choice applies immediately and is saved in
+`~/.42pal/settings.json`; `PAL42_LANG=fr ./42pal` picks it for a single run.
 
-In French, 42pal translates its menus and its messages, the traces of a
-grademe (the titles, the verdicts, the crash messages; the commands and the
-outputs stay as they are) and the subjects: the screen shows the French one,
-written in `subject.fr.txt` next to `subject.en.txt`. Like the subjects of
-42, the header of a subject stays in English, and so do the names of the
-commands and the prompts `examshell>` and `practice>`. The testers give their
-report in the language of 42pal too.
+In French, 42pal translates its menus and messages, grademe traces (titles,
+verdicts, crash messages; commands and program output stay as they are) and
+the subjects: the screen shows the French version, also written to
+`subject.fr.txt` next to `subject.en.txt`. As in 42's own subjects, the
+subject header stays in English, as do the command names and the
+`examshell>` and `practice>` prompts. The testers also report in 42pal's
+language.
 
-## What the catalog has today
+## The catalog
 
-Nine exams: the four piscine exams, and the five ranks of the cursus. A
-student chooses one of the five ranks.
+Nine exams: the four piscine exams and the five cursus ranks. A student
+picks one of the five ranks.
 
-| Exam | Language | Levels | Time | Levels that can be played today |
+| Exam | Language | Levels | Time | Playable levels today |
 |---|---|---|---|---|
 | Exam Rank 02 | C | 4 (25 points each) | 3 h | 1, 2, 3, 4 |
 | Exam Rank 03 | Python | 6 (16.67 points each) | 3 h | 1 to 6 |
@@ -317,11 +333,15 @@ student chooses one of the five ranks.
 | Piscine Exam 03 | C | 4 (25 points each) | 4 h | 1 to 4 |
 | Piscine Final Exam | C | 4 (25 points each) | 8 h | 1 to 4 |
 
-In Python, the student hands in a `.py` file with the function the subject
-asks for: a test main imports it, calls it and compares what it returns
-with the expected value. The subject says which modules may be imported
-(usually none) and which calls are forbidden (like `sorted()`). For a class,
-the test main builds the object and calls its methods one after the other.
+In Python, you hand in a `.py` file containing the function the subject
+asks for: a test main imports it, calls it and compares its return value
+with the expected one. The subject says which modules may be imported
+(usually none) and which calls are forbidden (such as `sorted()`). For a
+class, the test main builds the object and calls its methods one after
+another.
+
+<details>
+<summary><b>All 89 C exercises</b></summary>
 
 | Exercise | Kind | Theme | Variants |
 |---|---|---|---|
@@ -415,7 +435,10 @@ the test main builds the object and calls its methods one after the other.
 | `flag_mask` | program | option_flags | 6 |
 | `expr_eval` | program | postfix_calc | 3 |
 
-The Python exercises of the ranks 03 to 06:
+</details>
+
+<details>
+<summary><b>All 37 Python exercises (ranks 03 to 06)</b></summary>
 
 | Exercise | Kind | Theme | Variants |
 |---|---|---|---|
@@ -457,39 +480,41 @@ The Python exercises of the ranks 03 to 06:
 | `top_heap` | class, rank 06 | binary_heap | 3 |
 | `cut_find` | function, rank 06 | graph_bridges | 2 |
 
-The subjects are
-written for 42pal: no real exam subject is in this repository. Each theme
-of [themes.json](themes.json) is the style of one real exam subject, at the
-levels where 42_EXAM places it, and a test checks it. A level draws one of
-its styles, then one exercise of that style: like the real exam, which draws
-one of the subjects of the level. The levels of the ranks follow the real
-exams (57 subjects for the Exam Rank 02, then the Python ranks). All 77 C
-styles and all 37 Python styles have an exercise.
+</details>
+
+The subjects are written for 42pal: no real exam subject is in this
+repository. Each theme in [themes.json](themes.json) follows the style of
+one real exam subject, at the levels where 42_EXAM places it, and a test
+enforces this. A level draws one of its styles, then one exercise of that
+style, just as the real exam draws one of the level's subjects. The rank
+levels follow the real exams (57 subjects for Exam Rank 02, then the Python
+ranks). All 77 C styles and all 37 Python styles have an exercise.
 
 ## Report a problem
 
-A crash, a grading that looks wrong, a subject that is unclear? Open an
-issue on GitHub (**Issues**, then **New issue**: Bug or Subject), and paste
-what this prints in it:
+A crash, a grading that looks wrong, an unclear subject? Open an issue on
+GitHub (**Issues**, then **New issue**: Bug or Subject) and paste the output
+of:
 
 ```sh
 ./42pal --report
 ```
 
-It gives the version of 42pal, Python, the system, the tools and the exam
-in progress: nothing personal, no code. The help of the examshell (`?`)
-says it too.
+It shows the versions of 42pal and Python, your system, the available tools
+and the exam in progress: nothing personal, no code. The examshell help
+(`?`) mentions it too.
 
-For a problem with one subject, type `report` (or `r`) at the `examshell>`
-(or `practice>`) prompt instead: it writes `~/42pal_exam/reports/<date>_<name>.md`
-with the same lines, the subject, your code and the last trace, ready to
-attach to the issue (in full screen, it is copied to the clipboard too). It
-holds your code: share it only if you want to.
+For a problem with a specific subject, type `report` (or `r`) at the
+`examshell>` (or `practice>`) prompt instead: it writes
+`~/42pal_exam/reports/<date>_<name>.md` with the same information plus the
+subject, your code and the last trace, ready to attach to the issue (in
+full screen, it is also copied to the clipboard). It contains your code, so
+share it only if you want to.
 
-## For contributors
+## Contributing
 
-Clone the repository: the archives of the releases leave out the tests,
-the plan and the reference solutions (see [.gitattributes](.gitattributes)).
+Clone the repository: release archives leave out the tests, the plans and
+the reference solutions (see [.gitattributes](.gitattributes)).
 
 Run the tests (Python's `unittest`, nothing to install):
 
@@ -497,64 +522,75 @@ Run the tests (Python's `unittest`, nothing to install):
 python3 -m unittest
 ```
 
-Check that the whole catalog grades right: each exercise has a reference
-solution (`ref.c`, or `ref.py` in Python) that must pass every one of its
-variants. When the
-student hands in a header too, the reference header sits next to `ref.c`,
-under its own name.
+Check that the whole catalog grades correctly: each exercise has a
+reference solution (`ref.c`, or `ref.py` in Python) that must pass every
+one of its variants. When the student also hands in a header, the reference
+header sits next to `ref.c`, under its own name.
 
 ```sh
 ./42pal check-catalog
 ```
 
-`./42pal check-catalog word_each set_find` checks only the exercises named.
+`./42pal check-catalog word_each set_find` checks only the named exercises.
 
-GitHub runs the tests at each push to a branch (not for a tag, nor for
-`stable`, whose commits were tested on `main`), on Python
-3.10 and 3.13, with clang as `cc` (see
+<details>
+<summary><b>How the CI works</b></summary>
+
+GitHub runs the tests on every push to a branch (not for tags, nor for
+`stable`, whose commits were already tested on `main`), on Python 3.10 and
+3.13, with clang as `cc` (see
 [.github/workflows/tests.yml](.github/workflows/tests.yml)). On `main`, it
-checks every exercise, then moves the branch `stable`, the one the installs
-follow, forward to the commit tested. It pushes with a deploy key that may
-write, whose private key is the Actions secret `STABLE_DEPLOY_KEY` (GitHub
-refuses a push of the token of the workflow that changes the workflows);
-without it, the job fails, and `git push origin <commit>:stable` moves
-`stable` by hand. On the other branches and the pull
-requests, it checks only what changed, with what it can break
-([tools/ci_scope.py](tools/ci_scope.py)): the exercises changed when only
-exercises changed, and every exercise when the core changed. The docs alone
-start nothing, on `main` too: `stable` takes them with the next green push,
-or at once with a run started by hand (Actions, tests, Run workflow). The
-same choice works on a machine:
+checks every exercise, then moves the `stable` branch, which installs
+follow, forward to the tested commit. It pushes with a deploy key that has
+write access, whose private key is stored in the `STABLE_DEPLOY_KEY`
+Actions secret (GitHub does not let the workflow's own token push changes
+to workflows). Without that secret, the job fails, and
+`git push origin <commit>:stable` moves `stable` by hand.
+
+On other branches and on pull requests, it checks only what changed and
+what that could break ([tools/ci_scope.py](tools/ci_scope.py)): the changed
+exercises when only exercises changed, and every exercise when the core
+changed. Doc-only changes trigger nothing, even on `main`: `stable` picks
+them up with the next green push, or right away with a manual run (Actions,
+tests, Run workflow). You can make the same selection locally:
 `PAL42_EXERCISES="word_each set_find" python3 -m unittest`.
 
-| Folder | What is in it |
+</details>
+
+| Folder | Contents |
 |---|---|
-| `pal42/` | the core: exercises, variants, subjects, grading, the testers of projects (no display) |
-| `pal42/cli/` | the terminal: examshell, practice, check-catalog, and the full screen (`tui.py`, `tui.tcss`) |
-| `pal42/locales/` | the translations of the texts of 42pal, one file a language (`fr.json`) |
-| `exercises/c/<name>/` | one exercise: `exercise.py`, its `ref.c` (and the header the student hands in, if any) |
-| `exercises/python/<name>/` | one Python exercise: `exercise.py` and its `ref.py`, which holds the function of every variant |
-| `exams/` | the exams: title, language, duration, compile command (the interpreter in Python), retry waits |
+| `pal42/` | the core: exercises, variants, subjects, grading, project testers (no display code) |
+| `pal42/cli/` | the terminal side: examshell, practice, check-catalog, and the full-screen UI (`tui.py`, `tui.tcss`) |
+| `pal42/locales/` | translations of 42pal's texts, one file per language (`fr.json`) |
+| `exercises/c/<name>/` | one C exercise: `exercise.py`, its `ref.c` (and the header the student hands in, if any) |
+| `exercises/python/<name>/` | one Python exercise: `exercise.py` and its `ref.py`, which holds the function for every variant |
+| `exams/` | the exams: title, language, duration, compile command (the interpreter, for Python), retry cooldowns |
 | `tests/` | the tests |
 
-The texts of 42pal are written in English in the code and translated in
+42pal's texts are written in English in the code and translated in
 `pal42/locales/<code>.json`; a subject is translated in
-`exercises/<language>/<name>/locales/<code>.json`. `python3 tools/locales.py
-check` says what each language lacks, and `python3 tools/locales.py new
-<code> "<Name>"` starts a new one.
+`exercises/<language>/<name>/locales/<code>.json`.
+`python3 tools/locales.py check` lists what each language is missing, and
+`python3 tools/locales.py new <code> "<Name>"` starts a new one.
 
-The plan of the project, in French, is in
-[docs/plans/42pal.md](docs/plans/42pal.md); the one of the testers in
-[docs/plans/testers.md](docs/plans/testers.md), the one of the languages in
-[docs/plans/languages.md](docs/plans/languages.md).
+The project roadmap (in French) is in
+[docs/plans/42pal.md](docs/plans/42pal.md); the testers' roadmap is in
+[docs/plans/testers.md](docs/plans/testers.md), and the languages' roadmap
+in [docs/plans/languages.md](docs/plans/languages.md).
 
-To try a tester before its tag is pushed, point 42pal at a local clone:
+To try a tester before its tag is pushed, point 42pal to a local clone:
 `PAL42_TESTER_LIBFTERATOR=/path/to/libfterator ./42pal`. The tag and its
-commit are in [pal42/testers.py](pal42/testers.py).
+commit are set in [pal42/testers.py](pal42/testers.py).
 
 ## License
 
 42pal has its own license, in [LICENSE](LICENSE): anyone may use it for
-free and write new exercises for it, but its code may not be changed nor
-reused elsewhere; copies are shared unchanged. The libraries in `vendor/`
-keep their own licenses.
+free and write new exercises for it, but its code may not be modified or
+reused elsewhere, and copies must be shared unchanged. The libraries in
+`vendor/` keep their own licenses.
+
+---
+
+<p align="center">
+  If 42pal helped you pass an exam, a ⭐ helps other students find it.
+</p>
