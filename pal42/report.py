@@ -105,11 +105,14 @@ def report(root=ROOT, store=None):
 	# not be removed, or the end kept in it by an older 42pal (ended) when
 	# history.json could not be written. Neither is in progress.
 	session = store.load()
-	# A dict or None (store.load), an empty one ends nothing.
-	ended = session.ended if session is not None else None
-	if session is None or ended:
+	finished = session is not None and store.finished(session)
+	# The end kept in session.json waits only while it is in neither the
+	# history nor pending.json. As for restore_saved, any dict ends the exam
+	# (store.load gives a dict or None), an empty one too.
+	ended = session.ended if session is not None and not finished else None
+	if session is None or ended is not None:
 		lines.append(("exam", "none in progress"))
-	elif store.finished(session):
+	elif finished:
 		lines.append(("exam", "none in progress (the session.json of a finished exam is left)"))
 	else:
 		lines.append(("exam", f"{session.exam}, level {session.level}, {session.mode} mode, "
@@ -130,7 +133,7 @@ def report(root=ROOT, store=None):
 	# The most recent end: one waiting came after the history, which could not take it.
 	if waiting:
 		lines.append(("last exam", f"{_exam_over(waiting[-1])} (not in history.json yet: kept in pending.json)"))
-	elif ended:
+	elif ended is not None:
 		lines.append(("last exam", f"{_exam_over(ended)} (not in history.json yet: kept in session.json)"))
 	elif history:
 		lines.append(("last exam", _exam_over(history[-1])))

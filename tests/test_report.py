@@ -69,6 +69,23 @@ class TestReport(unittest.TestCase):
 		# The most recent exam is that one, not the last of the history.
 		self.assertEqual(lines["last exam"], "rank02, time is up, 37.5/100 (not in history.json yet: kept in session.json)")
 
+	def test_an_end_kept_in_session_json_and_already_in_the_history_is_not_said_waiting(self):
+		"""The end reached history.json but session.json could not be removed: left, and the later exam is the last."""
+		end = {"exam": "rank02", "end": "time is up", "grade": 37.5, "started_at": 1000.0}
+		self.store.save(self.session(ended=end))
+		self.store.add_history(end)
+		self.store.add_history({"exam": "rank03", "end": "passed", "grade": 100, "started_at": 5000.0})
+		lines = dict(report(ROOT, self.store))
+		self.assertEqual(lines["exam"], "none in progress (the session.json of a finished exam is left)")
+		self.assertEqual(lines["last exam"], "rank03, passed, 100/100")
+
+	def test_an_empty_end_kept_in_session_json_is_over_as_for_the_shell(self):
+		""""ended": {} written by hand: restore_saved never resumes it (not None), the report never says it in progress."""
+		self.store.save(self.session(ended={}))
+		lines = dict(report(ROOT, self.store))
+		self.assertEqual(lines["exam"], "none in progress")
+		self.assertTrue(lines["last exam"].endswith("(not in history.json yet: kept in session.json)"))
+
 	def test_the_session_json_left_by_an_exam_already_in_the_history_is_not_in_progress(self):
 		"""It could not be removed at the end (a read-only folder): same exam, same start as the last entry."""
 		self.store.save(self.session())
