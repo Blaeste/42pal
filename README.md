@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/session.png" alt="42pal: an Exam Rank 02 session in the examshell simulator, with the trace of a failed grademe" width="760">
+  <img src="docs/images/42pal.png" alt="42pal: an Exam Rank 02 session in the examshell simulator, with the trace of a failed grademe" width="760">
 </p>
 
 # 42pal — 42 Exam Trainer & Project Tester
