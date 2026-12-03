@@ -115,8 +115,18 @@ def crashes_app(method):
 			return method(self, *args, **kwargs)
 		except Exception as error:
 			if not get_current_worker().is_cancelled:
-				self.app.call_from_thread(self.app._handle_exception, error)
+				self.app.call_from_thread(crash_if_alive, self, error)
 	return run_in_thread
+
+def crash_if_alive(node, error):
+	"""The error of a thread worker ends the app, unless its screen was going away (as in textual, lost).
+
+	A worker that ends while its screen is taken down (left, or the app
+	leaving) fails on widgets already gone: that is no crash.
+	"""
+	app = node.app
+	if node.is_attached and not (node._closing or node._closed or node._pruning) and not app._closing:
+		app._handle_exception(error)
 
 def hints(pairs):
 	"""The line of keys at the bottom of a screen: [("⏎", "choose"), ...]."""
