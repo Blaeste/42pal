@@ -373,6 +373,25 @@ class TestAWriteThatFails(unittest.TestCase):
 		self.assertEqual(self.store.skipped, [history, self.store.pending_file, grades, session, session])
 
 	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_ends_already_in_the_history_at_launch(self):
+		"""pending.json not removed once its ends were in the history: at launch, history.json is not written again.
+
+		In a read-only folder, only pending.json (not removed) is skipped:
+		never a false "history.json cannot be written", nor an end lost.
+		"""
+		end = {"exam": "rank03", "started_at": 2.0, "end": "finish"}
+		self.store.add_history(end)
+		self.store.pending_file.write_text(json.dumps([end]), encoding="utf-8")
+		self.before = {path.name: path.read_bytes() for path in self.store.folder.iterdir()}
+		self.store.folder.chmod(0o500)
+		self.addCleanup(self.store.folder.chmod, 0o700)
+		self.store.write_waiting()
+		self.store.folder.chmod(0o700)
+		self.assertUntouched()
+		self.assertEqual(self.store.skipped, [self.store.pending_file])
+		self.assertEqual(self.store.lost, [])
+
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
 	def test_a_broken_file_that_cannot_be_set_aside(self):
 		"""Not moved and not written over: left as it is, and its write skipped."""
 		self.store.session_file.write_text("{not json", encoding="utf-8")
