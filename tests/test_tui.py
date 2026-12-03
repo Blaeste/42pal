@@ -20,8 +20,9 @@ from unittest import mock
 
 import pal42.cli  # noqa: F401  (puts vendor/ in Python's path, for textual)
 from pal42 import settings
+from pal42 import testers as testers_core
 from pal42.cli.tui import (
-	LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen,
+	FolderScreen, LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen,
 	capture_console, run_exam, run_practice,
 )
 from textual.widgets._toast import Toast
@@ -794,3 +795,54 @@ class TestACrash(FullScreenTest):
 		self.assertIn("in crash", app.crash)
 		self.assertIn(f"\nPermissionError: [Errno 13] Permission denied: '{long_path}'\n", app.crash)
 		self.assertEqual(stderr.getvalue(), "")
+
+	async def crash_in_worker(self, app, start=None):
+		"""Run `app` until it leaves by itself (20 seconds at most); start() is called once it runs."""
+		left = []
+
+		async def run():
+			async with app.run_test() as pilot:
+				await pilot.pause()
+				if start:
+					start()
+				while app.is_running:
+					await asyncio.sleep(0.05)
+				left.append(True)
+
+		stderr = io.StringIO()
+		with without_modules("pygments", "rich.traceback"), contextlib.redirect_stderr(stderr), \
+				self.assertRaises(PermissionError):
+			await asyncio.wait_for(run(), 20)
+		self.assertTrue(left, "frozen: the worker died in silence, the app never left")
+		self.assertEqual(app.return_code, 1)
+		self.assertIn("Traceback (most recent call last)", app.crash)
+		self.assertIn("\nPermissionError: [Errno 13] Permission denied: '/lost+found'\n", app.crash)
+		self.assertEqual(stderr.getvalue(), "")
+
+	@screen_test
+	async def test_an_error_in_a_thread_worker_leaves_with_its_traceback_and_1(self):
+		app = self.exam_app()
+
+		def iter_projects(tester, root=None):
+			raise PermissionError(13, "Permission denied", "/lost+found")
+			yield
+
+		# The search for the folders of a project runs in a thread.
+		with mock.patch.object(testers_core, "iter_projects", iter_projects):
+			await self.crash_in_worker(app, lambda: app.push_screen(
+				FolderScreen(testers_core.TESTERS[0], root=Path(self.tmp.name))))
+		self.assertIn("in iter_projects", app.crash)
+
+	@screen_test
+	async def test_an_error_in_an_async_worker_leaves_with_its_traceback_and_1(self):
+		app = self.exam_app()
+
+		def login_screen(user):
+			raise PermissionError(13, "Permission denied", "/lost+found")
+
+		# exam_flow, an async worker, shows the login screen first.
+		with mock.patch("pal42.cli.tui.LoginScreen", login_screen):
+			await self.crash_in_worker(app)
+		self.assertIn("in exam_flow", app.crash)
+		self.assertIn("in login_screen", app.crash)
+
