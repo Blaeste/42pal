@@ -846,3 +846,17 @@ class TestACrash(FullScreenTest):
 		self.assertIn("in exam_flow", app.crash)
 		self.assertIn("in login_screen", app.crash)
 
+	@screen_test
+	async def test_of_two_errors_the_traceback_kept_is_the_first(self):
+		app = self.exam_app()
+
+		def two_errors():
+			for error in (PermissionError(13, "Permission denied", "/lost+found"), ValueError("second")):
+				try:
+					raise error
+				except Exception as raised:
+					app._handle_exception(raised)
+
+		# textual raises the first one again: the traceback printed must be that one.
+		await self.crash_in_worker(app, two_errors)
+		self.assertNotIn("ValueError", app.crash)

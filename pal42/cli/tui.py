@@ -1129,8 +1129,10 @@ class Pal42App(App):
 		Nothing goes to textual's console, which would cut the long lines:
 		print_crash writes the traceback as it is.
 		"""
-		error = sys.exc_info()[1] or self._exception
-		self.crash = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+		# textual raises the first error again at the end: the traceback kept is that one.
+		if self.crash is None:
+			error = sys.exc_info()[1] or self._exception
+			self.crash = "".join(traceback.format_exception(type(error), error, error.__traceback__))
 		self.bell()
 		self._close_messages_no_wait()
 
