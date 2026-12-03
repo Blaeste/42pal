@@ -1197,13 +1197,23 @@ def write_new(folder, stem, suffix, text):
 		except FileExistsError:
 			number += 1
 
+def expand_home(text):
+	"""`text` with ~ (or ~name) made the home folder, like a shell does; never an error.
+
+	~name of nobody stays as typed (pathlib's expanduser raises), and so
+	does a NUL in the name (pwd raises ValueError on it).
+	"""
+	try:
+		return os.path.expanduser(text)
+	except ValueError:
+		return text
+
 def folder_from(text, here):
 	"""The folder `text` names, from the folder `here` (~ is the home folder); never an error.
 
-	~name of nobody stays as typed (pathlib's expanduser raises), and a path
-	that cannot be resolved (a NUL, a loop of links) is given as typed.
+	A path that cannot be resolved (a NUL, a loop of links) is given as typed.
 	"""
-	path = Path(here) / os.path.expanduser(text)
+	path = Path(here) / expand_home(text)
 	try:
 		return path.resolve()
 	except (OSError, ValueError, RuntimeError):
@@ -1218,7 +1228,7 @@ def folder_matches(text, base=None):
 	if not text:
 		return []
 	parent, start = os.path.split(text)
-	listed = os.path.join(base or ".", os.path.expanduser(parent or "."))
+	listed = os.path.join(base or ".", expand_home(parent or "."))
 	try:
 		names = sorted(os.listdir(listed))
 	except (OSError, ValueError):

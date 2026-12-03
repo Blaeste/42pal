@@ -132,15 +132,20 @@ class TestTheTextMenus(TestersTestCase):
 	def test_a_folder_that_cannot_be_read_nor_a_strange_path_is_never_an_error(self):
 		"""ls, cd, test, a path: a folder that cannot be read, a NUL, ~ of nobody, a loop of links are no folder."""
 		locked = locked_folder(self, self.folder)
+		# Its names are read, but not what they are: listed with no folder.
+		listed = locked_folder(self, self.folder, "listed", 0o444, ["inside"])
 		(self.folder / "loop").symlink_to("loop")
 		testers.install(self.tester, self.testers_root, environ={})
 		testers.remember_project(self.tester, str(locked / "libft"), self.settings)
 		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, f"ls {self.folder}", f"cd {locked}/x",
 			f"test {locked}/x", f"{locked}/x", "cd ~no-such-user-42pal", f"cd {self.folder}/a\0b",
-			f"ls {self.folder}/a\0b", f"{self.folder}/loop", str(self.project), DONE, BACK, QUIT)
+			f"ls {self.folder}/a\0b", f"{self.folder}/loop", "cd ~a\0b", "~\0", f"ls {listed}",
+			str(self.project), DONE, BACK, QUIT)
 		self.assertIn("  locked/", text)
 		self.assertNotIn("last tested", text)
-		self.assertEqual(text.count("No folder here"), 7, text)
+		self.assertEqual(text.count("No folder here"), 9, text)
+		self.assertIn("(no folder)", text)
+		self.assertNotIn("inside/", text)
 		self.assertIn("✗ KO", text)
 
 	def test_back_goes_back_to_the_testers(self):
@@ -530,19 +535,23 @@ class TestTheFolderScreen(FullScreenTest, TestersTestCase):
 	async def test_a_folder_that_cannot_be_read_nor_a_strange_path_is_never_an_error(self):
 		"""Such a folder is listed but never a project, and nothing is listed in it; a strange path lists nothing."""
 		locked = locked_folder(self, self.folder)
+		# Its names are read, but not what they are: nothing listed in it.
+		listed = locked_folder(self, self.folder, "listed", 0o444, ["inside"])
 		async with self.exam_app().run_test(size=(100, 40)) as pilot:
 			screen = await self.open_screen(pilot, last=locked / "libft")
 			folder = screen.query_one("#folder")
 			for typed, entries in ((f"{self.folder}/", "locked/"), (f"{locked}/", [".."]), (f"{locked}/x", []),
+					(f"{listed}/", [".."]), (f"{listed}/in", []),
 					(f"{self.folder}/a\0b/c", []), (f"{self.folder}/{'x' * 300}/", []),
-					("~no-such-user-42pal/", []), ("~no-such-user-42pal", [])):
+					("~no-such-user-42pal/", []), ("~no-such-user-42pal", []), ("~\0", []), ("~a\0b/", []),
+					("~\0/x", [])):
 				folder.value = typed
 				await pilot.pause()
 				if isinstance(entries, str):
 					self.assertIn(entries, self.entries(screen), typed)
 				else:
 					self.assertEqual(self.entries(screen), entries, typed)
-			for typed in (f"{locked}/x", "~no-such-user-42pal", f"{self.folder}/a\0b"):
+			for typed in (f"{locked}/x", "~no-such-user-42pal", f"{self.folder}/a\0b", "~a\0b", "~\0"):
 				folder.value = typed
 				await pilot.pause()
 				await pilot.press("enter")
@@ -918,7 +927,8 @@ class TestTheCompletionOfAFolder(unittest.TestCase):
 
 	def test_never_an_error(self):
 		"""A NUL, a name too long, ~ of nobody: no suggestion (it is asked at each key of the full screen)."""
-		for typed in ("a\0b/c", "a\0b", "x" * 300 + "/", "~no-such-user-42pal/"):
+		for typed in ("a\0b/c", "a\0b", "x" * 300 + "/", "~no-such-user-42pal/", "~\0", "~\0/x", "~a\0b/",
+				"~a\0b/c"):
 			self.assertIsNone(suggest_folder(typed), typed)
 
 if __name__ == "__main__":

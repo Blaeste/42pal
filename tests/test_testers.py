@@ -193,16 +193,20 @@ def new_tag(repo, tag):
 	git(repo, "tag", tag)
 	return git(repo, "rev-parse", "HEAD")
 
-def locked_folder(test, parent, name="locked"):
-	"""A new folder of `parent` that nobody can read nor enter (chmod 000), opened again at the end of `test`.
+def locked_folder(test, parent, name="locked", mode=0, folders=()):
+	"""A new folder of `parent` with the `folders` in it, closed with `mode`; opened again at the end of `test`.
 
-	root reads every folder: `test` is skipped then.
+	mode 0: nobody reads nor enters it; 0o444: its names are read, but
+	nothing in it can be looked at. root reads every folder: `test` is
+	skipped then.
 	"""
 	if os.geteuid() == 0:
 		test.skipTest("root reads every folder")
 	folder = Path(parent) / name
 	folder.mkdir()
-	folder.chmod(0)
+	for inside in folders:
+		(folder / inside).mkdir()
+	folder.chmod(mode)
 	test.addCleanup(folder.chmod, 0o755)
 	return folder
 

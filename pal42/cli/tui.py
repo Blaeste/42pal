@@ -43,7 +43,7 @@ from pal42.i18n import N_, t
 from pal42.cli import display
 from pal42.cli.practice import PRACTICE_COMMANDS, PRACTICE_SHORTCUTS, PracticeShell
 from pal42.cli.shell import (BACK, COMMANDS, PRACTICE, PROGRESS, SETTINGS, SHORTCUTS, SIDE_CHOICES, TESTERS,
-	Shell, folder_from, suggest_folder)
+	Shell, expand_home, folder_from, suggest_folder)
 from pal42.exam import AUDIENCES
 from pal42.progress import exam_rows, summary, weak_themes
 from pal42.runners.base import Stopped, give_terminal_back, run_program, wait_job
@@ -534,8 +534,7 @@ class FolderScreen(Screen):
 			elif not count:
 				status = t("No {project} found: type its path, or browse from ~/.", project=self.tester.project)
 		else:
-			# os.path's expanduser: ~name of nobody stays as typed, pathlib's raises.
-			path = Path(os.path.expanduser(typed))
+			path = Path(expand_home(typed))
 			if typed.endswith("/") and testers_core.is_folder(path):
 				parent, start = path, ""
 				self.entries = [("..", path.parent, False)] if path.parent != path else []
