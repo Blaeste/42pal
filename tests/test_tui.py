@@ -7,8 +7,11 @@ Run all the tests from the project root with: python3 -m unittest -v
 """
 
 import asyncio
+import contextlib
 import functools
+import io
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -712,6 +715,7 @@ class TestExitCode(unittest.TestCase):
 			practice = False
 			update_check = None
 			return_code = code
+			crash = None
 			def __init__(app, shell, practice=False, theme=None):
 				app.shell = shell
 			def run(app):
@@ -725,3 +729,68 @@ class TestExitCode(unittest.TestCase):
 				self.assertEqual(run_exam(self.workspace, self.store), expected, code)
 				self.assertEqual(run_practice(self.workspace), expected, code)
 			self.assertEqual(finish.call_count, 2)
+
+	def test_the_traceback_of_a_crash_is_printed_whole_on_stderr(self):
+		"""Once the terminal is given back, as it is: a long path is never cut, to be pasted in an issue."""
+		crash = f"Traceback (most recent call last):\n  File \"/{'x' * 300}/tui.py\", line 1, in f\nValueError: boom\n"
+		ended = self.app_ending_with(1)
+		ended.crash = crash
+		for run in (lambda: run_exam(self.workspace, self.store), lambda: run_practice(self.workspace)):
+			stdout, stderr = io.StringIO(), io.StringIO()
+			with mock.patch("pal42.cli.tui.Pal42App", ended), mock.patch("pal42.cli.tui.finish_in_terminal"), \
+					contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+				self.assertEqual(run(), 1)
+			self.assertEqual((stdout.getvalue(), stderr.getvalue()), ("", crash))
+
+@contextlib.contextmanager
+def without_modules(*names):
+	"""Python as if the modules `names` were not installed: importing one fails, like pygments on campus."""
+	saved = {name: sys.modules[name] for name in names if name in sys.modules}
+	sys.modules.update(dict.fromkeys(names))
+	try:
+		yield
+	finally:
+		for name in names:
+			sys.modules.pop(name, None)
+		sys.modules.update(saved)
+
+class TestACrash(FullScreenTest):
+	"""An error nobody expected leaves the full screen with a plain traceback and code 1, never frozen.
+
+	textual's own traceback needs pygments, not vendored on purpose (vendor/README.md): its crash
+	handler failed in turn, and nothing answered any more (typing / in the folder of a tester).
+	"""
+
+	@screen_test
+	async def test_an_error_leaves_with_its_traceback_and_1(self):
+		app = self.exam_app()
+
+		long_path = f"/lost+found/{'x' * 200}/Makefile"
+
+		def crash():
+			raise PermissionError(13, "Permission denied", long_path)
+
+		left = []
+
+		async def run():
+			async with app.run_test() as pilot:
+				await pilot.pause()
+				# In a handler of the screen, like the folder typed in FolderScreen.
+				app.screen.call_later(crash)
+				# The app leaves by itself: frozen, it would run until the timeout.
+				while app.is_running:
+					await asyncio.sleep(0.05)
+				left.append(True)
+
+		stderr = io.StringIO()
+		with without_modules("pygments", "rich.traceback"), contextlib.redirect_stderr(stderr), \
+				self.assertRaises(PermissionError):
+			await asyncio.wait_for(run(), 20)
+		self.assertTrue(left, "frozen: the app never left")
+		self.assertEqual(app.return_code, 1)
+		# Kept whole for run_exam and run_practice, which print it once the terminal is given back: textual prints
+		# nothing (its console would cut the long lines).
+		self.assertIn("Traceback (most recent call last)", app.crash)
+		self.assertIn("in crash", app.crash)
+		self.assertIn(f"\nPermissionError: [Errno 13] Permission denied: '{long_path}'\n", app.crash)
+		self.assertEqual(stderr.getvalue(), "")

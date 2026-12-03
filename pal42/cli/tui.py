@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -42,7 +43,7 @@ from pal42.i18n import N_, t
 from pal42.cli import display
 from pal42.cli.practice import PRACTICE_COMMANDS, PRACTICE_SHORTCUTS, PracticeShell
 from pal42.cli.shell import (BACK, COMMANDS, PRACTICE, PROGRESS, SETTINGS, SHORTCUTS, SIDE_CHOICES, TESTERS,
-	Shell, suggest_folder)
+	Shell, expand_home, folder_from, suggest_folder)
 from pal42.exam import AUDIENCES
 from pal42.progress import exam_rows, summary, weak_themes
 from pal42.runners.base import Stopped, give_terminal_back, run_program, wait_job
@@ -467,7 +468,7 @@ class FolderScreen(Screen):
 		self.last = Path(last) if last else None
 		# (label, path, is the project) of each line of the list, and the projects found so far.
 		self.entries = []
-		self.found = [self.last] if self.last and self.last.is_dir() else []
+		self.found = [self.last] if self.last and testers_core.is_folder(self.last) else []
 		self.searching = True
 		# True once ↑↓ moved in the list: Enter takes the line highlighted, not what is typed.
 		self.in_list = False
@@ -517,7 +518,11 @@ class FolderScreen(Screen):
 		return testers_core.has_marker(self.tester, path)
 
 	def refresh_list(self):
-		"""The list below the path, and the line that says what Enter does."""
+		"""The list below the path, and the line that says what Enter does.
+
+		Never an error, whatever is typed: a folder that cannot be read
+		lists nothing and is no project (/ froze 42pal on lost+found).
+		"""
 		typed = self.query_one("#folder", Input).value
 		status = ""
 		if not typed.strip():
@@ -529,16 +534,17 @@ class FolderScreen(Screen):
 			elif not count:
 				status = t("No {project} found: type its path, or browse from ~/.", project=self.tester.project)
 		else:
-			path = Path(typed).expanduser()
-			if typed.endswith("/") and path.is_dir():
+			path = Path(expand_home(typed))
+			if typed.endswith("/") and testers_core.is_folder(path):
 				parent, start = path, ""
 				self.entries = [("..", path.parent, False)] if path.parent != path else []
 			else:
 				parent, start = path.parent, path.name
 				self.entries = []
-			self.entries += [(("★ " if self.has_marker(child) else "") + child.name + "/", child,
-				self.has_marker(child)) for child in self.subfolders(parent, start)]
-			if path.is_dir() and self.has_marker(path):
+			for child in self.subfolders(parent, start):
+				project = self.has_marker(child)
+				self.entries.append((("★ " if project else "") + child.name + "/", child, project))
+			if self.has_marker(path):
 				status = t("✓ a {project} here: Enter tests it", project=self.tester.project)
 		menu = self.query_one("#folders", OptionList)
 		menu.clear_options()
@@ -553,10 +559,10 @@ class FolderScreen(Screen):
 		"""The folders in `parent` whose name starts with `start` (hidden ones only when a dot is typed)."""
 		try:
 			names = sorted(os.listdir(parent))
-		except OSError:
+		except (OSError, ValueError):
 			return []
 		folders = [parent / name for name in names if name.startswith(start)
-			and (start.startswith(".") or not name.startswith(".")) and (parent / name).is_dir()]
+			and (start.startswith(".") or not name.startswith(".")) and testers_core.is_folder(parent / name)]
 		return folders[:self.SHOWN]
 
 	def on_input_changed(self, event):
@@ -606,9 +612,8 @@ class FolderScreen(Screen):
 		typed = event.value.strip()
 		if not typed:
 			return
-		path = Path(typed).expanduser()
-		path = (path if path.is_absolute() else Path.cwd() / path).resolve()
-		if not path.is_dir():
+		path = folder_from(typed, Path.cwd())
+		if not testers_core.is_folder(path):
 			self.query_one("#folder-status", Static).update(Text(t("No folder here: {path}",
 				path=display.short_path(path)), style="#f87171"))
 			return
@@ -1057,6 +1062,8 @@ class Pal42App(App):
 	# Where Settings keeps the language (None: ~/.42pal/settings.json; the tests give their own).
 	settings_file = None
 	updater = staticmethod(apply_update)
+	# The traceback of the error that ended the app, if one did (print_crash says it once the screen is gone).
+	crash = None
 
 	def __init__(self, shell, practice=False, theme=None, user=None):
 		super().__init__()
@@ -1079,6 +1086,20 @@ class Pal42App(App):
 		42pal (MarkupError).
 		"""
 		super().notify(message, markup=markup, **options)
+
+	def _fatal_error(self):
+		"""Leave after an error nobody expected: its plain traceback kept in crash, and code 1.
+
+		textual's own traceback needs pygments, not vendored on purpose
+		(vendor/README.md): its crash handler failed in turn, and the screen
+		froze with nothing answering. textual has set return_code to 1.
+		Nothing goes to textual's console, which would cut the long lines:
+		print_crash writes the traceback as it is.
+		"""
+		error = sys.exc_info()[1] or self._exception
+		self.crash = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+		self.bell()
+		self._close_messages_no_wait()
 
 	def copy_to_clipboard(self, text):
 		"""Copy `text`: through the terminal, and with a clipboard program if there is one."""
@@ -1561,6 +1582,16 @@ def finish_in_terminal(final, shell, practice=False):
 	elif not practice and shell.variant is not None and shell.store and shell.store.load():
 		console.print(t("Exam stopped: run ./42pal again to resume it."))
 
+def print_crash(app):
+	"""The traceback of the error that ended the full screen, if one did, on stderr as it is.
+
+	Called once the terminal is given back: no line is cut, so that it can
+	be pasted in an issue unchanged.
+	"""
+	if app.crash:
+		sys.stderr.write(app.crash)
+		sys.stderr.flush()
+
 def run_exam(workspace, store, update_check=None):
 	"""42pal in full screen, on the real terminal; return the exit code.
 
@@ -1571,6 +1602,7 @@ def run_exam(workspace, store, update_check=None):
 	app = Pal42App(shell)
 	app.update_check = update_check
 	final = app.run()
+	print_crash(app)
 	# Practice chosen in the first menu: the app ends with the practice shell.
 	finish_in_terminal(final, app.shell, practice=app.practice)
 	return app.return_code or 0
@@ -1588,6 +1620,7 @@ def run_practice(workspace, theme=None):
 		return 1
 	app = Pal42App(shell, practice=True, theme=theme)
 	final = app.run()
+	print_crash(app)
 	finish_in_terminal(final, shell, practice=True)
 	# A crash of the full screen gives textual's code (1), not 0.
 	return app.return_code or 0

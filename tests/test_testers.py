@@ -193,6 +193,23 @@ def new_tag(repo, tag):
 	git(repo, "tag", tag)
 	return git(repo, "rev-parse", "HEAD")
 
+def locked_folder(test, parent, name="locked", mode=0, folders=()):
+	"""A new folder of `parent` with the `folders` in it, closed with `mode`; opened again at the end of `test`.
+
+	mode 0: nobody reads nor enters it; 0o444: its names are read, but
+	nothing in it can be looked at. root reads every folder: `test` is
+	skipped then.
+	"""
+	if os.geteuid() == 0:
+		test.skipTest("root reads every folder")
+	folder = Path(parent) / name
+	folder.mkdir()
+	for inside in folders:
+		(folder / inside).mkdir()
+	folder.chmod(mode)
+	test.addCleanup(folder.chmod, 0o755)
+	return folder
+
 class TesterTestCase(unittest.TestCase):
 
 	def setUp(self):
@@ -809,6 +826,23 @@ class TestTheMarker(unittest.TestCase):
 			(folder / "get_next_line.c").write_text("")
 			self.assertTrue(testers.has_marker(linerator, folder))
 
+	def test_never_an_error_only_not_a_project(self):
+		"""A folder that cannot be read, a NUL, a name too long: not a project (typing / in the full screen froze 42pal)."""
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		locked = locked_folder(self, folder.name)
+		for tester in (testers.find("libfterator"), testers.find("pushterator")):
+			for path in (locked, locked / "deeper", f"{folder.name}/a\0b", Path(folder.name) / ("x" * 300)):
+				self.assertFalse(testers.has_marker(tester, path), (tester.name, path))
+
+	def test_is_folder_never_an_error(self):
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		locked = locked_folder(self, folder.name)
+		self.assertTrue(testers.is_folder(locked))
+		for path in (locked / "deeper", f"{folder.name}/a\0b", Path(folder.name) / ("x" * 300), ""):
+			self.assertFalse(testers.is_folder(path), path)
+
 class TestFindTheProjects(unittest.TestCase):
 	"""The folders that look like the project (libft.h for libfterator), found in the home folder."""
 
@@ -857,6 +891,13 @@ class TestFindTheProjects(unittest.TestCase):
 		settings_file = self.home / "settings.json"
 		testers.remember_project(self.tester, elsewhere, settings_file)
 		self.assertEqual(testers.project_choices(self.tester, settings_file, self.home), [elsewhere])
+
+	def test_the_last_one_tested_in_a_folder_that_cannot_be_read_is_not_offered(self):
+		locked = locked_folder(self, self.home)
+		near = self.project("libft")
+		settings_file = self.home / "settings.json"
+		testers.remember_project(self.tester, locked / "libft", settings_file)
+		self.assertEqual(testers.project_choices(self.tester, settings_file, self.home), [near])
 
 class TestTheProjectRemembered(unittest.TestCase):
 
