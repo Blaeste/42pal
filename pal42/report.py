@@ -8,19 +8,40 @@ the rest of the core, this module never prints: --report prints the text.
 
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 from pal42 import __version__
-from pal42.session import SessionStore
+from pal42.session import BROKEN, UNREADABLE, SessionStore, read_json
 from pal42.update import ROOT
+
+# What the machine prints may hold bytes UTF-8 cannot read (a branch, a path in latin-1): they become \ufffd.
+DECODING = {"encoding": "utf-8", "errors": "replace"}
+# The name of the distribution.
+OS_RELEASE = Path("/etc/os-release")
+
+def home_as_tilde(text):
+	"""`text` with the home folder written ~: no /home/<login> in what 42pal shows or pastes.
+
+	The home folder can be a symlink, and ./42pal runs from the real path
+	(readlink -f): both are written ~, the longest first. Only a letter, a
+	digit or _ after it makes it another folder: too much is safe, ~-backup or
+	the end of a sentence, "~.". (The rule of without_personal, pal42/cli/shell.py,
+	which also hides the login.)
+	"""
+	home = str(Path.home())
+	for folder in sorted({home, os.path.realpath(home)}, key=len, reverse=True):
+		if folder not in ("", "/"):
+			text = re.sub(re.escape(folder) + r"(?![A-Za-z0-9_])", "~", text)
+	return text
 
 def _first_line(*command):
 	"""The first line that `command` prints, or "missing" if it is not on the machine."""
 	try:
-		done = subprocess.run(command, capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
+		done = subprocess.run(command, capture_output=True, timeout=5, stdin=subprocess.DEVNULL, **DECODING)
 	except (OSError, subprocess.TimeoutExpired):
 		return "missing"
 	output = (done.stdout or done.stderr).strip()
@@ -32,12 +53,12 @@ def _install(root):
 		return "archive (no git)"
 	git = ["git", "-C", str(root)]
 	try:
-		commit = subprocess.run([*git, "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
-			timeout=5).stdout.strip()
-		branch = subprocess.run([*git, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True,
-			timeout=5).stdout.strip()
+		commit = subprocess.run([*git, "rev-parse", "--short", "HEAD"], capture_output=True, timeout=5,
+			**DECODING).stdout.strip()
+		branch = subprocess.run([*git, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, timeout=5,
+			**DECODING).stdout.strip()
 		changed = subprocess.run([*git, "status", "--porcelain", "--untracked-files=no"], capture_output=True,
-			text=True, timeout=5).stdout.strip()
+			timeout=5, **DECODING).stdout.strip()
 	except (OSError, subprocess.TimeoutExpired):
 		return "git clone (git missing)"
 	return f"git clone, {branch} at {commit}" + (" with local changes" if changed else "")
@@ -46,15 +67,24 @@ def _system():
 	"""The system, its kernel and its distribution, as the machine names them."""
 	name = ""
 	try:
-		for line in Path("/etc/os-release").read_text(encoding="utf-8").splitlines():
+		for line in OS_RELEASE.read_text(**DECODING).splitlines():
 			if line.startswith("PRETTY_NAME="):
 				name = ", " + line.split("=", 1)[1].strip('"')
 	except OSError:
 		pass
-	return f"{platform.system()} {platform.release()} {platform.machine()}{name}"
+	system = f"{platform.system()} {platform.release()} {platform.machine()}{name}"
+	# uname's bytes come decoded with surrogateescape: a lone surrogate, which UTF-8 cannot write, becomes "?".
+	return system.encode("utf-8", "replace").decode("utf-8")
 
 def _grade(value):
-	return f"{round(value, 2):g}"
+	"""A grade as the history keeps it, 100.00000000000001 written 100; anything else as it is."""
+	if isinstance(value, (int, float)) and not isinstance(value, bool):
+		return f"{round(value, 2):g}"
+	return str(value)
+
+def _exam_over(entry):
+	"""The line of an exam over, from its entry of the history: the exam, its end, its grade."""
+	return f"{entry.get('exam')}, {entry.get('end')}, {_grade(entry.get('grade', 0))}/100"
 
 def report(root=ROOT, store=None):
 	"""The lines of the report: (label, value) pairs, in order."""
@@ -70,16 +100,43 @@ def report(root=ROOT, store=None):
 			+ (", stdin not a terminal" if not sys.stdin.isatty() else "")),
 		("tools", tools),
 	]
+	# session.json may stay after the end of its exam: an exam whose end is in
+	# the history or waits for it (store.finished) and whose session.json could
+	# not be removed, or the end kept in it by an older 42pal (ended) when
+	# history.json could not be written. Neither is in progress.
 	session = store.load()
-	if session is None:
+	finished = session is not None and store.finished(session)
+	# The end kept in session.json waits only while it is in neither the
+	# history nor pending.json. As for restore_saved, any dict ends the exam
+	# (store.load gives a dict or None), an empty one too.
+	ended = session.ended if session is not None and not finished else None
+	if session is None or ended is not None:
 		lines.append(("exam", "none in progress"))
+	elif finished:
+		lines.append(("exam", "none in progress (the session.json of a finished exam is left)"))
 	else:
 		lines.append(("exam", f"{session.exam}, level {session.level}, {session.mode} mode, "
 			f"subject {session.variant}, {session.attempts} grademe"))
-	history = store.history()
-	if history:
-		last = history[-1]
-		lines.append(("last exam", f"{last.get('exam')}, {last.get('end')}, {_grade(last.get('grade', 0))}/100"))
+	# The ends waiting in pending.json for history.json, which could not be written.
+	waiting = store.waiting()
+	if waiting:
+		count = len(waiting)
+		lines.append(("waiting", f"{count} exam end{'' if count == 1 else 's'} not in history.json yet: "
+			"kept in pending.json"))
+	else:
+		found = read_json(store.pending_file, list)[1]
+		if found == BROKEN:
+			lines.append(("waiting", "pending.json is broken: the exam ends in it cannot be read"))
+		elif found == UNREADABLE:
+			lines.append(("waiting", "pending.json cannot be read for now"))
+	history = [entry for entry in store.history() if isinstance(entry, dict)]
+	# The most recent end: one waiting came after the history, which could not take it.
+	if waiting:
+		lines.append(("last exam", f"{_exam_over(waiting[-1])} (not in history.json yet: kept in pending.json)"))
+	elif ended is not None:
+		lines.append(("last exam", f"{_exam_over(ended)} (not in history.json yet: kept in session.json)"))
+	elif history:
+		lines.append(("last exam", _exam_over(history[-1])))
 	return lines
 
 def report_text(root=ROOT, store=None):

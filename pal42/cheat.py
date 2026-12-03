@@ -32,6 +32,10 @@ SOURCE = Path(__file__).resolve().parent.parent / "cheat" / "payload.py"
 MAGIC = b"42PALCHEAT1\n"
 # Slow on purpose: each passphrase tried costs this many rounds of SHA-256.
 ITERATIONS = 600_000
+# The most a pack may ask for. They are read before the tag can be checked
+# (the keys come from them): a changed pack could ask for 2**32 - 1, hours of
+# computing. Room is left to raise ITERATIONS one day.
+MAX_ITERATIONS = 4 * ITERATIONS
 SALT_SIZE = NONCE_SIZE = 16
 TAG_SIZE = 32
 
@@ -66,7 +70,10 @@ def seal(plain, passphrase, iterations=ITERATIONS):
 
 	The pack: MAGIC, salt, the number of iterations, nonce, tag, then the
 	encrypted bytes. A new salt and nonce are drawn each time.
+	Raises ValueError for iterations open_pack would refuse.
 	"""
+	if not 1 <= iterations <= MAX_ITERATIONS:
+		raise ValueError(f"iterations must be from 1 to {MAX_ITERATIONS}")
 	salt, nonce = secrets.token_bytes(SALT_SIZE), secrets.token_bytes(NONCE_SIZE)
 	cipher_key, mac_key = _keys(passphrase, salt, iterations)
 	encrypted = _xor(plain, _stream(cipher_key, nonce, len(plain)))
@@ -84,6 +91,9 @@ def open_pack(pack, passphrase):
 	iterations = int.from_bytes(pack[start + SALT_SIZE:start + SALT_SIZE + 4], "big")
 	nonce = pack[head_size - NONCE_SIZE:head_size]
 	tag, encrypted = pack[head_size:head_size + TAG_SIZE], pack[head_size + TAG_SIZE:]
+	# Refused like a changed pack, before any key is computed (see MAX_ITERATIONS).
+	if not 1 <= iterations <= MAX_ITERATIONS:
+		return None
 	cipher_key, mac_key = _keys(passphrase, salt, iterations)
 	if not hmac.compare_digest(tag, hmac.new(mac_key, pack[:head_size] + encrypted, hashlib.sha256).digest()):
 		return None

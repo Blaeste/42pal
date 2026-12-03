@@ -12,6 +12,7 @@ import random
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -61,6 +62,34 @@ class TestSealAndOpen(unittest.TestCase):
 	def test_two_seals_of_the_same_code_differ(self):
 		"""A new salt and nonce each time: nothing to compare between two packs."""
 		self.assertNotEqual(cheat.seal(b"x = 1", "pw", iterations=1000), cheat.seal(b"x = 1", "pw", iterations=1000))
+
+	def test_a_pack_that_asks_for_too_many_rounds_is_refused_at_once(self):
+		"""The rounds are read before the tag can be checked: 2**32 - 1 of them would freeze 42pal for hours."""
+		for rounds in (2**32 - 1, cheat.MAX_ITERATIONS + 1, 0):
+			with self.subTest(rounds=rounds):
+				pack = with_rounds(cheat.seal(b"print('secret')", "pw", iterations=1000), rounds)
+				started = time.monotonic()
+				self.assertIsNone(cheat.open_pack(pack, "pw"))
+				self.assertLess(time.monotonic() - started, 1)
+
+	def test_the_pack_of_42pal_asks_for_rounds_it_accepts(self):
+		"""pal42/cheat.pack still opens (with the passphrase, which the tests do not have)."""
+		self.assertLessEqual(rounds_of(cheat.PACK.read_bytes()), cheat.MAX_ITERATIONS)
+		self.assertGreaterEqual(cheat.MAX_ITERATIONS, cheat.ITERATIONS)
+
+	def test_seal_refuses_rounds_its_pack_could_not_open_with(self):
+		with self.assertRaises(ValueError):
+			cheat.seal(b"x = 1", "pw", iterations=cheat.MAX_ITERATIONS + 1)
+
+# Where a pack keeps its number of rounds (iterations): after MAGIC and the salt, on 4 bytes.
+ROUNDS_START = len(cheat.MAGIC) + cheat.SALT_SIZE
+
+def rounds_of(pack):
+	return int.from_bytes(pack[ROUNDS_START:ROUNDS_START + 4], "big")
+
+def with_rounds(pack, rounds):
+	"""`pack` changed to ask for `rounds` rounds: what someone could do to the file."""
+	return pack[:ROUNDS_START] + rounds.to_bytes(4, "big") + pack[ROUNDS_START + 4:]
 
 class TestUnlock(unittest.TestCase):
 	def setUp(self):
