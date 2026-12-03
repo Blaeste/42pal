@@ -1363,6 +1363,54 @@ class TestFinishedExam(unittest.TestCase):
 		self.assertEqual([entry["started_at"] for entry in self.store.history()], [1000.0, 5200.0])
 		self.assertEqual(self.waiting(), [])
 
+	@unittest.skipIf(os.geteuid() == 0, "root writes even in a read-only folder")
+	def test_all_read_only_says_the_end_lost_once(self):
+		"""~/.42pal read-only at the end: history.json says the end is lost; no vaguer line for pending.json after it."""
+		class ReadOnly:
+			def __enter__(context):
+				self.store.folder.chmod(0o500)
+			def __exit__(context, *error):
+				self.store.folder.chmod(0o700)
+		text = " ".join(output(self.finish(ReadOnly())).split())
+		self.assertIn("history.json cannot be written: the end of this exam could not be kept.", text)
+		self.assertNotIn("pending.json", text)
+
+	def test_a_pending_json_that_cannot_be_removed_is_said_plainly(self):
+		"""At launch the waiting ends reach the history, but pending.json stays: said so, and never written twice."""
+		self.finish(self.history_fails())
+		unlink = Path.unlink
+		def refuse_pending(path, *args, **options):
+			if path.name == "pending.json":
+				raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+			unlink(path, *args, **options)
+		# The next launch: a store of its own, what the last one skipped is gone with it.
+		self.store = SessionStore(self.store.folder)
+		shell = self.shell()
+		with mock.patch.object(Path, "unlink", autospec=True, side_effect=refuse_pending):
+			self.assertFalse(shell.restore_saved())
+		shell.tell_state_files()
+		text = " ".join(output(shell).split())
+		self.assertIn("pending.json cannot be removed: the ends it keeps are in your history already, "
+			"never written there twice.", text)
+		self.assertNotIn("history.json", text)
+		self.assertNotOfferedAgain()
+
+	def test_an_end_lost_after_one_that_waits_is_said_too(self):
+		"""history.json was said (the first end waits); the next end can be kept nowhere: said for it, once."""
+		shell = self.shell()
+		shell.start(self.exam, 1)
+		shell.attempts = 1
+		with self.history_fails():
+			shell.leave_exam()
+		self.clock.now += 60
+		shell.start(self.exam, 1)
+		with mock.patch("pal42.session.write_atomic", side_effect=OSError(errno.ENOSPC, "full")):
+			self.assertTrue(shell.handle("finish"))
+		text = " ".join(output(shell).split())
+		self.assertEqual(text.count("history.json cannot be written: the ends of exams wait in"), 1)
+		self.assertEqual(text.count("pending.json cannot be written: the end of this exam could not be kept."), 1)
+		self.assertEqual([end["end"] for end in self.waiting()], ["abandoned"])
+
 	def test_a_session_json_with_its_end_inside_goes_the_same_way(self):
 		"""Kept so by the 42pal of 2026-12-02: its end waits, or goes to the history; never resumed."""
 		self.shell().start(self.exam, 1)

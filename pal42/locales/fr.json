@@ -462,6 +462,7 @@
 	"{file} cannot be written: if 42pal stops now, this exam cannot be resumed where it is.": "{file} ne peut pas être écrit : si 42pal s'arrête maintenant, cet exam ne pourra pas être repris là où il en est.",
 	"{file} cannot be written: the ends of exams wait in {pending}, written in your history as soon as it can be.": "{file} ne peut pas être écrit : les fins d'exams attendent dans {pending}, écrites dans ton historique dès que possible.",
 	"{file} cannot be written: the end of this exam could not be kept.": "{file} ne peut pas être écrit : la fin de cet exam n'a pas pu être gardée.",
+	"{file} cannot be removed: the ends it keeps are in your history already, never written there twice.": "{file} ne peut pas être supprimé : les fins qu'il garde sont déjà dans ton historique, jamais écrites deux fois.",
 	"{file} cannot be written: the grademe are not kept in your progress.": "{file} ne peut pas être écrit : les grademe ne sont pas gardés dans ta progression.",
 	"{file} cannot be written: the settings chosen are not kept.": "{file} ne peut pas être écrit : les réglages choisis ne sont pas gardés.",
 	"{file} cannot be written: what it keeps is not saved.": "{file} ne peut pas être écrit : ce qu'il garde n'est pas enregistré."

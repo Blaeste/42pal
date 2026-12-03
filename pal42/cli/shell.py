@@ -153,16 +153,31 @@ class Shell:
 		store = self.store
 		moved = [*(store.moved_aside if store else ()), *settings.moved_aside]
 		skipped = [*(store.skipped if store else ()), *settings.skipped]
-		# The ends the history could not take wait in pending.json, unless it could not be written either.
-		waiting = store.pending_file if store and store.pending_file not in store.skipped else None
+		# The ends of exams kept nowhere (neither history.json nor pending.json), not said yet.
+		lost = [("lost", number) for number in range(len(store.lost) if store else 0)]
+		lost = [end for end in lost if end not in self.told]
 		for path in map(Path, moved):
 			if path not in self.told:
 				self.told.add(path)
 				self.console.print(display.file_set_aside(path))
 		for path in map(Path, skipped):
-			if path not in self.told:
-				self.told.add(path)
-				self.console.print(display.file_not_written(path, waiting))
+			if path in self.told:
+				continue
+			self.told.add(path)
+			if store and path == store.history_file:
+				# The end waits in pending.json, or is lost: said here, once for both files.
+				self.console.print(display.history_not_written(path, None if lost else store.pending_file))
+				self.told.update(lost)
+				lost = []
+			elif store and path == store.pending_file and store.lost:
+				# Not written for an end kept nowhere: that end is said, not this file again.
+				continue
+			else:
+				self.console.print(display.file_not_written(path))
+		if lost:
+			# history.json was said before, its ends waited then: this end is lost, said for it.
+			self.console.print(display.end_not_kept(store.pending_file))
+			self.told.update(lost)
 
 	def _reset(self):
 		"""No exam in progress: the state before an exam starts."""
