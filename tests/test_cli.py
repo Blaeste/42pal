@@ -40,7 +40,7 @@ from pal42.themes import Theme, load_themes
 from pal42.update import Update
 from pal42.variant import Variant, draw
 from rich.console import Console
-from tests.helpers import ECHO, ECHO_OK, SuitePython, echo_oracle, echo_tests, make_exercise
+from tests.helpers import ECHO, ECHO_OK, SuitePython, echo_oracle, echo_tests, make_exercise, wait_until_reading
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -562,6 +562,8 @@ class TestRealTerminal(unittest.TestCase):
 							screen += os.read(fd, 4096)
 						except OSError:
 							break
+				# Not in the instant between the prompt and the wait for a key: the signal would be lost there.
+				wait_until_reading(pid)
 				os.kill(pid, signal.SIGTERM)
 				deadline = time.monotonic() + 10
 				while code is None and time.monotonic() < deadline:

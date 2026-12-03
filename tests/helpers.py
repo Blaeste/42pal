@@ -18,9 +18,11 @@ does not look for tests in it.
 """
 
 import os
+import platform
 import shlex
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from pal42.model import Exercise, Param, TestCase
@@ -52,6 +54,40 @@ class SuitePython:
 		"""os.environ with the folder first in PATH, and `changes` (HOME=...)."""
 		path = self.folder.name + os.pathsep + os.environ.get("PATH", "")
 		return {**os.environ, "PATH": path, **changes}
+
+# The system calls a program sleeps in while it waits for a key, by machine
+# (Linux numbers): read, poll, select, pselect6, ppoll.
+WAITING_FOR_A_KEY = {"x86_64": {0, 7, 23, 270, 271}, "aarch64": {63, 72, 73}}
+
+def wait_until_reading(pid, seconds=5):
+	"""Wait until the process `pid` sleeps, waiting for a key; False if Linux /proc cannot tell.
+
+	Call it once the prompt shows, before a signal the test sends there.
+	input() (readline) writes the prompt, then waits in select(): a signal
+	that comes in between only sets a flag of Python, select() goes on
+	waiting, and the handler of 42pal runs at the next key only. Under load
+	that window is wide enough to be hit. Seen asleep in select(), the
+	process is woken by the signal, and its handler runs at once.
+
+	`pid` is the one of pty.fork(): ./42pal and the python3 of SuitePython
+	exec, so it is the Python that reads (/proc/<pid>/syscall is its main
+	thread). Without /proc (macOS), or after `seconds`, it returns and
+	the test signals as before.
+	"""
+	calls = WAITING_FOR_A_KEY.get(platform.machine(), ())
+	deadline = time.monotonic() + seconds
+	while calls and time.monotonic() < deadline:
+		try:
+			with open(f"/proc/{pid}/syscall", encoding="ascii") as file:
+				# "270 0x1 ..." asleep in a call, "running" or "-1 ..." otherwise.
+				call = file.read().split()[0]
+		except (OSError, IndexError):
+			# No /proc, or ended: nothing to wait for.
+			return False
+		if call.isdigit() and int(call) in calls:
+			return True
+		time.sleep(0.01)
+	return False
 
 # An Exercise must be given two functions (like function pointers in C):
 # the oracle, which computes the expected output, and the test generator.
