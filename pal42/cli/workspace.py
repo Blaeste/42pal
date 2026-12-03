@@ -70,8 +70,9 @@ class Workspace:
 			return
 
 		def run(*args, cwd):
+			# errors="replace": git prints the path of rendu/ as it is, maybe not in UTF-8.
 			return subprocess.run(
-				[self.git, *args], cwd=cwd, capture_output=True, text=True, check=True,
+				[self.git, *args], cwd=cwd, capture_output=True, encoding="utf-8", errors="replace", check=True,
 			)
 
 		try:

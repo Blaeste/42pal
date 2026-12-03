@@ -17,11 +17,14 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from pal42 import settings
 from pal42.i18n import N_, t
+from pal42.report import home_as_tilde
 from pal42.runners.base import run_program
 from pal42.session import STATE_DIR
 
@@ -128,6 +131,11 @@ READY = "ready"
 # Seconds a clone may take, and a run of a tester.
 CLONE_TIMEOUT = 120
 RUN_TIMEOUT = 600
+# The folder of a clone (.<name>-XXXXXXXX) older than this is what a 42pal
+# killed on its way left: an install takes CLONE_TIMEOUT and a few seconds at
+# most, so it is never one in progress, even of another 42pal. Its age is
+# enough: no lock file, which the NFS homes of a campus may not honor.
+STALE_CLONE_SECONDS = 3600
 
 def find(name):
 	"""The tester called `name`, or None."""
@@ -154,8 +162,9 @@ def _git(args, environ=None, timeout=CLONE_TIMEOUT):
 	if program is None:
 		return False, t("git is missing: install it to download the testers.")
 	try:
-		result = subprocess.run([program, *args], capture_output=True, text=True, timeout=timeout, env=env,
-			stdin=subprocess.DEVNULL)
+		# errors="replace": git says the paths and the urls as they are, maybe not in UTF-8.
+		result = subprocess.run([program, *args], capture_output=True, encoding="utf-8", errors="replace",
+			timeout=timeout, env=env, stdin=subprocess.DEVNULL)
 	except subprocess.TimeoutExpired:
 		return False, t("git took more than {seconds} s.", seconds=timeout)
 	except OSError as error:
@@ -168,34 +177,95 @@ def _commit(path):
 	return output if ok else None
 
 def state(tester, root=None):
-	"""MISSING (never downloaded), OUTDATED (another commit than the one of 42pal) or READY."""
+	"""MISSING (never downloaded), OUTDATED (another commit than the one of 42pal) or READY.
+
+	Without git, the commit of the copy cannot be read, and no other could be
+	downloaded: an update could only fail. The copy there is READY: it runs
+	as it is, and its version is checked again once git is back.
+	"""
 	path = folder(tester, root)
 	if not (path / tester.launcher).is_file():
 		return MISSING
+	if shutil.which("git") is None:
+		return READY
 	return READY if _commit(path) == tester.commit else OUTDATED
+
+def _changed(path):
+	"""True when the copy in `path` was changed by hand: git sees a change, or cannot tell.
+
+	What the testers build and cache there (build/, __pycache__) is in their
+	.gitignore: git status does not show it.
+	"""
+	ok, output = _git(["-C", str(path), "status", "--porcelain"], timeout=10)
+	return not ok or bool(output)
+
+def set_aside(path, when=None):
+	"""Move the folder `path` to path.modified-<YYYYmmdd-HHMMSS>; return where it went.
+
+	Like session.set_aside: one set aside before, at the same second, is kept
+	too (-2, -3... after the date). when is the date in the name (now).
+	"""
+	path = Path(path)
+	stamp = (when or datetime.now()).strftime("%Y%m%d-%H%M%S")
+	target = path.with_name(f"{path.name}.modified-{stamp}")
+	number = 1
+	while os.path.lexists(target):
+		number += 1
+		target = path.with_name(f"{path.name}.modified-{stamp}-{number}")
+	os.rename(path, target)
+	return target
+
+def _remove_stale_clones(folder):
+	"""Remove from `folder` the clones of any tester left by an install killed on its way (STALE_CLONE_SECONDS)."""
+	now = time.time()
+	prefixes = tuple(f".{tester.name}-" for tester in TESTERS)
+	try:
+		entries = list(Path(folder).iterdir())
+	except OSError:
+		return
+	for entry in entries:
+		try:
+			stale = entry.name.startswith(prefixes) and entry.is_dir() and not entry.is_symlink() \
+				and now - entry.stat().st_mtime > STALE_CLONE_SECONDS
+		except OSError:
+			continue
+		if stale:
+			shutil.rmtree(entry, ignore_errors=True)
 
 def install(tester, root=None, environ=None):
 	"""Clone the tag of the tester and check its commit; return (ok, why).
 
 	The new copy takes the place of the old one only once checked: a failed
-	update keeps the tester as it was.
+	update keeps the tester as it was. A copy changed by hand is never
+	removed: it is set aside (set_aside), and why, empty after an install
+	that went well, then says where it is.
 	"""
 	path = folder(tester, root)
 	path.parent.mkdir(parents=True, exist_ok=True)
+	_remove_stale_clones(path.parent)
 	new = Path(tempfile.mkdtemp(prefix=f".{tester.name}-", dir=path.parent))
 	try:
 		url = source(tester, environ)
 		ok, output = _git(["clone", "--quiet", "--depth", "1", "--branch", tester.tag, url, str(new)], environ)
 		if not ok:
-			return False, t("{tester} {tag} not found at {url}: {why}", tester=tester.name, tag=tester.tag, url=url,
+			return False, t("{tester} {tag} not found at {url}: {why}", tester=tester.name, tag=tester.tag,
+				url=_printable(url),
 				why=output.splitlines()[-1] if output else t("git clone failed."))
 		commit = _commit(new)
 		if commit != tester.commit:
 			return False, t("The tag {tag} is at the commit {commit}, not the one expected: nothing was installed.",
 				tag=tester.tag, commit=(commit or "?")[:12])
+		kept = None
 		if path.exists():
-			shutil.rmtree(path)
+			if _changed(path):
+				kept = set_aside(path)
+			else:
+				shutil.rmtree(path)
 		new.rename(path)
+		if kept:
+			# The path as the student can type it, with no /home/<login> on the screen.
+			return True, t("Your changes to {tester} were kept in {folder}.", tester=tester.name,
+				folder=_printable(home_as_tilde(str(kept))))
 		return True, ""
 	finally:
 		shutil.rmtree(new, ignore_errors=True)
