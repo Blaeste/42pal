@@ -7,8 +7,11 @@ Run all the tests from the project root with: python3 -m unittest -v
 """
 
 import asyncio
+import contextlib
 import functools
+import io
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -725,3 +728,53 @@ class TestExitCode(unittest.TestCase):
 				self.assertEqual(run_exam(self.workspace, self.store), expected, code)
 				self.assertEqual(run_practice(self.workspace), expected, code)
 			self.assertEqual(finish.call_count, 2)
+
+@contextlib.contextmanager
+def without_modules(*names):
+	"""Python as if the modules `names` were not installed: importing one fails, like pygments on campus."""
+	saved = {name: sys.modules[name] for name in names if name in sys.modules}
+	sys.modules.update(dict.fromkeys(names))
+	try:
+		yield
+	finally:
+		for name in names:
+			sys.modules.pop(name, None)
+		sys.modules.update(saved)
+
+class TestACrash(FullScreenTest):
+	"""An error nobody expected leaves the full screen with a plain traceback and code 1, never frozen.
+
+	textual's own traceback needs pygments, not vendored on purpose (vendor/README.md): its crash
+	handler failed in turn, and nothing answered any more (typing / in the folder of a tester).
+	"""
+
+	@screen_test
+	async def test_an_error_leaves_with_its_traceback_and_1(self):
+		app = self.exam_app()
+
+		def crash():
+			raise PermissionError(13, "Permission denied", "/lost+found/Makefile")
+
+		left = []
+
+		async def run():
+			async with app.run_test() as pilot:
+				await pilot.pause()
+				# In a handler of the screen, like the folder typed in FolderScreen.
+				app.screen.call_later(crash)
+				# The app leaves by itself: frozen, it would run until the timeout.
+				while app.is_running:
+					await asyncio.sleep(0.05)
+				left.append(True)
+
+		stderr = io.StringIO()
+		with without_modules("pygments", "rich.traceback"), contextlib.redirect_stderr(stderr), \
+				self.assertRaises(PermissionError):
+			await asyncio.wait_for(run(), 20)
+		self.assertTrue(left, "frozen: the app never left")
+		self.assertEqual(app.return_code, 1)
+		# Kept, and printed on stderr once the screen is gone.
+		for text in (app.crash, stderr.getvalue()):
+			self.assertIn("Traceback (most recent call last)", text)
+			self.assertIn("in crash", text)
+			self.assertIn("PermissionError: [Errno 13] Permission denied: '/lost+found/Makefile'", text)

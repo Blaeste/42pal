@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -1062,6 +1063,8 @@ class Pal42App(App):
 	# Where Settings keeps the language (None: ~/.42pal/settings.json; the tests give their own).
 	settings_file = None
 	updater = staticmethod(apply_update)
+	# The traceback of the error that ended the app, if one did (printed on stderr once the screen is gone).
+	crash = None
 
 	def __init__(self, shell, practice=False, theme=None, user=None):
 		super().__init__()
@@ -1084,6 +1087,19 @@ class Pal42App(App):
 		42pal (MarkupError).
 		"""
 		super().notify(message, markup=markup, **options)
+
+	def _fatal_error(self):
+		"""Leave after an error nobody expected: a plain traceback, kept in crash and on stderr, and code 1.
+
+		textual's own traceback needs pygments, not vendored on purpose
+		(vendor/README.md): its crash handler failed in turn, and the screen
+		froze with nothing answering. textual has set return_code to 1.
+		"""
+		error = sys.exc_info()[1] or self._exception
+		self.crash = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+		self.bell()
+		self._exit_renderables.append(Text(self.crash))
+		self._close_messages_no_wait()
 
 	def copy_to_clipboard(self, text):
 		"""Copy `text`: through the terminal, and with a clipboard program if there is one."""
