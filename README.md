@@ -1,22 +1,36 @@
 <p align="center">
-  <img src="docs/images/42pal.png" alt="42pal: the login screen" width="720">
+  <img src="docs/images/session.png" alt="42pal: an Exam Rank 02 session in the examshell simulator, with the trace of a failed grademe" width="760">
 </p>
 
 # 42pal — 42 Exam Trainer & Project Tester
 
 [![tests](https://github.com/Blaeste/42pal/actions/workflows/tests.yml/badge.svg)](https://github.com/Blaeste/42pal/actions/workflows/tests.yml)
+[![release](https://img.shields.io/github/v/release/Blaeste/42pal)](https://github.com/Blaeste/42pal/releases)
+![python](https://img.shields.io/badge/python-3.10%2B-blue)
+![platform](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-lightgrey)
 
-A companion tool for 42 students, to train and to test your work:
+**An examshell simulator for 42 students.** Train for **Exam Rank 02 to 06**
+and the **Piscine exams (01, 02, 03, Final)** on random variants of every
+subject, graded on your machine like the moulinette. Then test your
+**libft, ft_printf, get_next_line and push_swap**.
 
-- **the exams**: it works like the examshell, but every subject you get is
-  a **variant** of an exercise, drawn at random, so you train on the skill
-  instead of learning one subject by heart. Your work is graded on your
-  machine, like the moulinette, with a trace when it fails;
-- **your projects**: its testers check your libft, push_swap, get_next_line
-  and ft_printf: the rules of the subject, unit tests, leaks, and a
-  visualizer for some (see [Test your projects](#test-your-projects)).
+🇫🇷 [Lire en français](README.fr.md)
 
-It runs on the campus machines with **nothing to install and no sudo**.
+```sh
+git clone -b stable https://github.com/Blaeste/42pal.git && cd 42pal && ./42pal
+```
+
+Runs on the campus machines: **no install, no sudo, no pip**.
+
+- 🎲 **Random variants**: train on the skill, not on one subject learned by heart
+- ⏱️ **Real exam rules**: levels, timer, growing waits after a KO (or a relaxed revision mode)
+- 🧾 **Moulinette-style traces**: a `cat -e` diff of what you printed against what was expected
+- 🧪 **Project testers**: norm, Makefile, unit tests, leaks, and visualizers
+- 📈 **Progress**: your history, best grades, and the themes you fail the most
+- 🇬🇧 🇫🇷 English or French, subjects included
+
+> The subjects are written for 42pal: no real exam subject is in this
+> repository. Not affiliated with 42.
 
 ## Install
 
