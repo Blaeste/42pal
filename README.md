@@ -2,7 +2,7 @@
   <img src="docs/images/42pal.png" alt="42pal: the login screen" width="720">
 </p>
 
-# 42pal
+# 42pal — 42 Exam Trainer & Project Tester
 
 [![tests](https://github.com/Blaeste/42pal/actions/workflows/tests.yml/badge.svg)](https://github.com/Blaeste/42pal/actions/workflows/tests.yml)
 
