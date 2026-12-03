@@ -554,7 +554,7 @@ class Shell:
 		it is the project; a path tests that folder.
 		"""
 		last = testers_core.last_project(tester, self.settings_file)
-		if last and Path(last).is_dir():
+		if last and testers_core.is_folder(last):
 			here = Path(last)
 		elif self._has_marker(tester, Path.cwd()):
 			here = Path.cwd()
@@ -586,7 +586,7 @@ class Shell:
 				self._list_folders(tester, folder_from(argument, here) if argument else here)
 			elif command == "cd":
 				target = folder_from(argument or "~", here)
-				if target.is_dir():
+				if testers_core.is_folder(target):
 					here = target
 				else:
 					self.console.print(t("No folder here: {path}", path=display.short_path(target)), markup=False)
@@ -594,7 +594,7 @@ class Shell:
 				self.console.print(str(here), markup=False)
 			elif command in ("test", "t"):
 				target = folder_from(argument, here) if argument else here
-				if target.is_dir():
+				if testers_core.is_folder(target):
 					return target
 				self.console.print(t("No folder here: {path}", path=display.short_path(target)), markup=False)
 			elif command in ("help", "?"):
@@ -606,7 +606,7 @@ class Shell:
 					"  " + t("back            back to the testers")])
 			elif "/" in answer or answer.startswith(("~", ".")):
 				target = folder_from(answer, here)
-				if target.is_dir():
+				if testers_core.is_folder(target):
 					return target
 				self.console.print(t("No folder here: {path}", path=display.short_path(target)), markup=False)
 			else:
@@ -620,7 +620,7 @@ class Shell:
 		"""The folders of the project, each one printed as soon as it is found; return them."""
 		self.console.print(t("Where is your {project}?", project=tester.project), markup=False)
 		found = []
-		if last and Path(last).is_dir():
+		if last and testers_core.is_folder(last):
 			found.append(Path(last))
 			self.console.print(f"  1. {display.short_path(last)}   ({t('last tested')})", markup=False)
 		for path in testers_core.iter_projects(tester, self.projects_root):
@@ -636,8 +636,8 @@ class Shell:
 		"""ls: the folders in `folder`, ★ for those of the project; said when `folder` is one."""
 		try:
 			names = sorted(name for name in os.listdir(folder) if not name.startswith(".")
-				and (Path(folder) / name).is_dir())
-		except OSError:
+				and testers_core.is_folder(Path(folder) / name))
+		except (OSError, ValueError):
 			self.console.print(t("No folder here: {path}", path=display.short_path(folder)), markup=False)
 			return
 		for name in names[:200]:
@@ -1198,9 +1198,16 @@ def write_new(folder, stem, suffix, text):
 			number += 1
 
 def folder_from(text, here):
-	"""The folder `text` names, from the folder `here` (~ is the home folder)."""
-	path = Path(text).expanduser()
-	return (path if path.is_absolute() else Path(here) / path).resolve()
+	"""The folder `text` names, from the folder `here` (~ is the home folder); never an error.
+
+	~name of nobody stays as typed (pathlib's expanduser raises), and a path
+	that cannot be resolved (a NUL, a loop of links) is given as typed.
+	"""
+	path = Path(here) / os.path.expanduser(text)
+	try:
+		return path.resolve()
+	except (OSError, ValueError, RuntimeError):
+		return path
 
 def folder_matches(text, base=None):
 	"""The folders whose path starts with `text`, each ending with /, as typed (~ stays ~).
@@ -1214,7 +1221,7 @@ def folder_matches(text, base=None):
 	listed = os.path.join(base or ".", os.path.expanduser(parent or "."))
 	try:
 		names = sorted(os.listdir(listed))
-	except OSError:
+	except (OSError, ValueError):
 		return []
 	return [text + name[len(start):] + "/" for name in names
 		if name.startswith(start) and (start.startswith(".") or not name.startswith("."))

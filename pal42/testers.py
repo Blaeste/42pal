@@ -575,19 +575,31 @@ def _tail(text, lines=20):
 # Folders never looked into for a project: besides the hidden ones, those of tools.
 SKIPPED_FOLDERS = {"node_modules", "__pycache__", "venv", "snap", "Library", "go", "miniconda3", "anaconda3"}
 
+def is_folder(path):
+	"""True when `path` is a folder; False when that cannot be known, never an error.
+
+	pathlib's is_dir and is_file raise on a path in a folder that cannot be
+	read (PermissionError) or on a name too long: os.path's say False.
+	Whatever a student types goes through them.
+	"""
+	return os.path.isdir(path)
+
 def has_marker(tester, folder):
-	"""True when `folder` looks like a project of the tester: its marker file, speaking of the project if need be."""
+	"""True when `folder` looks like a project of the tester: its marker file, speaking of the project if need be.
+
+	Never an error: a folder that cannot be read, a NUL, a name too long are no project.
+	"""
 	if not tester.marker:
 		return False
-	path = Path(folder) / tester.marker
-	if not path.is_file():
+	path = os.path.join(folder, tester.marker)
+	if not os.path.isfile(path):
 		return False
 	if not tester.marker_text:
 		return True
 	try:
 		with open(path, encoding="utf-8", errors="replace") as marker:
 			return tester.marker_text in marker.read(20000)
-	except OSError:
+	except (OSError, ValueError):
 		return False
 
 def find_projects(tester, root=None, depth=4, limit=5000):
@@ -631,7 +643,7 @@ def project_choices(tester, settings_file=None, root=None):
 	"""The folders to offer: the last one tested (when it is still there), then those found."""
 	choices = []
 	last = last_project(tester, settings_file)
-	if last and Path(last).is_dir():
+	if last and is_folder(last):
 		choices.append(Path(last))
 	choices += [path for path in find_projects(tester, root) if path not in choices]
 	return choices

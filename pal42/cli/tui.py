@@ -42,7 +42,7 @@ from pal42.i18n import N_, t
 from pal42.cli import display
 from pal42.cli.practice import PRACTICE_COMMANDS, PRACTICE_SHORTCUTS, PracticeShell
 from pal42.cli.shell import (BACK, COMMANDS, PRACTICE, PROGRESS, SETTINGS, SHORTCUTS, SIDE_CHOICES, TESTERS,
-	Shell, suggest_folder)
+	Shell, folder_from, suggest_folder)
 from pal42.exam import AUDIENCES
 from pal42.progress import exam_rows, summary, weak_themes
 from pal42.runners.base import Stopped, give_terminal_back, run_program, wait_job
@@ -467,7 +467,7 @@ class FolderScreen(Screen):
 		self.last = Path(last) if last else None
 		# (label, path, is the project) of each line of the list, and the projects found so far.
 		self.entries = []
-		self.found = [self.last] if self.last and self.last.is_dir() else []
+		self.found = [self.last] if self.last and testers_core.is_folder(self.last) else []
 		self.searching = True
 		# True once ↑↓ moved in the list: Enter takes the line highlighted, not what is typed.
 		self.in_list = False
@@ -517,7 +517,11 @@ class FolderScreen(Screen):
 		return testers_core.has_marker(self.tester, path)
 
 	def refresh_list(self):
-		"""The list below the path, and the line that says what Enter does."""
+		"""The list below the path, and the line that says what Enter does.
+
+		Never an error, whatever is typed: a folder that cannot be read
+		lists nothing and is no project (/ froze 42pal on lost+found).
+		"""
 		typed = self.query_one("#folder", Input).value
 		status = ""
 		if not typed.strip():
@@ -529,16 +533,18 @@ class FolderScreen(Screen):
 			elif not count:
 				status = t("No {project} found: type its path, or browse from ~/.", project=self.tester.project)
 		else:
-			path = Path(typed).expanduser()
-			if typed.endswith("/") and path.is_dir():
+			# os.path's expanduser: ~name of nobody stays as typed, pathlib's raises.
+			path = Path(os.path.expanduser(typed))
+			if typed.endswith("/") and testers_core.is_folder(path):
 				parent, start = path, ""
 				self.entries = [("..", path.parent, False)] if path.parent != path else []
 			else:
 				parent, start = path.parent, path.name
 				self.entries = []
-			self.entries += [(("★ " if self.has_marker(child) else "") + child.name + "/", child,
-				self.has_marker(child)) for child in self.subfolders(parent, start)]
-			if path.is_dir() and self.has_marker(path):
+			for child in self.subfolders(parent, start):
+				project = self.has_marker(child)
+				self.entries.append((("★ " if project else "") + child.name + "/", child, project))
+			if self.has_marker(path):
 				status = t("✓ a {project} here: Enter tests it", project=self.tester.project)
 		menu = self.query_one("#folders", OptionList)
 		menu.clear_options()
@@ -553,10 +559,10 @@ class FolderScreen(Screen):
 		"""The folders in `parent` whose name starts with `start` (hidden ones only when a dot is typed)."""
 		try:
 			names = sorted(os.listdir(parent))
-		except OSError:
+		except (OSError, ValueError):
 			return []
 		folders = [parent / name for name in names if name.startswith(start)
-			and (start.startswith(".") or not name.startswith(".")) and (parent / name).is_dir()]
+			and (start.startswith(".") or not name.startswith(".")) and testers_core.is_folder(parent / name)]
 		return folders[:self.SHOWN]
 
 	def on_input_changed(self, event):
@@ -606,9 +612,8 @@ class FolderScreen(Screen):
 		typed = event.value.strip()
 		if not typed:
 			return
-		path = Path(typed).expanduser()
-		path = (path if path.is_absolute() else Path.cwd() / path).resolve()
-		if not path.is_dir():
+		path = folder_from(typed, Path.cwd())
+		if not testers_core.is_folder(path):
 			self.query_one("#folder-status", Static).update(Text(t("No folder here: {path}",
 				path=display.short_path(path)), style="#f87171"))
 			return
