@@ -913,7 +913,9 @@ class Shell:
 		An error of 42pal itself while grading never ends the exam: the
 		student is told, the traceback goes in traces/, and None comes back:
 		the grademe does not count (no KO, no wait, nothing in grades.json).
-		Ctrl-C is not caught: it still stops 42pal, to be resumed later.
+		Ctrl-C is not caught: it still stops 42pal, to be resumed later. Nor
+		is Stopped (42pal leaving: SIGTERM, its terminal closed, Ctrl+Q of
+		the full screen): that grademe never counts either.
 		"""
 		rendu = self.workspace.rendu / self.variant.name
 		try:

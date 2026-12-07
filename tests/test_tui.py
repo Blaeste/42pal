@@ -11,10 +11,13 @@ import contextlib
 import functools
 import io
 import os
+import signal
 import sys
 import tempfile
 import threading
+import time
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from random import Random
 from unittest import mock
@@ -22,7 +25,9 @@ from unittest import mock
 import pal42.cli  # noqa: F401  (puts vendor/ in Python's path, for textual)
 from pal42 import settings
 from pal42 import testers as testers_core
+from pal42.catalog import Catalog
 from pal42.grader import grade as real_grade
+from pal42.runners import base
 from pal42.cli.tui import (
 	FolderScreen, LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen, TesterScreen,
 	capture_console, run_exam, run_practice,
@@ -30,8 +35,9 @@ from pal42.cli.tui import (
 from textual.widgets._toast import Toast
 from pal42.cli.workspace import Workspace
 from pal42.session import Session, SessionStore
-from tests.helpers import ECHO_OK
+from tests.helpers import ECHO, ECHO_OK
 from tests.test_cli import ECHO_CATALOG, ECHO_THEMES, FakeClock
+from tests.test_testers import alive
 
 def log_text(screen):
 	"""Everything the session screen wrote in its log."""
@@ -61,6 +67,9 @@ class FullScreenTest(unittest.TestCase):
 		self.root = Path(self.tmp.name) / "42pal_exam"
 		self.store = SessionStore(Path(self.tmp.name) / ".42pal")
 		self.clock = FakeClock()
+		# A screen that goes away while its thread runs a program stops the programs of 42pal for good
+		# (stop_programs, as on SIGTERM): the next tests run theirs.
+		self.addCleanup(setattr, base, "_stopping", False)
 
 	def tearDown(self):
 		self.tmp.cleanup()
@@ -914,7 +923,7 @@ class TestAScreenGoneBeforeItsThread(FullScreenTest):
 
 	@screen_test
 	async def test_a_grading_that_ends_once_the_test_leaves_is_no_crash(self):
-		"""The end of the grading finds no widgets (its spinner is let be: TestTheSpinnerOfAGrading)."""
+		"""What the grading printed finds no widgets: its spinner was hidden before (else: TestLeavingDuringAGrading)."""
 		started, release = threading.Event(), threading.Event()
 		self.addCleanup(release.set)
 
@@ -923,8 +932,9 @@ class TestAScreenGoneBeforeItsThread(FullScreenTest):
 				if command != "grademe":
 					return super().capture(command)
 				with self.shell._status("Grading…"):
-					started.set()
-					release.wait(10)
+					pass
+				started.set()
+				release.wait(10)
 				return False, "graded"
 
 		app = self.exam_app()
@@ -942,30 +952,80 @@ class TestAScreenGoneBeforeItsThread(FullScreenTest):
 		self.assertNotEqual(app.return_code, 1)
 		self.assertIsNone(app.crash)
 
-class TestTheSpinnerOfAGrading(FullScreenTest):
-	"""The spinner only shows how a grading goes: it never fails one, once its screen is gone."""
+# The echo of a student whose first run writes its number and the one of its child in PIDS, then both sleep 30 s.
+SLEEPING_ECHO = r"""#include <stdio.h>
+#include <unistd.h>
+
+int	main(int ac, char **av)
+{
+	FILE	*pids;
+	pid_t	child;
+	int		n;
+
+	if (access("PIDS", F_OK) != 0)
+	{
+		child = fork();
+		if (child == 0)
+		{
+			sleep(30);
+			return (0);
+		}
+		pids = fopen("PIDS.tmp", "w");
+		if (pids)
+		{
+			fprintf(pids, "%d %d\n", (int)getpid(), (int)child);
+			fclose(pids);
+			rename("PIDS.tmp", "PIDS");
+		}
+		sleep(30);
+	}
+	if (ac == 2)
+	{
+		n = 0;
+		while (av[1][n])
+			n++;
+		write(1, av[1], n);
+	}
+	write(1, "\n", 1);
+	return (0);
+}
+"""
+# The echo exercise, with the functions SLEEPING_ECHO calls allowed.
+SLEEPING_CATALOG = Catalog({"echo_first": replace(ECHO.exercise, allowed_functions=(
+	"write", "access", "fork", "sleep", "fopen", "fprintf", "fclose", "rename", "getpid"))}, [])
+
+def gone_within(pid, seconds=1):
+	"""True once the process `pid` has ended (`seconds` at most): a killed child is reaped by someone else."""
+	deadline = time.monotonic() + seconds
+	while alive(pid):
+		if time.monotonic() > deadline:
+			return False
+		time.sleep(0.02)
+	return True
+
+def kill_if_alive(pid):
+	"""Kill the process `pid` if it still runs: what a failed test leaves."""
+	try:
+		os.kill(pid, signal.SIGKILL)
+	except (ProcessLookupError, PermissionError):
+		pass
+
+class TestLeavingDuringAGrading(FullScreenTest):
+	"""Ctrl+Q while grading stops the grading at once: it does not count, as Ctrl-C in the text shell.
+
+	The program of the student is killed with all it started, and 42pal does
+	not wait for the end of the grading. session.json, grades.json and the
+	history keep what they had before the grademe; nothing in traces/.
+	"""
 
 	async def start_session(self, pilot):
 		await self.login_to_exams(pilot)
 		await pilot.press("enter", "enter")
 		await pilot.pause()
 
-	@screen_test
-	async def test_leaving_during_a_grading_is_no_internal_error(self):
-		"""Ctrl+Q while grading: the spinner has nowhere to show, the grading goes on; nothing in traces/."""
-		started, release, graded = threading.Event(), threading.Event(), threading.Event()
-		self.addCleanup(release.set)
-
-		def grade(variant, rendu, runner, progress):
-			progress(1, 2)
-			started.set()
-			release.wait(10)
-			# The app has left: no screen for the spinner.
-			progress(2, 2)
-			return real_grade(variant, rendu, runner, lambda *args, **kwargs: None)
-
-		app = self.exam_app()
-		shell = app.shell
+	def when_graded(self, shell):
+		"""A threading.Event set once the grading of `shell` ends, whatever its end."""
+		graded = threading.Event()
 		grade_and_show = shell._grade_and_show
 
 		def grade_and_show_once(*args):
@@ -975,24 +1035,124 @@ class TestTheSpinnerOfAGrading(FullScreenTest):
 				graded.set()
 
 		shell._grade_and_show = grade_and_show_once
+		return graded
+
+	def state_files(self):
+		"""The files of ~/.42pal (session.json, grades.json, history.json...) and their bytes."""
+		folder = self.store.folder
+		return {path.name: path.read_bytes() for path in folder.iterdir()} if folder.is_dir() else {}
+
+	def assertNothingCounted(self, app, before, level):
+		shell = app.shell
+		self.assertEqual((shell.attempts, shell.failures, shell.level), (0, 0, level))
+		self.assertIsNone(shell.next_grademe_at)
+		self.assertEqual(self.state_files(), before)
+		self.assertEqual(list(shell.workspace.traces.glob("*")), [])
+		self.assertEqual(app.return_code, 0)
+		self.assertIsNone(app.crash)
+
+	@screen_test
+	async def test_ctrl_q_kills_the_program_of_the_student_and_counts_nothing(self):
+		"""Its program sleeps 30 s, with a child: 42pal is done within 2 s, both are killed, nothing is kept."""
+		pids = Path(self.tmp.name) / "pids"
+		app = self.exam_app(catalog=SLEEPING_CATALOG)
+		shell = app.shell
+		graded = self.when_graded(shell)
 		async with app.run_test(size=(100, 40)) as pilot:
 			await self.start_session(pilot)
-			screen = app.screen
+			(self.root / "rendu" / shell.variant.name / "echo_first.c").write_text(
+				SLEEPING_ECHO.replace("PIDS", str(pids)), encoding="utf-8")
+			before, level = self.state_files(), shell.level
+			await self.type(pilot, "grademe")
+			for _ in range(400):
+				if pids.exists():
+					break
+				await pilot.pause(0.05)
+			self.assertTrue(pids.exists(), "the program of the student never started")
+			program, child = map(int, pids.read_text(encoding="utf-8").split())
+			self.addCleanup(kill_if_alive, program)
+			self.addCleanup(kill_if_alive, child)
+			await pilot.press("ctrl+q")
+			await wait_left(app)
+		# The screens are taken down (here, at the end of run_test): the grading ends at once.
+		self.assertTrue(await asyncio.to_thread(graded.wait, 2), "42pal waited for the program of the student")
+		self.assertTrue(gone_within(program), f"the program {program} still runs")
+		self.assertTrue(gone_within(child), f"its child {child} still runs")
+		self.assertNothingCounted(app, before, level)
+
+	async def leave_during(self, grade, started, release, screens_there=False):
+		"""grademe with `grade` in place of the real one, Ctrl+Q once `started`; return what assertNothingCounted needs.
+
+		`release` lets the grading end once the screens are taken down, or
+		with screens_there before: the moment right after Ctrl+Q, the app
+		leaving, its screens still there with their widgets.
+		"""
+		app = self.exam_app()
+		shell = app.shell
+		graded = self.when_graded(shell)
+		async with app.run_test(size=(100, 40)) as pilot:
+			await self.start_session(pilot)
 			(self.root / "rendu" / shell.variant.name / "echo_first.c").write_text(ECHO_OK, encoding="utf-8")
+			before, level, screen = self.state_files(), shell.level, app.screen
 			with mock.patch("pal42.cli.shell.grade", grade):
 				await self.type(pilot, "grademe")
 				await wait_set(pilot, started, "the grading")
 				await pilot.press("ctrl+q")
 				await wait_left(app)
-		# The screens are taken down at the end (here, of run_test): the screen is no more in the app.
-		self.assertIsNone(screen.parent)
+				if screens_there:
+					release.set()
+					self.assertTrue(await asyncio.to_thread(graded.wait, 10), "the grading never ended")
+					self.assertIsNotNone(screen.query_one("#activity"))
 		release.set()
 		self.assertTrue(await asyncio.to_thread(graded.wait, 10), "the grading never ended")
-		self.assertEqual(list(shell.workspace.traces.glob("internal_error_*")), [])
-		# Graded, as if the student had waited.
-		self.assertEqual((shell.attempts, shell.level), (1, 2))
-		self.assertEqual(app.return_code, 0)
-		self.assertIsNone(app.crash)
+		return app, before, level
+
+	@screen_test
+	async def test_a_grading_between_two_tests_stops_at_the_next_one(self):
+		"""Its programs all ran before Ctrl+Q: the next step of the spinner stops it, its OK never counts."""
+		started, release = threading.Event(), threading.Event()
+		self.addCleanup(release.set)
+
+		def grade(variant, rendu, runner, progress):
+			result = real_grade(variant, rendu, runner)
+			started.set()
+			release.wait(10)
+			progress(4, 4)
+			return result
+
+		self.assertNothingCounted(*await self.leave_during(grade, started, release))
+
+	def ends_after_release(self, started, release):
+		"""A grade() whose programs all run first, then which ends once `release` is set."""
+		def grade(variant, rendu, runner, progress):
+			result = real_grade(variant, rendu, runner)
+			started.set()
+			release.wait(10)
+			return result
+		return grade
+
+	@screen_test
+	async def test_a_grading_that_ends_once_42pal_leaves_does_not_count(self):
+		"""Its end comes after Ctrl+Q: the spinner hidden at its end stops it, its OK never counts."""
+		started, release = threading.Event(), threading.Event()
+		self.addCleanup(release.set)
+		self.assertNothingCounted(*await self.leave_during(self.ends_after_release(started, release), started, release))
+
+	@screen_test
+	async def test_a_grading_that_ends_before_the_screens_go_does_not_count(self):
+		"""Right after Ctrl+Q the spinner could still show: the app leaving is enough to stop the grading."""
+		started, release = threading.Event(), threading.Event()
+		self.addCleanup(release.set)
+		self.assertNothingCounted(*await self.leave_during(self.ends_after_release(started, release), started, release,
+			screens_there=True))
+
+class TestTheSpinnerOfAGrading(FullScreenTest):
+	"""The spinner only shows how a grading goes: with its screen there, its error is a bug of 42pal."""
+
+	async def start_session(self, pilot):
+		await self.login_to_exams(pilot)
+		await pilot.press("enter", "enter")
+		await pilot.pause()
 
 	@screen_test
 	async def test_an_error_of_the_spinner_while_its_screen_is_there_is_an_internal_error(self):

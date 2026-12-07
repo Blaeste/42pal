@@ -50,7 +50,7 @@ from pal42.cli.shell import (BACK, COMMANDS, PRACTICE, PROGRESS, SETTINGS, SHORT
 	Shell, expand_home, folder_from, suggest_folder)
 from pal42.exam import AUDIENCES
 from pal42.progress import exam_rows, summary, weak_themes
-from pal42.runners.base import Stopped, give_terminal_back, run_program, wait_job
+from pal42.runners.base import Stopped, give_terminal_back, run_program, stop_programs, wait_job
 from pal42.session import SessionStore
 from pal42.update import apply_update, restart
 
@@ -101,7 +101,9 @@ def crashes_app(method):
 	instead: at once in an async worker, through call_from_thread in a thread.
 	The error of a thread worker already cancelled is lost (textual drops it
 	too); so is the error of one whose screen is going away (crash_if_alive),
-	which textual's own handler would still make a crash.
+	which textual's own handler would still make a crash. Stopped (42pal is
+	leaving, stop_programs) ends a thread worker in silence: nothing to show,
+	no screen to show it on. textual would let it out of the worker's task.
 	"""
 	if inspect.iscoroutinefunction(method):
 		@functools.wraps(method)
@@ -116,6 +118,8 @@ def crashes_app(method):
 	def run_in_thread(self, *args, **kwargs):
 		try:
 			return method(self, *args, **kwargs)
+		except Stopped:
+			return None
 		except Exception as error:
 			if not get_current_worker().is_cancelled:
 				self.app.call_from_thread(crash_if_alive, self, error)
@@ -391,7 +395,8 @@ class Activity:
 	"""The spinner of a grading, for the session screen: update(text) shows a text.
 
 	`show` is called with the text, then with None at the end; the shells
-	use it from the thread that grades.
+	use it from the thread that grades. It raises Stopped once 42pal is
+	leaving (SessionScreen.activity_from_thread): the grading ends there.
 	"""
 
 	def __init__(self, show, text):
@@ -915,6 +920,19 @@ class SessionScreen(Screen):
 	def on_resize(self, event):
 		self.set_class(event.size.width >= WIDE_WIDTH, "-wide")
 
+	def on_unmount(self):
+		"""Ctrl+Q while grading (or a crash): the grading stops at once and does not count, as Ctrl-C in the text shell.
+
+		Busy, the screen goes away only when 42pal leaves: it cannot be
+		dismissed meanwhile. 42pal would wait for the end of the grading (its
+		thread), however long the program of the student sleeps. As on
+		SIGTERM, stop_programs kills it with its process group and refuses the
+		next one: the grading thread gets Stopped from the runner, which
+		_grade_and_show lets through. No attempt, no KO, nothing saved.
+		"""
+		if self.busy:
+			stop_programs()
+
 	def action_history(self, step):
 		"""Up (-1) and down (1): the commands typed before; below the last, the draft."""
 		if not self.history or self.busy or self.over:
@@ -1010,17 +1028,23 @@ class SessionScreen(Screen):
 			self.finish_command(*self.capture(""))
 
 	def activity_from_thread(self, text):
-		"""The spinner, from the grading thread: never an error once the screen or the app is going away.
+		"""The spinner, from the grading thread; Stopped once the screen or the app is going away.
 
-		It only shows how the grading goes, and the grading goes on: Ctrl+Q
-		while grading must not make it an internal error of 42pal (a trace
-		in traces/). The screen still there, an error is a real one: raised.
+		Ctrl+Q while grading: a program of the student is killed at once
+		(on_unmount), and a grading between two of them stops at its next
+		step here, the last one included (the spinner hidden at its end).
+		What it found never counts, and it is no internal error of 42pal (a
+		trace in traces/). The screen still there, an error is a real one:
+		raised, kept in traces/.
 		"""
+		if is_going_away(self):
+			raise Stopped
 		try:
 			self.app.call_from_thread(self.show_activity, text)
 		except Exception:
-			if not is_going_away(self):
-				raise
+			if is_going_away(self):
+				raise Stopped from None
+			raise
 
 	def show_activity(self, text):
 		"""Show the text of the spinner while grading, or hide it (None)."""
