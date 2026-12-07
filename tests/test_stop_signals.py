@@ -27,7 +27,7 @@ import unittest
 from pathlib import Path
 
 from pal42.runners import base
-from tests.helpers import SuitePython
+from tests.helpers import SuitePython, wait_until_reading
 from tests.signal_driver import VISUALIZER_SHOWN
 from tests.test_runner_c import gone_within, stop_if_alive
 
@@ -175,6 +175,8 @@ class TestStoppedOutsideAGrademe(PseudoTerminalTest):
 			self.wait_for(prompt)
 			os.write(self.fd, answer.encode() + b"\r")
 		self.wait_for("examshell>")
+		# Waiting for a key: a signal now is not lost between the prompt and that wait.
+		wait_until_reading(self.pid)
 
 	def saved_exam(self):
 		return json.loads((self.folder / ".42pal" / "session.json").read_text(encoding="utf-8"))["exam"]
