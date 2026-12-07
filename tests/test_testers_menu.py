@@ -23,7 +23,7 @@ from pal42.cli.workspace import Workspace
 from rich.console import Console
 from tests.test_cli import ECHO_CATALOG, ECHO_THEMES, FakeClock, Script
 from tests.test_testers import DefaultState, fake_tester, locked_folder, new_tag, results
-from tests.test_tui import FullScreenTest, log_text, screen_test, toasts
+from tests.test_tui import FullScreenTest, held_at_unmount, log_text, screen_test, toasts, wait_set
 
 # Never the real ~/.42pal: a test that forgets its settings_file or its testers root fails loudly (tests/test_testers.py).
 DEFAULT_STATE = DefaultState()
@@ -809,6 +809,91 @@ class TestTheSuitesOfATester(FullScreenTest, TestersTestCase):
 			self.assertIn("2/5", str(screen.query_one("#activity").render()))
 			self.assertNotIn("Failed so far", log_text(screen))
 			release.set()
+
+class TestAScreenGoneBeforeItsThread(FullScreenTest, TestersTestCase):
+	"""A thread that ends once its screen is taken down fails on widgets already gone: no crash, as in textual.
+
+	CI run 47121491161 crashed on NoMatches '#activity': the report of a
+	tester came while the test was leaving. held_at_unmount makes that
+	moment certain.
+	"""
+
+	def setUp(self):
+		FullScreenTest.setUp(self)
+		TestersTestCase.setUp(self)
+		self.started = threading.Event()
+		self.release = threading.Event()
+		self.addCleanup(self.release.set)
+
+	@screen_test
+	async def test_a_report_once_the_test_leaves_is_no_crash(self):
+		"""The run of CI: the tester ends while the screens are taken down; its report finds no widgets."""
+		def run(tester, project, on_progress):
+			self.started.set()
+			self.release.wait(10)
+			return testers.parse(results(), tester)
+
+		app = self.exam_app()
+		async with app.run_test(size=(120, 40)) as pilot:
+			await self.login(pilot)
+			screen = held_at_unmount(TesterScreen, self.release)(self.tester, self.project, run)
+			app.push_screen(screen)
+			await wait_set(pilot, self.started, "the tester")
+		# show_report began, then found no widgets.
+		self.assertIsNotNone(screen.report)
+		self.assertTrue(screen.busy)
+		self.assertNotEqual(app.return_code, 1)
+		self.assertIsNone(app.crash)
+
+	@screen_test
+	async def test_progress_once_the_test_leaves_is_no_crash(self):
+		"""What the tester finds next has no screen to go to."""
+		def run(tester, project, on_progress):
+			progress = testers.Progress()
+			self.started.set()
+			self.release.wait(10)
+			on_progress(progress, progress.update({"event": "plan", "tests": 5}))
+			return testers.parse(results(), tester)
+
+		app = self.exam_app()
+		async with app.run_test(size=(120, 40)) as pilot:
+			await self.login(pilot)
+			screen = held_at_unmount(TesterScreen, self.release)(self.tester, self.project, run)
+			app.push_screen(screen)
+			await wait_set(pilot, self.started, "the tester")
+		# The progress failed: no report came.
+		self.assertIsNone(screen.report)
+		self.assertNotEqual(app.return_code, 1)
+		self.assertIsNone(app.crash)
+
+	@screen_test
+	async def test_esc_while_projects_are_looked_for_is_no_crash(self):
+		"""Esc during the search: the next project found has no list to go to."""
+		def iter_projects(tester, root=None):
+			self.started.set()
+			self.release.wait(10)
+			yield self.project
+
+		app = self.exam_app()
+		chosen = []
+		with mock.patch.object(testers, "iter_projects", iter_projects):
+			async with app.run_test(size=(100, 40)) as pilot:
+				await self.login(pilot)
+				screen = held_at_unmount(FolderScreen, self.release)(self.tester, root=self.folder)
+				app.push_screen(screen, chosen.append)
+				await wait_set(pilot, self.started, "the search")
+				await pilot.press("escape")
+				for _ in range(200):
+					await pilot.pause(0.05)
+					if not screen.is_attached:
+						break
+				self.assertFalse(screen.is_attached)
+				self.assertTrue(app.is_running)
+		self.assertEqual(chosen, [None])
+		# add_found began, then found no list.
+		self.assertIn(self.project, screen.found)
+		self.assertNotEqual(app.return_code, 1)
+		self.assertIsNone(app.crash)
 
 class TestNoHorizontalScroll(FullScreenTest, TestersTestCase):
 	"""The long lines of the results wrap: no horizontal scroll bar, even in a narrow terminal."""

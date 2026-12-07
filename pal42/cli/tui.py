@@ -10,7 +10,9 @@ back; then the session screen, until the exam ends.
 """
 
 import asyncio
+import functools
 import getpass
+import inspect
 import io
 import os
 import re
@@ -36,6 +38,7 @@ from textual.strip import Strip
 from textual.suggester import SuggestFromList, Suggester
 from textual.widgets import Input, OptionList, RichLog, Static
 from textual.widgets.option_list import Option
+from textual.worker import get_current_worker
 
 from pal42 import cheat, i18n, settings
 from pal42 import testers as testers_core
@@ -87,6 +90,46 @@ COMPACT_HEIGHT = 30
 
 # From this many columns, the subject and the log stand side by side.
 WIDE_WIDTH = 150
+
+def crashes_app(method):
+	"""Under @work: an error nobody expected in the worker ends the app like any crash (traceback, code 1).
+
+	textual's own handler for a failed worker needs pygments, not vendored on
+	purpose (vendor/README.md): it failed in turn, the worker died in silence,
+	and the screen waited forever. The error goes to the app's crash handler
+	instead: at once in an async worker, through call_from_thread in a thread.
+	The error of a thread worker already cancelled is lost, as in textual.
+	"""
+	if inspect.iscoroutinefunction(method):
+		@functools.wraps(method)
+		async def run(self, *args, **kwargs):
+			try:
+				return await method(self, *args, **kwargs)
+			except Exception as error:
+				self.app._handle_exception(error)
+		return run
+
+	@functools.wraps(method)
+	def run_in_thread(self, *args, **kwargs):
+		try:
+			return method(self, *args, **kwargs)
+		except Exception as error:
+			if not get_current_worker().is_cancelled:
+				self.app.call_from_thread(crash_if_alive, self, error)
+	return run_in_thread
+
+def crash_if_alive(node, error):
+	"""The error of a thread worker ends the app, unless its screen was going away (as in textual, lost).
+
+	A worker that ends while its screen is taken down (left, or the app
+	leaving) fails on widgets already gone: that is no crash. Its widgets go
+	first, and textual cancels it only at the Unmount of the screen, after.
+	Run in the app's loop. For the thread workers of a screen only: the app
+	itself is never attached, its error would be lost.
+	"""
+	app = node.app
+	if node.is_attached and not (node._closing or node._closed or node._pruning) and not app._closing:
+		app._handle_exception(error)
 
 def hints(pairs):
 	"""The line of keys at the bottom of a screen: [("⏎", "choose"), ...]."""
@@ -493,6 +536,7 @@ class FolderScreen(Screen):
 		self.search()
 
 	@work(thread=True, exclusive=True, group="search")
+	@crashes_app
 	def search(self):
 		"""Look for the folders of the project; each one shows as soon as it is found."""
 		for path in testers_core.iter_projects(self.tester, self.root):
@@ -720,6 +764,7 @@ class TesterScreen(Screen):
 		self.run_in_background()
 
 	@work(thread=True, exclusive=True)
+	@crashes_app
 	def run_in_background(self):
 		report = self.run(self.tester, self.project, self.progress_from_thread)
 		self.app.call_from_thread(self.show_report, report)
@@ -1015,6 +1060,7 @@ class SessionScreen(Screen):
 			last=(t("Stay here"), t("Go on where you were."))), answer)
 
 	@work(thread=True, exclusive=True)
+	@crashes_app
 	def grade_in_background(self, command):
 		"""A grading takes a while: it runs in a thread, the screen stays alive."""
 		over, printed = self.capture(command)
@@ -1096,8 +1142,10 @@ class Pal42App(App):
 		Nothing goes to textual's console, which would cut the long lines:
 		print_crash writes the traceback as it is.
 		"""
-		error = sys.exc_info()[1] or self._exception
-		self.crash = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+		# textual raises the first error again at the end: the traceback kept is that one.
+		if self.crash is None:
+			error = sys.exc_info()[1] or self._exception
+			self.crash = "".join(traceback.format_exception(type(error), error, error.__traceback__))
 		self.bell()
 		self._close_messages_no_wait()
 
@@ -1157,6 +1205,7 @@ class Pal42App(App):
 		return None if value in (BACK, "none") else value
 
 	@work
+	@crashes_app
 	async def cheat_flow(self, screen):
 		"""The cheat menu, from the session screen: the passphrase, then the menus of the pack.
 
@@ -1211,6 +1260,7 @@ class Pal42App(App):
 	exam_shell = None
 
 	@work
+	@crashes_app
 	async def exam_flow(self):
 		shell = self.exam_shell = self.shell
 		shell.user = await self.push_screen(LoginScreen(self.user), wait_for_dismiss=True)
@@ -1510,6 +1560,7 @@ class Pal42App(App):
 		return await self.ask(f"{exam.title} · {t('starting level')}", items, first), True
 
 	@work
+	@crashes_app
 	async def practice_flow(self):
 		"""./42pal practice: a theme, the subjects; Back comes to the themes again."""
 		shell = self.shell
