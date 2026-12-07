@@ -551,10 +551,15 @@ class FolderScreen(Screen):
 	@work(thread=True, exclusive=True, group="search")
 	@crashes_app
 	def search(self):
-		"""Look for the folders of the project; each one shows as soon as it is found."""
-		for path in testers_core.iter_projects(self.tester, self.root):
+		"""Look for the folders of the project; each one shows as soon as it is found.
+
+		The screen left (its worker cancelled), the walk of the home folder ends at once.
+		"""
+		worker = get_current_worker()
+		for path in testers_core.iter_projects(self.tester, self.root, stop=lambda: worker.is_cancelled):
 			self.app.call_from_thread(self.add_found, path)
-		self.app.call_from_thread(self.search_done)
+		if not worker.is_cancelled:
+			self.app.call_from_thread(self.search_done)
 
 	def add_found(self, path):
 		if path not in self.found:

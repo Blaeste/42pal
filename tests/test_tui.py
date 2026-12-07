@@ -859,7 +859,7 @@ class TestACrash(FullScreenTest):
 	async def test_an_error_in_a_thread_worker_leaves_with_its_traceback_and_1(self):
 		app = self.exam_app()
 
-		def iter_projects(tester, root=None):
+		def iter_projects(tester, root=None, stop=None):
 			raise PermissionError(13, "Permission denied", "/lost+found")
 			yield
 

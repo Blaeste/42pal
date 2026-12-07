@@ -4,6 +4,7 @@ The tester is the fake one of tests/test_testers.py, cloned from a git
 repository in a temporary folder: no network.
 """
 
+import asyncio
 import io
 import json
 import os
@@ -568,6 +569,52 @@ class TestTheFolderScreen(FullScreenTest, TestersTestCase):
 			await pilot.pause()
 			self.assertEqual(self.chosen, [None])
 
+	@screen_test
+	async def test_escape_during_the_search_stops_the_walk(self):
+		"""Esc while the projects are looked for: no more folder of the home folder is read."""
+		home = self.folder / "home"
+		for name in "abcdef":
+			(home / name).mkdir(parents=True)
+		started, release, walked = threading.Event(), threading.Event(), threading.Event()
+		self.addCleanup(release.set)
+		read = []
+		scandir = os.scandir
+
+		def counted(path):
+			"""os.scandir, which waits in the first folder below home until the screen is gone."""
+			if Path(path).is_relative_to(home):
+				read.append(Path(path))
+				if Path(path) == home / "a":
+					started.set()
+					release.wait(10)
+			return scandir(path)
+
+		walk = testers.iter_projects
+
+		def iter_projects(*args, **kwargs):
+			try:
+				yield from walk(*args, **kwargs)
+			finally:
+				walked.set()
+
+		with mock.patch.object(testers.os, "scandir", counted), mock.patch.object(testers, "iter_projects", iter_projects):
+			async with self.exam_app().run_test(size=(100, 40)) as pilot:
+				await self.login(pilot)
+				screen = FolderScreen(self.tester, root=home)
+				chosen = []
+				pilot.app.push_screen(screen, chosen.append)
+				await wait_set(pilot, started, "the search")
+				await pilot.press("escape")
+				for _ in range(200):
+					await pilot.pause(0.05)
+					if screen.parent is None:
+						break
+				self.assertIsNone(screen.parent)
+				release.set()
+				self.assertTrue(await asyncio.to_thread(walked.wait, 10), "the walk never ended")
+		self.assertEqual(chosen, [None])
+		self.assertEqual(read, [home, home / "a"])
+
 class TestLive(FullScreenTest, TestersTestCase):
 	"""The results of the tester as they come: a counter, the checks and the failed tests, then the report."""
 
@@ -869,7 +916,7 @@ class TestAScreenGoneBeforeItsThread(FullScreenTest, TestersTestCase):
 	@screen_test
 	async def test_esc_while_projects_are_looked_for_is_no_crash(self):
 		"""Esc during the search: the next project found has no list to go to."""
-		def iter_projects(tester, root=None):
+		def iter_projects(tester, root=None, stop=None):
 			self.started.set()
 			self.release.wait(10)
 			yield self.project
