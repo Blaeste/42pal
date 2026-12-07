@@ -858,7 +858,7 @@ class TestTheSuitesOfATester(FullScreenTest, TestersTestCase):
 			release.set()
 
 class TestAScreenGoneBeforeItsThread(FullScreenTest, TestersTestCase):
-	"""A thread that ends once its screen is taken down fails on widgets already gone: no crash, as in textual.
+	"""A thread that ends once its screen is taken down fails on widgets already gone: no crash (crash_if_alive).
 
 	CI run 47121491161 crashed on NoMatches '#activity': the report of a
 	tester came while the test was leaving. held_at_unmount makes that

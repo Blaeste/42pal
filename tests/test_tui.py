@@ -910,7 +910,7 @@ class TestACrash(FullScreenTest):
 		self.assertNotIn("ValueError", app.crash)
 
 class TestAScreenGoneBeforeItsThread(FullScreenTest):
-	"""A thread that ends once its screen is taken down fails on widgets already gone: no crash, as in textual."""
+	"""A thread that ends once its screen is taken down fails on widgets already gone: no crash (crash_if_alive)."""
 
 	@screen_test
 	async def test_a_grading_that_ends_once_the_test_leaves_is_no_crash(self):
