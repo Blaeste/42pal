@@ -122,7 +122,10 @@ def crash_if_alive(node, error):
 	"""The error of a thread worker ends the app, unless its screen was going away (as in textual, lost).
 
 	A worker that ends while its screen is taken down (left, or the app
-	leaving) fails on widgets already gone: that is no crash.
+	leaving) fails on widgets already gone: that is no crash. Its widgets go
+	first, and textual cancels it only at the Unmount of the screen, after.
+	Run in the app's loop. For the thread workers of a screen only: the app
+	itself is never attached, its error would be lost.
 	"""
 	app = node.app
 	if node.is_attached and not (node._closing or node._closed or node._pruning) and not app._closing:
