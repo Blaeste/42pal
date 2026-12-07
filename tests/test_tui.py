@@ -13,6 +13,7 @@ import io
 import os
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from random import Random
@@ -22,7 +23,7 @@ import pal42.cli  # noqa: F401  (puts vendor/ in Python's path, for textual)
 from pal42 import settings
 from pal42 import testers as testers_core
 from pal42.cli.tui import (
-	FolderScreen, LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen,
+	FolderScreen, LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen, TesterScreen,
 	capture_console, run_exam, run_practice,
 )
 from textual.widgets._toast import Toast
@@ -755,6 +756,32 @@ def without_modules(*names):
 			sys.modules.pop(name, None)
 		sys.modules.update(saved)
 
+def held_at_unmount(screen_class, release):
+	"""`screen_class`, whose thread is let go once the screen is taken down, before its worker is cancelled.
+
+	The window of CI run 47121491161, made certain: at the Unmount of a
+	screen its widgets are gone, and textual cancels its workers in its own
+	handler, which comes after this one. The thread waiting for `release`
+	ends right then, on widgets already gone; the screen waits for its
+	workers to end (10 seconds at most). That moment comes with a screen
+	dismissed, or with the end of run_test; never with app.exit() (Ctrl+Q),
+	after which textual cancels every worker before it takes the screens down.
+	"""
+	class HeldAtUnmount(screen_class):
+		async def on_unmount(self):
+			release.set()
+			for worker in [worker for worker in self.app.workers if worker.node is self]:
+				await asyncio.wait_for(worker.wait(), 10)
+	return HeldAtUnmount
+
+async def wait_set(pilot, event, what):
+	"""Wait until the threading.Event `event` is set (10 seconds at most)."""
+	for _ in range(200):
+		await pilot.pause(0.05)
+		if event.is_set():
+			return
+	raise AssertionError(f"{what} never started")
+
 class TestACrash(FullScreenTest):
 	"""An error nobody expected leaves the full screen with a plain traceback and code 1, never frozen.
 
@@ -834,6 +861,18 @@ class TestACrash(FullScreenTest):
 		self.assertIn("in iter_projects", app.crash)
 
 	@screen_test
+	async def test_an_error_in_the_thread_of_a_tester_leaves_with_its_traceback_and_1(self):
+		"""Its screen still there: an error is no screen going away (crash_if_alive)."""
+		app = self.exam_app()
+
+		def tester_run(tester, project, on_progress):
+			raise PermissionError(13, "Permission denied", "/lost+found")
+
+		await self.crash_in_worker(app, lambda: app.push_screen(
+			TesterScreen(testers_core.TESTERS[0], Path(self.tmp.name), tester_run)))
+		self.assertIn("in tester_run", app.crash)
+
+	@screen_test
 	async def test_an_error_in_an_async_worker_leaves_with_its_traceback_and_1(self):
 		app = self.exam_app()
 
@@ -860,3 +899,36 @@ class TestACrash(FullScreenTest):
 		# textual raises the first one again: the traceback printed must be that one.
 		await self.crash_in_worker(app, two_errors)
 		self.assertNotIn("ValueError", app.crash)
+
+class TestAScreenGoneBeforeItsThread(FullScreenTest):
+	"""A thread that ends once its screen is taken down fails on widgets already gone: no crash, as in textual."""
+
+	@screen_test
+	async def test_a_grading_that_ends_once_the_test_leaves_is_no_crash(self):
+		"""The end of the spinner of the shell finds no widgets."""
+		started, release = threading.Event(), threading.Event()
+		self.addCleanup(release.set)
+
+		class Grading(SessionScreen):
+			def capture(self, command):
+				if command != "grademe":
+					return super().capture(command)
+				with self.shell._status("Grading…"):
+					started.set()
+					release.wait(10)
+				return False, "graded"
+
+		app = self.exam_app()
+		with mock.patch("pal42.cli.tui.SessionScreen", held_at_unmount(Grading, release)):
+			async with app.run_test(size=(100, 40)) as pilot:
+				await self.login_to_exams(pilot)
+				await pilot.press("enter", "enter")
+				await pilot.pause()
+				screen = app.screen
+				self.assertIsInstance(screen, Grading)
+				await self.type(pilot, "grademe")
+				await wait_set(pilot, started, "the grading")
+		# The grading failed at the end of its spinner: the command never finished.
+		self.assertTrue(screen.busy)
+		self.assertNotEqual(app.return_code, 1)
+		self.assertIsNone(app.crash)
