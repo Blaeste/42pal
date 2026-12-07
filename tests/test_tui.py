@@ -22,6 +22,7 @@ from unittest import mock
 import pal42.cli  # noqa: F401  (puts vendor/ in Python's path, for textual)
 from pal42 import settings
 from pal42 import testers as testers_core
+from pal42.grader import grade as real_grade
 from pal42.cli.tui import (
 	FolderScreen, LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen, TesterScreen,
 	capture_console, run_exam, run_practice,
@@ -782,6 +783,14 @@ async def wait_set(pilot, event, what):
 			return
 	raise AssertionError(f"{what} never started")
 
+async def wait_left(app):
+	"""Wait until `app` has left (10 seconds at most)."""
+	for _ in range(200):
+		if not app.is_running:
+			return
+		await asyncio.sleep(0.05)
+	raise AssertionError("the app never left")
+
 class TestACrash(FullScreenTest):
 	"""An error nobody expected leaves the full screen with a plain traceback and code 1, never frozen.
 
@@ -905,7 +914,7 @@ class TestAScreenGoneBeforeItsThread(FullScreenTest):
 
 	@screen_test
 	async def test_a_grading_that_ends_once_the_test_leaves_is_no_crash(self):
-		"""The end of the spinner of the shell finds no widgets."""
+		"""The end of the grading finds no widgets (its spinner is let be: TestTheSpinnerOfAGrading)."""
 		started, release = threading.Event(), threading.Event()
 		self.addCleanup(release.set)
 
@@ -928,7 +937,81 @@ class TestAScreenGoneBeforeItsThread(FullScreenTest):
 				self.assertIsInstance(screen, Grading)
 				await self.type(pilot, "grademe")
 				await wait_set(pilot, started, "the grading")
-		# The grading failed at the end of its spinner: the command never finished.
-		self.assertTrue(screen.busy)
+		# finish_command began, then found no widgets.
+		self.assertFalse(screen.busy)
 		self.assertNotEqual(app.return_code, 1)
 		self.assertIsNone(app.crash)
+
+class TestTheSpinnerOfAGrading(FullScreenTest):
+	"""The spinner only shows how a grading goes: it never fails one, once its screen is gone."""
+
+	async def start_session(self, pilot):
+		await self.login_to_exams(pilot)
+		await pilot.press("enter", "enter")
+		await pilot.pause()
+
+	@screen_test
+	async def test_leaving_during_a_grading_is_no_internal_error(self):
+		"""Ctrl+Q while grading: the spinner has nowhere to show, the grading goes on; nothing in traces/."""
+		started, release, graded = threading.Event(), threading.Event(), threading.Event()
+		self.addCleanup(release.set)
+
+		def grade(variant, rendu, runner, progress):
+			progress(1, 2)
+			started.set()
+			release.wait(10)
+			# The app has left: no screen for the spinner.
+			progress(2, 2)
+			return real_grade(variant, rendu, runner, lambda *args, **kwargs: None)
+
+		app = self.exam_app()
+		shell = app.shell
+		grade_and_show = shell._grade_and_show
+
+		def grade_and_show_once(*args):
+			try:
+				return grade_and_show(*args)
+			finally:
+				graded.set()
+
+		shell._grade_and_show = grade_and_show_once
+		async with app.run_test(size=(100, 40)) as pilot:
+			await self.start_session(pilot)
+			screen = app.screen
+			(self.root / "rendu" / shell.variant.name / "echo_first.c").write_text(ECHO_OK, encoding="utf-8")
+			with mock.patch("pal42.cli.shell.grade", grade):
+				await self.type(pilot, "grademe")
+				await wait_set(pilot, started, "the grading")
+				await pilot.press("ctrl+q")
+				await wait_left(app)
+		# The screens are taken down at the end (here, of run_test): the screen is no more in the app.
+		self.assertIsNone(screen.parent)
+		release.set()
+		self.assertTrue(await asyncio.to_thread(graded.wait, 10), "the grading never ended")
+		self.assertEqual(list(shell.workspace.traces.glob("internal_error_*")), [])
+		# Graded, as if the student had waited.
+		self.assertEqual((shell.attempts, shell.level), (1, 2))
+		self.assertEqual(app.return_code, 0)
+		self.assertIsNone(app.crash)
+
+	@screen_test
+	async def test_an_error_of_the_spinner_while_its_screen_is_there_is_an_internal_error(self):
+		"""Not hidden: with its screen there, a spinner that fails is a bug of 42pal, kept in traces/."""
+		show_activity = SessionScreen.show_activity
+
+		def broken(screen, text):
+			if text is not None:
+				raise RuntimeError("a bug of the spinner")
+			show_activity(screen, text)
+
+		app = self.exam_app()
+		async with app.run_test(size=(100, 40)) as pilot:
+			await self.start_session(pilot)
+			with mock.patch.object(SessionScreen, "show_activity", broken):
+				await self.type(pilot, "grademe")
+				await self.wait_grading(pilot, app.screen)
+			self.assertTrue(app.is_running)
+			self.assertIn("Internal error of 42pal", log_text(app.screen))
+		traces = list(app.shell.workspace.traces.glob("internal_error_*"))
+		self.assertEqual(len(traces), 1)
+		self.assertIn("RuntimeError: a bug of the spinner", traces[0].read_text(encoding="utf-8"))

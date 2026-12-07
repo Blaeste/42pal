@@ -36,6 +36,7 @@ from textual.css.scalar import ScalarOffset
 from textual.screen import Screen
 from textual.strip import Strip
 from textual.suggester import SuggestFromList, Suggester
+from textual.types import NoActiveAppError
 from textual.widgets import Input, OptionList, RichLog, Static
 from textual.widgets.option_list import Option
 from textual.worker import get_current_worker
@@ -98,7 +99,9 @@ def crashes_app(method):
 	purpose (vendor/README.md): it failed in turn, the worker died in silence,
 	and the screen waited forever. The error goes to the app's crash handler
 	instead: at once in an async worker, through call_from_thread in a thread.
-	The error of a thread worker already cancelled is lost, as in textual.
+	The error of a thread worker already cancelled is lost (textual drops it
+	too); so is the error of one whose screen is going away (crash_if_alive),
+	which textual's own handler would still make a crash.
 	"""
 	if inspect.iscoroutinefunction(method):
 		@functools.wraps(method)
@@ -118,18 +121,28 @@ def crashes_app(method):
 				self.app.call_from_thread(crash_if_alive, self, error)
 	return run_in_thread
 
+def is_going_away(node):
+	"""True once `node` is being taken down, or the app is leaving: its widgets may be gone. From any thread.
+
+	The widgets of a screen go first; textual cancels the workers of the
+	screen only at its Unmount, after. Taken out of the app, `node` has no
+	app any more.
+	"""
+	try:
+		app = node.app
+	except NoActiveAppError:
+		return True
+	return not node.is_attached or node._closing or node._closed or node._pruning or app._closing
+
 def crash_if_alive(node, error):
-	"""The error of a thread worker ends the app, unless its screen was going away (as in textual, lost).
+	"""The error of a thread worker ends the app, unless the screen of the worker is going away.
 
 	A worker that ends while its screen is taken down (left, or the app
-	leaving) fails on widgets already gone: that is no crash. Its widgets go
-	first, and textual cancels it only at the Unmount of the screen, after.
-	Run in the app's loop. For the thread workers of a screen only: the app
-	itself is never attached, its error would be lost.
+	leaving) fails on widgets already gone: that is no crash for 42pal,
+	though textual's own handler would make it one. Run in the app's loop.
 	"""
-	app = node.app
-	if node.is_attached and not (node._closing or node._closed or node._pruning) and not app._closing:
-		app._handle_exception(error)
+	if not is_going_away(node):
+		node.app._handle_exception(error)
 
 def hints(pairs):
 	"""The line of keys at the bottom of a screen: [("⏎", "choose"), ...]."""
@@ -888,7 +901,7 @@ class SessionScreen(Screen):
 	def on_mount(self):
 		self.query_one("#log").border_title = " log "
 		# The shell shows the spinner of a grading on this screen.
-		self.shell.activity = lambda text: self.app.call_from_thread(self.show_activity, text)
+		self.shell.activity = self.activity_from_thread
 		self.refresh_subject()
 		self.refresh_header()
 		self.set_interval(1, self.tick)
@@ -990,6 +1003,19 @@ class SessionScreen(Screen):
 		if not self.practice and not self.busy and self.shell._time_left() <= 0:
 			self.fit_console()
 			self.finish_command(*self.capture(""))
+
+	def activity_from_thread(self, text):
+		"""The spinner, from the grading thread: never an error once the screen or the app is going away.
+
+		It only shows how the grading goes, and the grading goes on: Ctrl+Q
+		while grading must not make it an internal error of 42pal (a trace
+		in traces/). The screen still there, an error is a real one: raised.
+		"""
+		try:
+			self.app.call_from_thread(self.show_activity, text)
+		except Exception:
+			if not is_going_away(self):
+				raise
 
 	def show_activity(self, text):
 		"""Show the text of the spinner while grading, or hide it (None)."""
