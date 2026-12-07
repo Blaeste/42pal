@@ -21,10 +21,13 @@ from pal42 import i18n, testers
 from pal42.cli.shell import TESTERS as TESTERS_CHOICE, Shell, suggest_folder
 from pal42.cli.tui import FolderScreen, MenuScreen, TesterScreen
 from pal42.cli.workspace import Workspace
+from pal42.runners import base
 from rich.console import Console
 from tests.test_cli import ECHO_CATALOG, ECHO_THEMES, FakeClock, Script
-from tests.test_testers import DefaultState, fake_tester, locked_folder, new_tag, results
-from tests.test_tui import FullScreenTest, held_at_unmount, log_text, screen_test, toasts, wait_set
+from tests.test_testers import LINGERING, DefaultState, fake_tester, locked_folder, new_tag, results
+from tests.test_tui import (
+	FullScreenTest, gone_within, held_at_unmount, kill_if_alive, log_text, screen_test, toasts, wait_left, wait_set,
+)
 
 # Never the real ~/.42pal: a test that forgets its settings_file or its testers root fails loudly (tests/test_testers.py).
 DEFAULT_STATE = DefaultState()
@@ -940,6 +943,57 @@ class TestAScreenGoneBeforeItsThread(FullScreenTest, TestersTestCase):
 		# add_found began, then found no list.
 		self.assertIn(self.project, screen.found)
 		self.assertNotEqual(app.return_code, 1)
+		self.assertIsNone(app.crash)
+
+class TestLeavingWhileATesterRuns(FullScreenTest, TestersTestCase):
+	"""Ctrl+Q while a tester runs: it is stopped at once with all it started; 42pal does not wait for its end."""
+
+	def setUp(self):
+		FullScreenTest.setUp(self)
+		TestersTestCase.setUp(self)
+		# A tester that starts a child, then hangs 60 s on a project with a file hang.
+		(self.folder / "lingering").mkdir()
+		self.tester, _ = fake_tester(self.folder / "lingering", script=LINGERING)
+		ok, why = testers.install(self.tester, self.testers_root, environ={})
+		self.assertTrue(ok, why)
+		(self.project / "hang").write_text("")
+
+	@screen_test
+	async def test_ctrl_q_stops_the_tester_with_its_child(self):
+		app = self.exam_app()
+		self.configure(app.shell)
+		app.settings_file = self.settings
+		ended = threading.Event()
+
+		def run(*args, **kwargs):
+			try:
+				return app.run_tester(*args, **kwargs)
+			finally:
+				ended.set()
+
+		async with app.run_test(size=(120, 40)) as pilot:
+			await self.login(pilot)
+			screen = TesterScreen(self.tester, self.project, run)
+			app.push_screen(screen)
+			# The tester can write its child's number before the thread of 42pal records it: both are awaited.
+			for _ in range(400):
+				if (self.project / "child.pid").exists() and base._running:
+					break
+				await pilot.pause(0.05)
+			self.assertTrue(base._running, "the tester never started")
+			tester = next(iter(base._running))
+			child = int((self.project / "child.pid").read_text())
+			self.addCleanup(kill_if_alive, tester)
+			self.addCleanup(kill_if_alive, child)
+			await pilot.press("ctrl+q")
+			await wait_left(app)
+		self.assertTrue(await asyncio.to_thread(ended.wait, 2), "42pal waited for the tester")
+		self.assertTrue(gone_within(tester), f"the tester {tester} still runs")
+		self.assertTrue(gone_within(child), f"its child {child} still runs")
+		# No report, and the folder is not kept for the next time.
+		self.assertIsNone(screen.report)
+		self.assertIsNone(testers.last_project(self.tester, self.settings))
+		self.assertEqual(app.return_code, 0)
 		self.assertIsNone(app.crash)
 
 class TestNoHorizontalScroll(FullScreenTest, TestersTestCase):

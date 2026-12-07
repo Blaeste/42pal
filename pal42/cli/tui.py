@@ -743,6 +743,17 @@ class TesterScreen(Screen):
 		keys += [("v", N_("visualize"))] if self.tester.visualizer else []
 		yield Static(hints(keys + [("esc", N_("back")), ("ctrl+q", N_("leave"))]), id="session-hints")
 
+	def on_unmount(self):
+		"""Ctrl+Q while the tester runs (or a crash): it is stopped at once, with all it started, as on SIGTERM.
+
+		Busy, the screen goes away only when 42pal leaves: Esc and f wait for
+		the report. 42pal would wait for the end of the tester (its thread),
+		minutes for some. stop_programs kills its session, and the thread gets
+		Stopped from run_program: no report, the folder not kept.
+		"""
+		if self.busy:
+			stop_programs()
+
 	def action_visualize(self):
 		if not self.busy and self.tester.visualizer:
 			self.app.open_visualizer(self.tester, self.project)
