@@ -676,12 +676,14 @@ def find_projects(tester, root=None, depth=4, limit=5000):
 	"""The folders under `root` (the home folder) that have the marker of the tester, the nearest first."""
 	return list(iter_projects(tester, root, depth, limit))
 
-def iter_projects(tester, root=None, depth=4, limit=5000):
+def iter_projects(tester, root=None, depth=4, limit=5000, stop=None):
 	"""The folders that have the marker of the tester, each one as soon as it is found.
 
 	Breadth first, `depth` levels at most, `limit` folders read at most: a
 	big home folder stays quick. Hidden folders and SKIPPED_FOLDERS are not
-	looked into, nor folders that cannot be read.
+	looked into, nor folders that cannot be read. stop: a function asked
+	before each folder is read; once it says True, the walk ends (the
+	screen that looks for them is gone).
 	"""
 	if not tester.marker:
 		return
@@ -690,6 +692,8 @@ def iter_projects(tester, root=None, depth=4, limit=5000):
 	for _ in range(depth + 1):
 		below = []
 		for folder in level:
+			if stop is not None and stop():
+				return
 			try:
 				entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
 			except OSError:

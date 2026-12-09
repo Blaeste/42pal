@@ -878,6 +878,30 @@ class TestFindTheProjects(unittest.TestCase):
 		near = self.project("libft")
 		self.assertEqual(testers.find_projects(self.tester, self.home), [near])
 
+	def folders_read(self, stop_after=None):
+		"""(the projects found, the folders read) by iter_projects in the home folder; stopped after `stop_after` read."""
+		read = []
+		scandir = os.scandir
+
+		def counted(path):
+			read.append(Path(path))
+			return scandir(path)
+
+		stop = None if stop_after is None else lambda: len(read) >= stop_after
+		with mock.patch.object(testers.os, "scandir", counted):
+			found = list(testers.iter_projects(self.tester, self.home, stop=stop))
+		return found, read
+
+	def test_nothing_more_is_read_once_stop_says_so(self):
+		"""The folder screen left (Esc): the walk of the home folder ends at once."""
+		for name in "abcdef":
+			(self.home / name / "inner").mkdir(parents=True)
+		last = self.project("f/inner/libft")
+		found, read = self.folders_read()
+		self.assertEqual((found, len(read)), ([last], 14))
+		found, read = self.folders_read(stop_after=3)
+		self.assertEqual((found, read), ([], [self.home, self.home / "a", self.home / "b"]))
+
 	def test_the_last_one_tested_first(self):
 		near = self.project("libft")
 		other = self.project("work/libft")
