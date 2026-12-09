@@ -28,8 +28,9 @@ PAL42_NO_UPDATE=1 ./42pal
   the leak tests run too (they are skipped without it).
 - Nothing to install: the core (`pal42/` outside `pal42/cli/`) uses the
   standard library only, and the display libraries are bundled in
-  `vendor/`. Do not update or change `vendor/` in a pull request (see
-  [vendor/README.md](vendor/README.md)).
+  `vendor/`. Only the maintainer updates `vendor/`, as
+  [vendor/README.md](vendor/README.md) describes: if something there needs
+  a change, open an issue.
 - `PAL42_NO_UPDATE=1` turns off the update check: accepting an update moves
   a clone of `main` over to `stable`.
 
