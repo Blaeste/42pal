@@ -3,9 +3,10 @@
 ## Supported versions
 
 Only the latest commit of the `stable` branch is supported. That is what
-the update of `./42pal` installs: after you log in, it fetches the remote
-your clone came from and offers to move your clone forward to the latest
-commit of `stable`, never backwards (see [pal42/update.py](pal42/update.py)).
+the update of `./42pal` installs: started in a terminal, it fetches the
+remote your clone came from while you log in, then offers to move your
+clone forward to the latest commit of `stable`, never backwards (see
+[pal42/update.py](pal42/update.py)).
 If you run an older commit, update first and check that the problem is
 still there.
 
