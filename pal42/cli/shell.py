@@ -1167,9 +1167,9 @@ def without_personal(text):
 	The rule of ./42pal --report (pal42/report.py): no login, no path to a
 	home folder. The login also hides in a path out of the home folder
 	(/sgoinfre/<login>/42pal). The home folder can be a symlink, and ./42pal
-	runs from the real path (readlink -f): both are written ~, the longest first.
-	Only a letter, a digit or _ after it makes it another folder: too much is
-	safe, ~-backup or the end of a sentence, "~.".
+	runs from the real path (cd -P in its launcher): both are written ~, the
+	longest first. Only a letter, a digit or _ after it makes it another
+	folder: too much is safe, ~-backup or the end of a sentence, "~.".
 	"""
 	home = str(Path.home())
 	for folder in sorted({home, os.path.realpath(home)}, key=len, reverse=True):

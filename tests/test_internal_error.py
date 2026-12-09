@@ -98,7 +98,7 @@ class TestPlainShell(unittest.TestCase):
 		self.assertIn('pal42/cli/shell.py", line', text)
 
 	def test_the_real_path_of_a_home_folder_behind_a_symlink_is_also_written_home(self):
-		"""./42pal runs from the real path (readlink -f), and a home folder can be a symlink to it."""
+		"""./42pal runs from the real path (cd -P in its launcher), and a home folder can be a symlink to it."""
 		real = Path(self.tmp.name) / "nfs" / "homes" / "student"
 		real.mkdir(parents=True)
 		home = Path(self.tmp.name) / "home"

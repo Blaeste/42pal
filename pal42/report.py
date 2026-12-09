@@ -27,10 +27,10 @@ def home_as_tilde(text):
 	"""`text` with the home folder written ~: no /home/<login> in what 42pal shows or pastes.
 
 	The home folder can be a symlink, and ./42pal runs from the real path
-	(readlink -f): both are written ~, the longest first. Only a letter, a
-	digit or _ after it makes it another folder: too much is safe, ~-backup or
-	the end of a sentence, "~.". (The rule of without_personal, pal42/cli/shell.py,
-	which also hides the login.)
+	(cd -P in its launcher): both are written ~, the longest first. Only a
+	letter, a digit or _ after it makes it another folder: too much is safe,
+	~-backup or the end of a sentence, "~.". (The rule of without_personal,
+	pal42/cli/shell.py, which also hides the login.)
 	"""
 	home = str(Path.home())
 	for folder in sorted({home, os.path.realpath(home)}, key=len, reverse=True):
