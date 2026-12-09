@@ -542,9 +542,9 @@ header sits next to `ref.c`, under its own name.
 <details>
 <summary><b>How the CI works</b></summary>
 
-GitHub runs the tests on every push to a branch (not for tags, nor for
-`stable`, whose commits were already tested on `main`), on Python 3.10 and
-3.13, with clang as `cc` (see
+GitHub runs the tests on every push to a branch and on every pull request
+(not for tags, nor for `stable`, whose commits were already tested on
+`main`), on Python 3.10 and 3.13, with clang as `cc` (see
 [.github/workflows/tests.yml](.github/workflows/tests.yml)). On `main`, it
 checks every exercise, then moves the `stable` branch, which installs
 follow, forward to the tested commit. It pushes with a deploy key that has
@@ -556,10 +556,16 @@ to workflows). Without that secret, the job fails, and
 On other branches and on pull requests, it checks only what changed and
 what that could break ([tools/ci_scope.py](tools/ci_scope.py)): the changed
 exercises when only exercises changed, and every exercise when the core
-changed. Doc-only changes trigger nothing, even on `main`: `stable` picks
-them up with the next green push, or right away with a manual run (Actions,
-tests, Run workflow). You can make the same selection locally:
+changed. A push of docs alone triggers nothing, even on `main`: `stable`
+picks it up with the next green push, or right away with a manual run
+(Actions, tests, Run workflow). You can make the same selection locally:
 `PAL42_EXERCISES="word_each set_find" python3 -m unittest`.
+
+Every pull request gets the check **all tests passed**: green once the
+tests pass on both Pythons, and within seconds when it only changes docs
+(any `.md` file, `docs/`, `LICENSE`, the issue templates). For anyone but
+the maintainer, `main` requires a pull request with that check green; force
+pushes and deletions of `main` and `stable` are refused.
 
 </details>
 

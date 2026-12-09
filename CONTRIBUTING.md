@@ -28,8 +28,9 @@ PAL42_NO_UPDATE=1 ./42pal
   the leak tests run too (they are skipped without it).
 - Nothing to install: the core (`pal42/` outside `pal42/cli/`) uses the
   standard library only, and the display libraries are bundled in
-  `vendor/`. Do not update or change `vendor/` in a pull request (see
-  [vendor/README.md](vendor/README.md)).
+  `vendor/`. `vendor/` is updated by the maintainer only, as
+  [vendor/README.md](vendor/README.md) describes: if something there needs
+  a change, open an issue.
 - `PAL42_NO_UPDATE=1` turns off the update check: accepting an update moves
   a clone of `main` over to `stable`.
 
@@ -69,8 +70,11 @@ On a pull request, GitHub runs the tests on Python 3.10 and 3.13, with
 clang as `cc` and valgrind (see
 [.github/workflows/tests.yml](.github/workflows/tests.yml)). It checks only
 the exercises your change can break: those you changed, or all of them if
-you changed the core ([tools/ci_scope.py](tools/ci_scope.py)). A change to
-the docs alone starts nothing.
+you changed the core ([tools/ci_scope.py](tools/ci_scope.py)). Every pull
+request gets the check **all tests passed**, within seconds when it only
+changes docs (any `.md` file, `docs/`, `LICENSE`, the issue templates).
+For anyone but the maintainer, `main` takes only a pull request with that
+check green.
 
 ## Rules of the code base
 
