@@ -31,6 +31,7 @@ GITHUB_EVENT_NAME and GITHUB_REF.
 - anything else (pal42/, themes.json, exams/, the launcher, vendor/, the
   workflow, the helpers of the tests...) can change every exercise: "all".
 
+A file moved counts at both ends: code moved into docs/ is still code.
 With no base commit (a new branch), or when git cannot tell: "all".
 """
 
@@ -89,8 +90,10 @@ def main(args, environ=os.environ):
 		print("all")
 		return 0
 	try:
-		done = subprocess.run(["git", "diff", "--name-only", base, head or "HEAD"], capture_output=True,
-			text=True, timeout=30)
+		# --no-renames: a file moved is changed at both ends. A rename would list
+		# only its new path: code moved into docs/, or renamed to .md, would be docs.
+		done = subprocess.run(["git", "diff", "--name-only", "--no-renames", base, head or "HEAD"],
+			capture_output=True, text=True, timeout=30)
 	except (OSError, subprocess.TimeoutExpired):
 		print("all")
 		return 0

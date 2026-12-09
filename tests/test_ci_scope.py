@@ -5,8 +5,11 @@ Run all the tests from the project root with: python3 -m unittest -v
 
 import io
 import json
+import os
 import re
 import subprocess
+import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -92,6 +95,51 @@ class TestMain(unittest.TestCase):
 		self.assertEqual(self.run_main("push", "refs/heads/try"), ("docs", True))
 		self.assertEqual(self.run_main("pull_request", "refs/pull/3/merge"), ("docs", True))
 		self.assertEqual(self.run_main("", ""), ("docs", True))
+
+class TestRenames(unittest.TestCase):
+	"""A file moved is changed at both ends: code moved into the docs is no docs (git diff sees a rename, else)."""
+
+	def setUp(self):
+		tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(tmp.cleanup)
+		self.repo = Path(tmp.name)
+		# git and ci_scope.py as on a pull request: no config of this machine, no GITHUB_REF of a run on main.
+		self.env = {name: value for name, value in os.environ.items() if not name.startswith(("GIT_", "GITHUB_"))}
+		self.env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="test",
+			GIT_AUTHOR_EMAIL="test@example.com", GIT_COMMITTER_NAME="test", GIT_COMMITTER_EMAIL="test@example.com")
+		self.git("init", "-q")
+		# git's default, said: a rename is one path, the new one.
+		self.git("config", "diff.renames", "true")
+		for name in ("pal42/legacy.py", "docs/notes.md", "exercises/c/word_each/ref.c"):
+			(self.repo / name).parent.mkdir(parents=True, exist_ok=True)
+			# Enough lines for git to call the move a rename.
+			(self.repo / name).write_text("".join(f"line {n} of {name}\n" for n in range(20)), encoding="utf-8")
+		self.git("add", ".")
+		self.git("commit", "-q", "-m", "first")
+
+	def git(self, *args):
+		subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True, capture_output=True, timeout=30)
+
+	def scope_after_moving(self, source, target):
+		(self.repo / target).parent.mkdir(parents=True, exist_ok=True)
+		self.git("mv", source, target)
+		self.git("commit", "-q", "-m", "moved")
+		done = subprocess.run([sys.executable, str(ROOT / "tools" / "ci_scope.py"), "HEAD~1", "HEAD"], cwd=self.repo,
+			env=self.env, capture_output=True, text=True, timeout=30)
+		self.assertEqual(done.returncode, 0, done.stderr)
+		return done.stdout.strip()
+
+	def test_the_core_moved_into_docs_checks_everything(self):
+		self.assertEqual(self.scope_after_moving("pal42/legacy.py", "docs/legacy.py"), "all")
+
+	def test_the_core_renamed_to_md_checks_everything(self):
+		self.assertEqual(self.scope_after_moving("pal42/legacy.py", "pal42/legacy.md"), "all")
+
+	def test_an_exercise_file_moved_into_docs_checks_that_exercise(self):
+		self.assertEqual(self.scope_after_moving("exercises/c/word_each/ref.c", "docs/ref.c"), "word_each")
+
+	def test_docs_moved_in_the_docs_stay_docs(self):
+		self.assertEqual(self.scope_after_moving("docs/notes.md", "docs/plans/notes.md"), "docs")
 
 class TestTheWorkflow(unittest.TestCase):
 	"""ci_scope.py and .github/workflows/tests.yml say the same."""
