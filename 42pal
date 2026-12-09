@@ -14,4 +14,5 @@ PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONPATH
 
 # exec replaces this shell by python3; "$@" forwards all the arguments.
+# A python3 older than 3.10 is told so in one line, by pal42/__main__.py.
 exec python3 -m pal42 "$@"
