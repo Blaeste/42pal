@@ -1,0 +1,438 @@
+{"event": "start", "tester": "printerator", "version": "1.0.4", "lang": "en"}
+{"event": "step", "step": "subject"}
+{"event": "check", "key": "make.name", "group": "Makefile", "label": "NAME is libftprintf.a", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.rules", "group": "Makefile", "label": "Rules $(NAME), all, clean, fclean, re", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.build", "group": "Makefile", "label": "make builds libftprintf.a", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.cc", "group": "Makefile", "label": "Compiled with cc", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.flags", "group": "Makefile", "label": "Flags -Wall -Wextra -Werror", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.ar", "group": "Makefile", "label": "The library made with ar, not libtool", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.libft", "group": "Makefile", "label": "The libft in libft/, built with its Makefile", "status": "SKIP", "detail": "no libft"}
+{"event": "check", "key": "make.relink", "group": "Makefile", "label": "No relink", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.clean", "group": "Makefile", "label": "clean removes the .o files and keeps libftprintf.a", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.fclean", "group": "Makefile", "label": "fclean removes libftprintf.a and the .o files", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.re", "group": "Makefile", "label": "re builds libftprintf.a again", "status": "OK", "detail": ""}
+{"event": "check", "key": "code.header", "group": "Code", "label": "ft_printf.h with the prototype of ft_printf", "status": "OK", "detail": ""}
+{"event": "check", "key": "code.externals", "group": "Code", "label": "Only write, malloc and free from the libc", "status": "KO", "detail": "not allowed: vsnprintf"}
+{"event": "check", "key": "bonus.build", "group": "Bonus", "label": "make bonus builds libftprintf.a", "status": "SKIP", "detail": "no bonus rule"}
+{"event": "check", "key": "readme.exists", "group": "README", "label": "README.md at the root", "status": "KO", "detail": "no README.md"}
+{"event": "check", "key": "norm", "group": "Norm", "label": "Norminette on the .c and .h files", "status": "SKIP", "detail": "norminette not found"}
+{"event": "plan", "tests": 451, "suites": [{"key": "text", "name": "plain text", "group": "Conversions", "label": "plain text", "tests": 4}, {"key": "percent", "name": "%%", "group": "Conversions", "label": "%%", "tests": 5}, {"key": "c", "name": "%c", "group": "Conversions", "label": "%c", "tests": 9}, {"key": "s", "name": "%s", "group": "Conversions", "label": "%s", "tests": 9}, {"key": "p", "name": "%p", "group": "Conversions", "label": "%p", "tests": 8}, {"key": "d", "name": "%d", "group": "Conversions", "label": "%d", "tests": 11}, {"key": "i", "name": "%i", "group": "Conversions", "label": "%i", "tests": 11}, {"key": "u", "name": "%u", "group": "Conversions", "label": "%u", "tests": 12}, {"key": "x", "name": "%x", "group": "Conversions", "label": "%x", "tests": 14}, {"key": "X", "name": "%X", "group": "Conversions", "label": "%X", "tests": 14}, {"key": "mixed", "name": "conversions mixed", "group": "Conversions", "label": "conversions mixed", "tests": 6}, {"key": "random", "name": "random formats", "group": "The other tests", "label": "random formats", "tests": 300}, {"key": "write_failures", "name": "write() fails", "group": "The other tests", "label": "write() fails", "tests": 4}, {"key": "malloc_failures", "name": "malloc() fails", "group": "The other tests", "label": "malloc() fails", "tests": 40}]}
+{"event": "step", "step": "tests"}
+{"event": "phase", "phase": "conversions"}
+{"event": "test", "name": "text/empty", "status": "PASS", "detail": "''", "ms": 0}
+{"event": "test", "name": "text/control_characters", "status": "PASS", "detail": "'\\x01\\x02\\x07\\x0b\\x08\\x0c\\x0d⏎'", "ms": 0}
+{"event": "test", "name": "text/plain", "status": "PASS", "detail": "'Hello, world!⏎'", "ms": 0}
+{"event": "test", "name": "text/long", "status": "PASS", "detail": "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… (3000 bytes)'", "ms": 0}
+{"event": "test", "name": "percent/alone", "status": "PASS", "detail": "'%'", "ms": 0}
+{"event": "test", "name": "percent/after_a_space", "status": "PASS", "detail": "' %'", "ms": 0}
+{"event": "test", "name": "percent/before_c", "status": "PASS", "detail": "'%c'", "ms": 0}
+{"event": "test", "name": "percent/three", "status": "PASS", "detail": "'%%%'", "ms": 0}
+{"event": "test", "name": "percent/then_a_char", "status": "PASS", "detail": "'%x'", "ms": 0}
+{"event": "test", "name": "c/x", "status": "PASS", "detail": "'x'", "ms": 0}
+{"event": "test", "name": "c/space_before", "status": "PASS", "detail": "' x'", "ms": 0}
+{"event": "test", "name": "c/space_after", "status": "PASS", "detail": "'x '", "ms": 0}
+{"event": "test", "name": "c/three", "status": "PASS", "detail": "'a\\x09b'", "ms": 0}
+{"event": "test", "name": "c/between", "status": "PASS", "detail": "'ac\\x09cb'", "ms": 0}
+{"event": "test", "name": "c/nul", "status": "PASS", "detail": "'\\x00'", "ms": 0}
+{"event": "test", "name": "c/nul_between", "status": "PASS", "detail": "'a\\x00b'", "ms": 0}
+{"event": "test", "name": "c/byte_200", "status": "PASS", "detail": "'�'", "ms": 0}
+{"event": "test", "name": "c/int_257", "status": "PASS", "detail": "'\\x01'", "ms": 0}
+{"event": "test", "name": "s/empty", "status": "PASS", "detail": "''", "ms": 0}
+{"event": "test", "name": "s/null", "status": "PASS", "detail": "'(null)'", "ms": 0}
+{"event": "test", "name": "s/with_a_percent", "status": "PASS", "detail": "'some string with %s hehe'", "ms": 0}
+{"event": "test", "name": "s/tab_and_newline", "status": "PASS", "detail": "' can it handle \\x09 and ⏎?'", "ms": 0}
+{"event": "test", "name": "s/symbols", "status": "PASS", "detail": "'{} al$#@@@^&$$^#^@@^$*((&x'", "ms": 0}
+{"event": "test", "name": "s/three", "status": "PASS", "detail": "'And somejoined'", "ms": 0}
+{"event": "test", "name": "s/between", "status": "PASS", "detail": "'And ssome othersjoineds'", "ms": 0}
+{"event": "test", "name": "s/long", "status": "PASS", "detail": "'0123456789abcdefghijklmnopqrstuvwxyz0123456789ab… (5040 bytes)'", "ms": 0}
+{"event": "test", "name": "s/utf8", "status": "PASS", "detail": "'héllo ✓'", "ms": 0}
+{"event": "test", "name": "p/empty_string", "status": "PASS", "detail": "'0x414152'", "ms": 0}
+{"event": "test", "name": "p/null", "status": "PASS", "detail": "'(nil)'", "ms": 0}
+{"event": "test", "name": "p/negative", "status": "PASS", "detail": "'0xffffffffffffc745'", "ms": 0}
+{"event": "test", "name": "p/ulong_max", "status": "PASS", "detail": "'0x0xffffffffffffffff-'", "ms": 0}
+{"event": "test", "name": "p/three", "status": "PASS", "detail": "'0x80000000000677afp(nil)0x7fffffff'", "ms": 0}
+{"event": "test", "name": "p/small", "status": "PASS", "detail": "'0x1'", "ms": 0}
+{"event": "test", "name": "p/a_static", "status": "PASS", "detail": "'0x411d10'", "ms": 0}
+{"event": "test", "name": "p/long_min", "status": "PASS", "detail": "'0x8000000000000000'", "ms": 0}
+{"event": "test", "name": "d/v0_0", "status": "PASS", "detail": "'0'", "ms": 0}
+{"event": "test", "name": "d/v1_minus_10", "status": "PASS", "detail": "'-10'", "ms": 0}
+{"event": "test", "name": "d/v2_minus_200000", "status": "PASS", "detail": "'-200000'", "ms": 0}
+{"event": "test", "name": "d/v3_minus_6000023", "status": "PASS", "detail": "'-6000023'", "ms": 0}
+{"event": "test", "name": "d/v4_10", "status": "PASS", "detail": "'10'", "ms": 0}
+{"event": "test", "name": "d/v5_10000", "status": "PASS", "detail": "'10000'", "ms": 0}
+{"event": "test", "name": "d/v6_100023", "status": "PASS", "detail": "'100023'", "ms": 0}
+{"event": "test", "name": "d/v7_int_max", "status": "PASS", "detail": "'2147483647'", "ms": 0}
+{"event": "test", "name": "d/v8_int_min", "status": "PASS", "detail": "'-2147483648'", "ms": 0}
+{"event": "test", "name": "d/between_text", "status": "PASS", "detail": "'dgs10xx'", "ms": 0}
+{"event": "test", "name": "d/three", "status": "PASS", "detail": "'12d-3'", "ms": 0}
+{"event": "test", "name": "i/v0_0", "status": "PASS", "detail": "'0'", "ms": 0}
+{"event": "test", "name": "i/v1_minus_10", "status": "PASS", "detail": "'-10'", "ms": 0}
+{"event": "test", "name": "i/v2_minus_200000", "status": "PASS", "detail": "'-200000'", "ms": 0}
+{"event": "test", "name": "i/v3_minus_6000023", "status": "PASS", "detail": "'-6000023'", "ms": 0}
+{"event": "test", "name": "i/v4_10", "status": "PASS", "detail": "'10'", "ms": 0}
+{"event": "test", "name": "i/v5_10000", "status": "PASS", "detail": "'10000'", "ms": 0}
+{"event": "test", "name": "i/v6_100023", "status": "PASS", "detail": "'100023'", "ms": 0}
+{"event": "test", "name": "i/v7_int_max", "status": "PASS", "detail": "'2147483647'", "ms": 0}
+{"event": "test", "name": "i/v8_int_min", "status": "PASS", "detail": "'-2147483648'", "ms": 0}
+{"event": "test", "name": "i/between_text", "status": "PASS", "detail": "'dgs10xx'", "ms": 0}
+{"event": "test", "name": "i/three", "status": "PASS", "detail": "'12i-3'", "ms": 0}
+{"event": "test", "name": "u/v0_0", "status": "PASS", "detail": "'0'", "ms": 0}
+{"event": "test", "name": "u/v1_minus_10", "status": "PASS", "detail": "'4294967286'", "ms": 0}
+{"event": "test", "name": "u/v2_minus_200000", "status": "PASS", "detail": "'4294767296'", "ms": 0}
+{"event": "test", "name": "u/v3_minus_6000023", "status": "PASS", "detail": "'4288967273'", "ms": 0}
+{"event": "test", "name": "u/v4_10", "status": "PASS", "detail": "'10'", "ms": 0}
+{"event": "test", "name": "u/v5_10000", "status": "PASS", "detail": "'10000'", "ms": 0}
+{"event": "test", "name": "u/v6_100023", "status": "PASS", "detail": "'100023'", "ms": 0}
+{"event": "test", "name": "u/v7_int_max", "status": "PASS", "detail": "'2147483647'", "ms": 0}
+{"event": "test", "name": "u/v8_int_min", "status": "PASS", "detail": "'2147483648'", "ms": 0}
+{"event": "test", "name": "u/v9_uint_max", "status": "PASS", "detail": "'4294967295'", "ms": 0}
+{"event": "test", "name": "u/between_text", "status": "PASS", "detail": "'dgs10xx'", "ms": 0}
+{"event": "test", "name": "u/three", "status": "PASS", "detail": "'12u4294967293'", "ms": 0}
+{"event": "test", "name": "x/v0_0", "status": "PASS", "detail": "'0'", "ms": 0}
+{"event": "test", "name": "x/v1_minus_10", "status": "PASS", "detail": "'fffffff6'", "ms": 0}
+{"event": "test", "name": "x/v2_minus_200000", "status": "PASS", "detail": "'fffcf2c0'", "ms": 0}
+{"event": "test", "name": "x/v3_minus_6000023", "status": "PASS", "detail": "'ffa47269'", "ms": 0}
+{"event": "test", "name": "x/v4_10", "status": "PASS", "detail": "'a'", "ms": 0}
+{"event": "test", "name": "x/v5_10000", "status": "PASS", "detail": "'2710'", "ms": 0}
+{"event": "test", "name": "x/v6_100023", "status": "PASS", "detail": "'186b7'", "ms": 0}
+{"event": "test", "name": "x/v7_int_max", "status": "PASS", "detail": "'7fffffff'", "ms": 0}
+{"event": "test", "name": "x/v8_int_min", "status": "PASS", "detail": "'80000000'", "ms": 0}
+{"event": "test", "name": "x/v9_0xabcdef", "status": "PASS", "detail": "'abcdef'", "ms": 0}
+{"event": "test", "name": "x/v10_0x7fedcba1", "status": "PASS", "detail": "'7fedcba1'", "ms": 0}
+{"event": "test", "name": "x/v11_uint_max", "status": "PASS", "detail": "'ffffffff'", "ms": 0}
+{"event": "test", "name": "x/between_text", "status": "PASS", "detail": "'dgsaxx'", "ms": 0}
+{"event": "test", "name": "x/three", "status": "PASS", "detail": "'12xfffffffd'", "ms": 0}
+{"event": "test", "name": "X/v0_0", "status": "PASS", "detail": "'0'", "ms": 0}
+{"event": "test", "name": "X/v1_minus_10", "status": "PASS", "detail": "'FFFFFFF6'", "ms": 0}
+{"event": "test", "name": "X/v2_minus_200000", "status": "PASS", "detail": "'FFFCF2C0'", "ms": 0}
+{"event": "test", "name": "X/v3_minus_6000023", "status": "PASS", "detail": "'FFA47269'", "ms": 0}
+{"event": "test", "name": "X/v4_10", "status": "PASS", "detail": "'A'", "ms": 0}
+{"event": "test", "name": "X/v5_10000", "status": "PASS", "detail": "'2710'", "ms": 0}
+{"event": "test", "name": "X/v6_100023", "status": "PASS", "detail": "'186B7'", "ms": 0}
+{"event": "test", "name": "X/v7_int_max", "status": "PASS", "detail": "'7FFFFFFF'", "ms": 0}
+{"event": "test", "name": "X/v8_int_min", "status": "PASS", "detail": "'80000000'", "ms": 0}
+{"event": "test", "name": "X/v9_0xabcdef", "status": "PASS", "detail": "'ABCDEF'", "ms": 0}
+{"event": "test", "name": "X/v10_0x7fedcba1", "status": "PASS", "detail": "'7FEDCBA1'", "ms": 0}
+{"event": "test", "name": "X/v11_uint_max", "status": "PASS", "detail": "'FFFFFFFF'", "ms": 0}
+{"event": "test", "name": "X/between_text", "status": "PASS", "detail": "'dgsAxx'", "ms": 0}
+{"event": "test", "name": "X/three", "status": "PASS", "detail": "'12XFFFFFFFD'", "ms": 0}
+{"event": "test", "name": "mixed/all", "status": "PASS", "detail": "'A|str|0xdeadbeef|-42|42|4294967295|ff|FF|%'", "ms": 0}
+{"event": "test", "name": "mixed/text_around", "status": "PASS", "detail": "'Name: Ada, age 36, ok⏎'", "ms": 0}
+{"event": "test", "name": "mixed/many", "status": "PASS", "detail": "'-50 -43 -36 -29 -22 -15 -8 -1 6 13 20 27 34 41 4… (103 bytes)'", "ms": 0}
+{"event": "test", "name": "mixed/nulls", "status": "PASS", "detail": "'(null) (nil) (null) (nil)'", "ms": 0}
+{"event": "test", "name": "mixed/limits", "status": "PASS", "detail": "'-2147483648 2147483647 4294967295 80000000 7FFFF… (51 bytes)'", "ms": 0}
+{"event": "test", "name": "mixed/long_with_conversions", "status": "PASS", "detail": "'0123456789abcdefghijklmnopqrstuvwxyz0123456789ab… (10084 bytes)'", "ms": 0}
+{"event": "phase", "phase": "random"}
+{"event": "test", "name": "random/format_1", "status": "PASS", "detail": "' a|(nil)\\x091|a%1⏎4294967295 '", "ms": 0}
+{"event": "test", "name": "random/format_2", "status": "PASS", "detail": "'⏎x-'", "ms": 0}
+{"event": "test", "name": "random/format_3", "status": "PASS", "detail": "': ~%hello world 509038459-0|1 '", "ms": 0}
+{"event": "test", "name": "random/format_4", "status": "PASS", "detail": "': 1-0\\x090x53a93eabedcb⏎-2147483648|'", "ms": 0}
+{"event": "test", "name": "random/format_5", "status": "PASS", "detail": "'- -10f1bc81-2147483647value 0x1%2147483647\\x09ff… (57 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_6", "status": "PASS", "detail": "'(null)abc'", "ms": 0}
+{"event": "test", "name": "random/format_7", "status": "PASS", "detail": "'⏎hello world⏎0%0: ffffffff%0x1abc3944899549-'", "ms": 0}
+{"event": "test", "name": "random/format_8", "status": "PASS", "detail": "'x: -2147483648 0123456789abcdefghijklmnopqrstuvw… (5072 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_9", "status": "PASS", "detail": "'value 0xffffffffffffffffvalue 0-'", "ms": 0}
+{"event": "test", "name": "random/format_10", "status": "PASS", "detail": "'\\x090 '", "ms": 0}
+{"event": "test", "name": "random/format_11", "status": "PASS", "detail": "'0-tab\\x09here|1%0x1value 617d-0'", "ms": 0}
+{"event": "test", "name": "random/format_12", "status": "PASS", "detail": "'-(null)|1⏎0x1 19108BE5'", "ms": 0}
+{"event": "test", "name": "random/format_13", "status": "PASS", "detail": "'|0xf8a5680ac07a|'", "ms": 0}
+{"event": "test", "name": "random/format_14", "status": "PASS", "detail": "'0x11a610461e3: 1|0\\x09 '", "ms": 0}
+{"event": "test", "name": "random/format_15", "status": "PASS", "detail": "'value 0x1 0123456789abcdefghijklmnopqrstuvwxyz01… (5065 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_16", "status": "PASS", "detail": "'abc-789512949 [\\x09%1-'", "ms": 0}
+{"event": "test", "name": "random/format_17", "status": "PASS", "detail": "'|677517496: '", "ms": 0}
+{"event": "test", "name": "random/format_18", "status": "PASS", "detail": "'%v: (null): %0x1-576547626: '", "ms": 0}
+{"event": "test", "name": "random/format_19", "status": "PASS", "detail": "'value -86684⏎-1abc2147483647%0abcP%'", "ms": 0}
+{"event": "test", "name": "random/format_20", "status": "PASS", "detail": "'⏎0xffffffffffffffff0-'", "ms": 0}
+{"event": "test", "name": "random/format_21", "status": "PASS", "detail": "'⏎0x1-ffffffffabchello worldFFFFFFFF: -41562|'", "ms": 0}
+{"event": "test", "name": "random/format_22", "status": "PASS", "detail": "'-2005273425: 2187880715-Zabc-2147483648⏎'", "ms": 0}
+{"event": "test", "name": "random/format_23", "status": "PASS", "detail": "'-1d9af659|21474836470-'", "ms": 0}
+{"event": "test", "name": "random/format_24", "status": "PASS", "detail": "'-0123456789abcdefghijklmnopqrstuvwxyz0123456789a… (5056 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_25", "status": "PASS", "detail": "'\\x091%15B52908\\x094294967295|0|'", "ms": 0}
+{"event": "test", "name": "random/format_26", "status": "PASS", "detail": "'\\x09hello world⏎2147483647value 0⏎-53893%'", "ms": 0}
+{"event": "test", "name": "random/format_27", "status": "PASS", "detail": "'1value 3828645201%11882: -956440477%'", "ms": 0}
+{"event": "test", "name": "random/format_28", "status": "PASS", "detail": "'|15309: -1%(null)abc1|'", "ms": 0}
+{"event": "test", "name": "random/format_29", "status": "PASS", "detail": "'⏎a969'", "ms": 0}
+{"event": "test", "name": "random/format_30", "status": "PASS", "detail": "'⏎12b0c39139%'", "ms": 0}
+{"event": "test", "name": "random/format_31", "status": "PASS", "detail": "'%-1⏎EDCabc4158\\x09~abc5D0B--1⏎'", "ms": 0}
+{"event": "test", "name": "random/format_32", "status": "PASS", "detail": "'⏎0%a a|'", "ms": 0}
+{"event": "test", "name": "random/format_33", "status": "PASS", "detail": "'\\x090x40a03d114802 '", "ms": 0}
+{"event": "test", "name": "random/format_34", "status": "PASS", "detail": "'|5E6FEA07\\x09(null): tab\\x09here2147483647⏎-8007… (44 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_35", "status": "PASS", "detail": "': tab\\x09here'", "ms": 0}
+{"event": "test", "name": "random/format_36", "status": "PASS", "detail": "'%5eddbbbf-~ 1⏎'", "ms": 0}
+{"event": "test", "name": "random/format_37", "status": "PASS", "detail": "'%-2147483648value FFFFFFFF|'", "ms": 0}
+{"event": "test", "name": "random/format_38", "status": "PASS", "detail": "': C01F36BF\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_39", "status": "PASS", "detail": "'⏎3761|1461744198: a 2147483647%81039value 1⏎'", "ms": 0}
+{"event": "test", "name": "random/format_40", "status": "PASS", "detail": "'|-1value 4294967295value 1 -17281%0x6ec93108d448… (53 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_41", "status": "PASS", "detail": "'-0x1: ': '", "ms": 0}
+{"event": "test", "name": "random/format_42", "status": "PASS", "detail": "'abcDF6A8F93: 1-1657483121 1\\x091 9e50aa42⏎'", "ms": 0}
+{"event": "test", "name": "random/format_43", "status": "PASS", "detail": "'value 2147483647:  |0abc0abc'", "ms": 0}
+{"event": "test", "name": "random/format_44", "status": "PASS", "detail": "'⏎FFFFFFFF'", "ms": 0}
+{"event": "test", "name": "random/format_45", "status": "PASS", "detail": "': 2147483647 1236211961\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_46", "status": "PASS", "detail": "'|1: 0x1: 2147483647: 0\\x09Z\\x091\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_47", "status": "PASS", "detail": "'-1974689920abcFFFFFFFFabc0value 0abc4294967295⏎'", "ms": 0}
+{"event": "test", "name": "random/format_48", "status": "PASS", "detail": "'FFFFFFFF 0|816091: 0\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_49", "status": "PASS", "detail": "'abc-2147483648⏎(null) '", "ms": 0}
+{"event": "test", "name": "random/format_50", "status": "PASS", "detail": "' 0xffffffffffffffff⏎3E652603abc0: 0: '", "ms": 0}
+{"event": "test", "name": "random/format_51", "status": "PASS", "detail": "': FFFFFFFF%1|ffffffffvalue 0abc1891100776value a… (49 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_52", "status": "PASS", "detail": "'abchello world: 0-8a80068d -1|hello world hello … (56 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_53", "status": "PASS", "detail": "': Z2147483647abc-2147483648abc0x286e2cd1586a\\x09… (67 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_54", "status": "PASS", "detail": "'9344-2147483647: 1⏎'", "ms": 0}
+{"event": "test", "name": "random/format_55", "status": "PASS", "detail": "'-0⏎2831629761|77671abc0123456789abcdefghijklmnop… (5062 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_56", "status": "PASS", "detail": "'value Zabcx-336749b5-'", "ms": 0}
+{"event": "test", "name": "random/format_57", "status": "PASS", "detail": "'%-1043805555value -1 268D%0: hello world-'", "ms": 0}
+{"event": "test", "name": "random/format_58", "status": "PASS", "detail": "': 0|0value 0abcZvalue |0xffffffffffffffff%'", "ms": 0}
+{"event": "test", "name": "random/format_59", "status": "PASS", "detail": "'\\x09(nil)value 8f3avalue -4925-1 '", "ms": 0}
+{"event": "test", "name": "random/format_60", "status": "PASS", "detail": "' -2147483648aabc1416556805%-1219979648|'", "ms": 0}
+{"event": "test", "name": "random/format_61", "status": "PASS", "detail": "'abcaabc-542570x1\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_62", "status": "PASS", "detail": "'0x1⏎0123456789abcdefghijklmnopqrstuvwxyz01234567… (5054 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_63", "status": "PASS", "detail": "'value 61246%'", "ms": 0}
+{"event": "test", "name": "random/format_64", "status": "PASS", "detail": "'value ~⏎15f48 x\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_65", "status": "PASS", "detail": "' 0xffffffffffffffffvalue 32c7value '", "ms": 0}
+{"event": "test", "name": "random/format_66", "status": "PASS", "detail": "'⏎0-ffffffffabc'", "ms": 0}
+{"event": "test", "name": "random/format_67", "status": "PASS", "detail": "'value  hello world 2389594115%4294967295⏎E: 1357… (50 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_68", "status": "PASS", "detail": "'-3275366252|'", "ms": 0}
+{"event": "test", "name": "random/format_69", "status": "PASS", "detail": "'%Z0xffffffffffffffff-a\\x097d924ce|'", "ms": 0}
+{"event": "test", "name": "random/format_70", "status": "PASS", "detail": "'⏎FFFFFFFF-abc0x8b5114e286e5⏎FFFFFFFF|'", "ms": 0}
+{"event": "test", "name": "random/format_71", "status": "PASS", "detail": "' 476267947value 2147483647\\x09a: -1: 15726abc'", "ms": 0}
+{"event": "test", "name": "random/format_72", "status": "PASS", "detail": "'⏎252215791-hello world'", "ms": 0}
+{"event": "test", "name": "random/format_73", "status": "PASS", "detail": "'DCB33DF3⏎ffffffff 1\\x090⏎'", "ms": 0}
+{"event": "test", "name": "random/format_74", "status": "PASS", "detail": "'|ffffffff-'", "ms": 0}
+{"event": "test", "name": "random/format_75", "status": "PASS", "detail": "'-0x1-0abc'", "ms": 0}
+{"event": "test", "name": "random/format_76", "status": "PASS", "detail": "'|(nil)abcFFFFFFFFabcFFFFFFFF: '", "ms": 0}
+{"event": "test", "name": "random/format_77", "status": "PASS", "detail": "'66497value Z: 0123456789abcdefghijklmnopqrstuvwx… (5065 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_78", "status": "PASS", "detail": "' 0x7ed80a0537f0value 0xffffffffffffffff⏎ffffffff… (89 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_79", "status": "PASS", "detail": "'-0x2fd986c1b6cb%1|1abcx '", "ms": 0}
+{"event": "test", "name": "random/format_80", "status": "PASS", "detail": "'%Z\\x090x1abc0x165e700b5d5f--1value -1value '", "ms": 0}
+{"event": "test", "name": "random/format_81", "status": "PASS", "detail": "'-EC61%d11fc8c0abc'", "ms": 0}
+{"event": "test", "name": "random/format_82", "status": "PASS", "detail": "'FFFFFFFF 0x1⏎(null)value '", "ms": 0}
+{"event": "test", "name": "random/format_83", "status": "PASS", "detail": "'1b44 0-0xffffffffffffffffvalue '", "ms": 0}
+{"event": "test", "name": "random/format_84", "status": "PASS", "detail": "'abc01%1: |0value q\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_85", "status": "PASS", "detail": "'abc-2147483648-1 '", "ms": 0}
+{"event": "test", "name": "random/format_86", "status": "PASS", "detail": "'-tab\\x09here%~0-92136 190420322-'", "ms": 0}
+{"event": "test", "name": "random/format_87", "status": "PASS", "detail": "'abc1640A-1959337129|Z%0|155537314035811value '", "ms": 0}
+{"event": "test", "name": "random/format_88", "status": "PASS", "detail": "'-0xffffffffffffffff 0 86628\\x09ffffffffvalue '", "ms": 0}
+{"event": "test", "name": "random/format_89", "status": "PASS", "detail": "'-8c92-'", "ms": 0}
+{"event": "test", "name": "random/format_90", "status": "PASS", "detail": "'abc3value  |2436297208abc0\\x090xbbe0878aaed9-'", "ms": 0}
+{"event": "test", "name": "random/format_91", "status": "PASS", "detail": "': -70261abcFFFFFFFF: 0abchello worldabcFFFFFFFF … (52 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_92", "status": "PASS", "detail": "'%1abc-1%2369305560 '", "ms": 0}
+{"event": "test", "name": "random/format_93", "status": "PASS", "detail": "': b807d78a⏎'", "ms": 0}
+{"event": "test", "name": "random/format_94", "status": "PASS", "detail": "'\\x09(null)-hello worldvalue 16821%0abc'", "ms": 0}
+{"event": "test", "name": "random/format_95", "status": "PASS", "detail": "'abc0xffffffffffffffff%1%-1\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_96", "status": "PASS", "detail": "' 0x1\\x090-1242068547\\x0913c78%-1value '", "ms": 0}
+{"event": "test", "name": "random/format_97", "status": "PASS", "detail": "'⏎188930xd4cc7089fc6dvalue '", "ms": 0}
+{"event": "test", "name": "random/format_98", "status": "PASS", "detail": "'-0xffffffffffffffff⏎(nil)-'", "ms": 0}
+{"event": "test", "name": "random/format_99", "status": "PASS", "detail": "'value xvalue 0: '", "ms": 0}
+{"event": "test", "name": "random/format_100", "status": "PASS", "detail": "'\\x09ffffffff\\x0924881%FF5Dhello world%'", "ms": 0}
+{"event": "test", "name": "random/format_101", "status": "PASS", "detail": "'|0418839936value -2112361969 ffffffff⏎'", "ms": 0}
+{"event": "test", "name": "random/format_102", "status": "PASS", "detail": "'31d4ee09: hello world%0⏎'", "ms": 0}
+{"event": "test", "name": "random/format_103", "status": "PASS", "detail": "'-619623590%0abc1\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_104", "status": "PASS", "detail": "'abc80356\\x09-2147483648%16ADF43416\\x0990139'", "ms": 0}
+{"event": "test", "name": "random/format_105", "status": "PASS", "detail": "'value 1215063365\\x09-2147483648value 0x1(null)A0… (48 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_106", "status": "PASS", "detail": "'%1%47033value a0a4%2977757985value '", "ms": 0}
+{"event": "test", "name": "random/format_107", "status": "PASS", "detail": "'|1: 84785value '", "ms": 0}
+{"event": "test", "name": "random/format_108", "status": "PASS", "detail": "'value 0\\x091:  -'", "ms": 0}
+{"event": "test", "name": "random/format_109", "status": "PASS", "detail": "': 89E03E22: (nil)%0 0abc'", "ms": 0}
+{"event": "test", "name": "random/format_110", "status": "PASS", "detail": "'%0xf38ee0decc3d|'", "ms": 0}
+{"event": "test", "name": "random/format_111", "status": "PASS", "detail": "'--1893382274 40286(nil)⏎'", "ms": 0}
+{"event": "test", "name": "random/format_112", "status": "PASS", "detail": "'abc-1\\x09x: F0458043value 0-'", "ms": 0}
+{"event": "test", "name": "random/format_113", "status": "PASS", "detail": "'value 0-749047190|'", "ms": 0}
+{"event": "test", "name": "random/format_114", "status": "PASS", "detail": "'\\x090⏎(null)abc'", "ms": 0}
+{"event": "test", "name": "random/format_115", "status": "PASS", "detail": "'-2147483647|546252E7\\x09Z| value '", "ms": 0}
+{"event": "test", "name": "random/format_116", "status": "PASS", "detail": "'abc4b87959f|1value 3920432795|'", "ms": 0}
+{"event": "test", "name": "random/format_117", "status": "PASS", "detail": "'\\x09tab\\x09herevalue 481933114%'", "ms": 0}
+{"event": "test", "name": "random/format_118", "status": "PASS", "detail": "'\\x090xa7ff2a1f1b61 2147483647 '", "ms": 0}
+{"event": "test", "name": "random/format_119", "status": "PASS", "detail": "'value a%905c7bddvalue 2147483647: < Z '", "ms": 0}
+{"event": "test", "name": "random/format_120", "status": "PASS", "detail": "'hello world-1374469746abcbfb9⏎0123456789abcdefgh… (5075 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_121", "status": "PASS", "detail": "'%0xed0e4c61845e%ffffffffabc-50591 ~\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_122", "status": "PASS", "detail": "'|-2147483648'", "ms": 0}
+{"event": "test", "name": "random/format_123", "status": "PASS", "detail": "'\\x09 ⏎0abc-38616\\x094294967295abc'", "ms": 0}
+{"event": "test", "name": "random/format_124", "status": "PASS", "detail": "'%-10xffffffffffffffff⏎1: 1: (nil)%1: '", "ms": 0}
+{"event": "test", "name": "random/format_125", "status": "PASS", "detail": "'-hello world-tab\\x09here|'", "ms": 0}
+{"event": "test", "name": "random/format_126", "status": "PASS", "detail": "': 12a1fe7d%'", "ms": 0}
+{"event": "test", "name": "random/format_127", "status": "PASS", "detail": "'value 0|94373value '", "ms": 0}
+{"event": "test", "name": "random/format_128", "status": "PASS", "detail": "'\\x091%1634929736-'", "ms": 0}
+{"event": "test", "name": "random/format_129", "status": "PASS", "detail": "': 67215 1-1'", "ms": 0}
+{"event": "test", "name": "random/format_130", "status": "PASS", "detail": "'%ffffffff|123bb%33728abc'", "ms": 0}
+{"event": "test", "name": "random/format_131", "status": "PASS", "detail": "'-0x1%  ~abc1-10%'", "ms": 0}
+{"event": "test", "name": "random/format_132", "status": "PASS", "detail": "'⏎#: 9517762⏎0x1\\x09-999332642⏎x⏎'", "ms": 0}
+{"event": "test", "name": "random/format_133", "status": "PASS", "detail": "'\\x09-1 ~⏎0abchello world⏎'", "ms": 0}
+{"event": "test", "name": "random/format_134", "status": "PASS", "detail": "'-tab\\x09here1723454235\\x09ECF32053\\x09Z-15281856… (46 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_135", "status": "PASS", "detail": "'|1 1 0: 3A67470C⏎0\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_136", "status": "PASS", "detail": "'|: 0xffffffffffffffff : '", "ms": 0}
+{"event": "test", "name": "random/format_137", "status": "PASS", "detail": "'-0abc0x%tab\\x09here\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_138", "status": "PASS", "detail": "'⏎~⏎0123456789abcdefghijklmnopqrstuvwxyz012345678… (5046 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_139", "status": "PASS", "detail": "'abc2147483647abc(null)⏎'", "ms": 0}
+{"event": "test", "name": "random/format_140", "status": "PASS", "detail": "'⏎0--35358value 1: '", "ms": 0}
+{"event": "test", "name": "random/format_141", "status": "PASS", "detail": "'⏎81289-'", "ms": 0}
+{"event": "test", "name": "random/format_142", "status": "PASS", "detail": "'\\x090x1value 4294967295: FFFFFFFF⏎0\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_143", "status": "PASS", "detail": "'\\x090xdc78cd34c62|9529abc'", "ms": 0}
+{"event": "test", "name": "random/format_144", "status": "PASS", "detail": "': 1⏎9912316a⏎f7eae66e\\x09|21802 Z|'", "ms": 0}
+{"event": "test", "name": "random/format_145", "status": "PASS", "detail": "'%2147483647value (nil): ffffffff-FFFFFFFFvalue h… (64 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_146", "status": "PASS", "detail": "' -88287  abc-2147483648abc'", "ms": 0}
+{"event": "test", "name": "random/format_147", "status": "PASS", "detail": "'%ec92⏎avalue ffffffff '", "ms": 0}
+{"event": "test", "name": "random/format_148", "status": "PASS", "detail": "' 0x1value xvalue 4294967295value (nil)|-1abc'", "ms": 0}
+{"event": "test", "name": "random/format_149", "status": "PASS", "detail": "'⏎1value 0x<address>: 0xa1102fe5b140\\x09 value… (66 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_150", "status": "PASS", "detail": "'value FFFFFFFF-1abcC4134DC2%tab\\x09here '", "ms": 0}
+{"event": "test", "name": "random/format_151", "status": "PASS", "detail": "'%3087996613|0value 1555635552 '", "ms": 0}
+{"event": "test", "name": "random/format_152", "status": "PASS", "detail": "' -44982\\x091838963536abc0\\x094294967295: '", "ms": 0}
+{"event": "test", "name": "random/format_153", "status": "PASS", "detail": "'\\x0934850 (nil): 0x1-'", "ms": 0}
+{"event": "test", "name": "random/format_154", "status": "PASS", "detail": "'⏎48CA hello world%'", "ms": 0}
+{"event": "test", "name": "random/format_155", "status": "PASS", "detail": "': 4294967295\\x09 value 8300|48998E5F\\x09(nil)val… (52 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_156", "status": "PASS", "detail": "'ffffffffabc-1: xabcZ|'", "ms": 0}
+{"event": "test", "name": "random/format_157", "status": "PASS", "detail": "' |00|ffffffff-'", "ms": 0}
+{"event": "test", "name": "random/format_158", "status": "PASS", "detail": "'abc1 avalue 94690\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_159", "status": "PASS", "detail": "'value 0abctab\\x09here⏎4294967295 -2147483648\\x09… (67 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_160", "status": "PASS", "detail": "'⏎-1913111021|C592\\x09tab\\x09here566862173⏎71612 … (43 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_161", "status": "PASS", "detail": "'|~%-2147483648⏎66fba71d%'", "ms": 0}
+{"event": "test", "name": "random/format_162", "status": "PASS", "detail": "'abc0%-1⏎x⏎0⏎hello world\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_163", "status": "PASS", "detail": "'74608abcabc~-1: -'", "ms": 0}
+{"event": "test", "name": "random/format_164", "status": "PASS", "detail": "': x\\x09hello worldvalue 4294967295abc-2147483648… (46 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_165", "status": "PASS", "detail": "'% |Z⏎'", "ms": 0}
+{"event": "test", "name": "random/format_166", "status": "PASS", "detail": "'abc~|4294967295 '", "ms": 0}
+{"event": "test", "name": "random/format_167", "status": "PASS", "detail": "'-tab\\x09here0x234a66a302d6: -2147483648value a: … (52 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_168", "status": "PASS", "detail": "'\\x091ffffffff0|'", "ms": 0}
+{"event": "test", "name": "random/format_169", "status": "PASS", "detail": "'|1: |166d5 tab\\x09hereabc1|'", "ms": 0}
+{"event": "test", "name": "random/format_170", "status": "PASS", "detail": "': 4294967295value 1abc(null) '", "ms": 0}
+{"event": "test", "name": "random/format_171", "status": "PASS", "detail": "'value 681134E2-2147483647: '", "ms": 0}
+{"event": "test", "name": "random/format_172", "status": "PASS", "detail": "' 0x1-'", "ms": 0}
+{"event": "test", "name": "random/format_173", "status": "PASS", "detail": "' -21474836481'", "ms": 0}
+{"event": "test", "name": "random/format_174", "status": "PASS", "detail": "'value 0abc-1296508757⏎2768901084\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_175", "status": "PASS", "detail": "' avalue (nil)19EDvalue '", "ms": 0}
+{"event": "test", "name": "random/format_176", "status": "PASS", "detail": "'⏎1: '", "ms": 0}
+{"event": "test", "name": "random/format_177", "status": "PASS", "detail": "'value 0xff6e4b8c031f%1F38abc661f%'", "ms": 0}
+{"event": "test", "name": "random/format_178", "status": "PASS", "detail": "'-0-1699796791: ]-1|'", "ms": 0}
+{"event": "test", "name": "random/format_179", "status": "PASS", "detail": "'%=⏎756345332-3008885753\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_180", "status": "PASS", "detail": "'\\x09-1abc1\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_181", "status": "PASS", "detail": "'1-(nil)abc'", "ms": 0}
+{"event": "test", "name": "random/format_182", "status": "PASS", "detail": "'abctab\\x09here-x⏎x: 17884value 1532554057abc'", "ms": 0}
+{"event": "test", "name": "random/format_183", "status": "PASS", "detail": "': -6661784a3c4b-0value 0xffffffffffffffff-'", "ms": 0}
+{"event": "test", "name": "random/format_184", "status": "PASS", "detail": "' 1|x: '", "ms": 0}
+{"event": "test", "name": "random/format_185", "status": "PASS", "detail": "'~⏎'", "ms": 0}
+{"event": "test", "name": "random/format_186", "status": "PASS", "detail": "'⏎C1E6\\x090'", "ms": 0}
+{"event": "test", "name": "random/format_187", "status": "PASS", "detail": "'0-0x1 x\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_188", "status": "PASS", "detail": "'value a\\x09ffffffff|-2147483648%-1|⏎'", "ms": 0}
+{"event": "test", "name": "random/format_189", "status": "PASS", "detail": "'%0⏎x\\x091abc-113513188 2147483647: '", "ms": 0}
+{"event": "test", "name": "random/format_190", "status": "PASS", "detail": "'%1value '", "ms": 0}
+{"event": "test", "name": "random/format_191", "status": "PASS", "detail": "': FFFFFFFF\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_192", "status": "PASS", "detail": "'abc-'", "ms": 0}
+{"event": "test", "name": "random/format_193", "status": "PASS", "detail": "'⏎-1885560452⏎efb56207|0%0x1abc0⏎'", "ms": 0}
+{"event": "test", "name": "random/format_194", "status": "PASS", "detail": "'⏎-1512351417\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_195", "status": "PASS", "detail": "'-⏎df9b7c1f\\x091\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_196", "status": "PASS", "detail": "'\\x09\\x09x%53856\\x09132Eabc1'", "ms": 0}
+{"event": "test", "name": "random/format_197", "status": "PASS", "detail": "'value -1: 2147483647 -64772value 3130169646 -123… (59 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_198", "status": "PASS", "detail": "'%1|0value a: 0-2147483648value 0xfffffffffffffff… (52 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_199", "status": "PASS", "detail": "' 0abc1|-2147483648'", "ms": 0}
+{"event": "test", "name": "random/format_200", "status": "PASS", "detail": "'A5BA2472465333437: 2147483647-FFFFFFFF%1a312044-… (55 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_201", "status": "PASS", "detail": "'--751030570: '", "ms": 0}
+{"event": "test", "name": "random/format_202", "status": "PASS", "detail": "': 74275388|~-0xd08b8a60402: '", "ms": 0}
+{"event": "test", "name": "random/format_203", "status": "PASS", "detail": "'⏎bc9a7998\\x09-10041|FFFFFFFF '", "ms": 0}
+{"event": "test", "name": "random/format_204", "status": "PASS", "detail": "'abc-2147483648abc4294967295|-1-2147483647 '", "ms": 0}
+{"event": "test", "name": "random/format_205", "status": "PASS", "detail": "'hello world|0123456789abcdefghijklmnopqrstuvwxyz… (5086 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_206", "status": "PASS", "detail": "'value (nil)value 4294967295Z|(nil)abc14458value '", "ms": 0}
+{"event": "test", "name": "random/format_207", "status": "PASS", "detail": "'a-J| |-1: '", "ms": 0}
+{"event": "test", "name": "random/format_208", "status": "PASS", "detail": "' 1 Zvalue '", "ms": 0}
+{"event": "test", "name": "random/format_209", "status": "PASS", "detail": "'%4294967295value 983191|labcx0'", "ms": 0}
+{"event": "test", "name": "random/format_210", "status": "PASS", "detail": "' 61584f88: '", "ms": 0}
+{"event": "test", "name": "random/format_211", "status": "PASS", "detail": "'abc822400%63262abcffffffff '", "ms": 0}
+{"event": "test", "name": "random/format_212", "status": "PASS", "detail": "'value -1289566580: '", "ms": 0}
+{"event": "test", "name": "random/format_213", "status": "PASS", "detail": "'|11  F30EE4FE x|'", "ms": 0}
+{"event": "test", "name": "random/format_214", "status": "PASS", "detail": "': 0abcZ-00xffffffffffffffffvalue '", "ms": 0}
+{"event": "test", "name": "random/format_215", "status": "PASS", "detail": "': x-0xcd321d24181cvalue 815624732value 10xd5011a… (55 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_216", "status": "PASS", "detail": "'value 0xffffffffffffffff\\x09avalue 39D2x-{\\x09-1… (43 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_217", "status": "PASS", "detail": "'\\x09hello world|1%a%0value 1194675791|'", "ms": 0}
+{"event": "test", "name": "random/format_218", "status": "PASS", "detail": "'⏎7851\\x092D10-hello worldhello world⏎h'", "ms": 0}
+{"event": "test", "name": "random/format_219", "status": "PASS", "detail": "'\\x091value '", "ms": 0}
+{"event": "test", "name": "random/format_220", "status": "PASS", "detail": "'-~-16EED 0123456789abcdefghijklmnopqrstuvwxyz012… (5050 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_221", "status": "PASS", "detail": "'-0'", "ms": 0}
+{"event": "test", "name": "random/format_222", "status": "PASS", "detail": "'value 0xffffffffffffffff\\x09-1628884383⏎'", "ms": 0}
+{"event": "test", "name": "random/format_223", "status": "PASS", "detail": "'value 0⏎r '", "ms": 0}
+{"event": "test", "name": "random/format_224", "status": "PASS", "detail": "'value (nil)%~\\x09E901A768abc0xffffffffffffffff%'", "ms": 0}
+{"event": "test", "name": "random/format_225", "status": "PASS", "detail": "'⏎-1: 235FC3D5%205325083--2147483648: '", "ms": 0}
+{"event": "test", "name": "random/format_226", "status": "PASS", "detail": "'-0xffffffffffffffff 0%⏎0xffffffffffffffffabc1-21… (56 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_227", "status": "PASS", "detail": "'value tab\\x09here%-2147483648⏎1221090007: '", "ms": 0}
+{"event": "test", "name": "random/format_228", "status": "PASS", "detail": "'af65e8cca\\x09A5CB3C6E%1: 1%hello world'", "ms": 0}
+{"event": "test", "name": "random/format_229", "status": "PASS", "detail": "': -2147483648: ~abcZ\\x09q: '", "ms": 0}
+{"event": "test", "name": "random/format_230", "status": "PASS", "detail": "'\\x099552%1-1260892281%FFFFFFFFvalue '", "ms": 0}
+{"event": "test", "name": "random/format_231", "status": "PASS", "detail": "'\\x09-1⏎hello world: '", "ms": 0}
+{"event": "test", "name": "random/format_232", "status": "PASS", "detail": "': Z%1-abc |-325517924 '", "ms": 0}
+{"event": "test", "name": "random/format_233", "status": "PASS", "detail": "'%0value 0abc'", "ms": 0}
+{"event": "test", "name": "random/format_234", "status": "PASS", "detail": "'%tab\\x09here|2147483647⏎0%'", "ms": 0}
+{"event": "test", "name": "random/format_235", "status": "PASS", "detail": "'\\x090123456789abcdefghijklmnopqrstuvwxyz01234567… (5042 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_236", "status": "PASS", "detail": "' 4294967295\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_237", "status": "PASS", "detail": "': C348abc'", "ms": 0}
+{"event": "test", "name": "random/format_238", "status": "PASS", "detail": "'|0xffffffffffffffffabc1662058355-gabc1-'", "ms": 0}
+{"event": "test", "name": "random/format_239", "status": "PASS", "detail": "'⏎0x1\\x091\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_240", "status": "PASS", "detail": "'%FFFFFFFF '", "ms": 0}
+{"event": "test", "name": "random/format_241", "status": "PASS", "detail": "' 2147483647-4294967295\\x09(null)-'", "ms": 0}
+{"event": "test", "name": "random/format_242", "status": "PASS", "detail": "'value 2832197001abc132266: 17603-'", "ms": 0}
+{"event": "test", "name": "random/format_243", "status": "PASS", "detail": "'value (null)\\x09xabc-30995 '", "ms": 0}
+{"event": "test", "name": "random/format_244", "status": "PASS", "detail": "'  \\x091-1value hello world-a\\x090x1abc'", "ms": 0}
+{"event": "test", "name": "random/format_245", "status": "PASS", "detail": "'\\x090x1value -1|a%4294967295 -2147483648%'", "ms": 0}
+{"event": "test", "name": "random/format_246", "status": "PASS", "detail": "'abc60e696ff 1%b4af\\x09avalue 0xffffffffffffffff|'", "ms": 0}
+{"event": "test", "name": "random/format_247", "status": "PASS", "detail": "'abc0xffffffffffffffff 1\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_248", "status": "PASS", "detail": "'⏎ abc0x1'", "ms": 0}
+{"event": "test", "name": "random/format_249", "status": "PASS", "detail": "': 0xffffffffffffffff 2147483647value '", "ms": 0}
+{"event": "test", "name": "random/format_250", "status": "PASS", "detail": "'|c47a3b7e%-56033-'", "ms": 0}
+{"event": "test", "name": "random/format_251", "status": "PASS", "detail": "'\\x09(null)⏎1%1value e '", "ms": 0}
+{"event": "test", "name": "random/format_252", "status": "PASS", "detail": "'value (nil)%'", "ms": 0}
+{"event": "test", "name": "random/format_253", "status": "PASS", "detail": "'|C331abc1 -2147483648⏎-50450'", "ms": 0}
+{"event": "test", "name": "random/format_254", "status": "PASS", "detail": "'%tab\\x09here14f20-(null)⏎-2147483648⏎1⏎'", "ms": 0}
+{"event": "test", "name": "random/format_255", "status": "PASS", "detail": "'%FFFFFFFF: 1 -427087653-~(null)value '", "ms": 0}
+{"event": "test", "name": "random/format_256", "status": "PASS", "detail": "'⏎: -214748364885609e8a0xfd1da3ea21a21850093518%'", "ms": 0}
+{"event": "test", "name": "random/format_257", "status": "PASS", "detail": "'|m%612681 '", "ms": 0}
+{"event": "test", "name": "random/format_258", "status": "PASS", "detail": "'⏎1697126768|  -2147483648\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_259", "status": "PASS", "detail": "'-1value 1⏎tab\\x09here '", "ms": 0}
+{"event": "test", "name": "random/format_260", "status": "PASS", "detail": "': 4109035369\\x092147483647\\x097C8Evalue  : hello… (49 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_261", "status": "PASS", "detail": "'|4103607981%Z|-75619-tab\\x09hereabc5A81762A: 0x6… (57 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_262", "status": "PASS", "detail": "'|1|0 '", "ms": 0}
+{"event": "test", "name": "random/format_263", "status": "PASS", "detail": "'value  value 1354705301: 1\\x090xd8aacc9cf41c%Z⏎0… (62 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_264", "status": "PASS", "detail": "'|ffffffff\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_265", "status": "PASS", "detail": "'abc2147483647\\x0947962|ffffffff⏎'", "ms": 0}
+{"event": "test", "name": "random/format_266", "status": "PASS", "detail": "'value 0x1 2147483647⏎-61768abc'", "ms": 0}
+{"event": "test", "name": "random/format_267", "status": "PASS", "detail": "'0x1%1288637003\\x09 abcZvalue '", "ms": 0}
+{"event": "test", "name": "random/format_268", "status": "PASS", "detail": "' FFFFFFFF-2147483647 4294967295-141283FB: 1-0abc'", "ms": 0}
+{"event": "test", "name": "random/format_269", "status": "PASS", "detail": "'|4294967295\\x09ffffffff\\x090abc'", "ms": 0}
+{"event": "test", "name": "random/format_270", "status": "PASS", "detail": "'|95002 0 hello world%~%: 0x1|'", "ms": 0}
+{"event": "test", "name": "random/format_271", "status": "PASS", "detail": "': 205C8491abcZ-71E15B9FabcFFFFFFFFvalue -1-0'", "ms": 0}
+{"event": "test", "name": "random/format_272", "status": "PASS", "detail": "'abc37586: Z\\x09-1|1abc0⏎'", "ms": 0}
+{"event": "test", "name": "random/format_273", "status": "PASS", "detail": "'|-25374%-1340027129 (nil)value FFFFFFFF0x1 -2943… (55 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_274", "status": "PASS", "detail": "'0value -1value 0abc~ 5CFB0123456789abcdefghijklm… (5066 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_275", "status": "PASS", "detail": "'value 0|C55FFDE8|0%xvalue '", "ms": 0}
+{"event": "test", "name": "random/format_276", "status": "PASS", "detail": "': 0|(null)⏎1~\\x090x1value 0123456789abcdefghijkl… (5064 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_277", "status": "PASS", "detail": "'a%(null)value -2147483648-'", "ms": 0}
+{"event": "test", "name": "random/format_278", "status": "PASS", "detail": "'|~-0xf8790a1bebd3%2147483647|0xffffffffffffffffv… (53 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_279", "status": "PASS", "detail": "'\\x090xffffffffffffffff: 3680053785|1%'", "ms": 0}
+{"event": "test", "name": "random/format_280", "status": "PASS", "detail": "'value 0xffffffffffffffff⏎0abc0x1 1947EA42⏎0-0'", "ms": 0}
+{"event": "test", "name": "random/format_281", "status": "PASS", "detail": "'value hello world4294967295'", "ms": 0}
+{"event": "test", "name": "random/format_282", "status": "PASS", "detail": "':  : (null)%|a8290f3cabc0abc'", "ms": 0}
+{"event": "test", "name": "random/format_283", "status": "PASS", "detail": "'%10267-1⏎'", "ms": 0}
+{"event": "test", "name": "random/format_284", "status": "PASS", "detail": "': 0: a: a|3531912488%0x135218233383-'", "ms": 0}
+{"event": "test", "name": "random/format_285", "status": "PASS", "detail": "'abc-2147483648|-1 '", "ms": 0}
+{"event": "test", "name": "random/format_286", "status": "PASS", "detail": "'⏎92483-0\\x09ffffffff-c5384872a8aeb94\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_287", "status": "PASS", "detail": "'--59841⏎1⏎'", "ms": 0}
+{"event": "test", "name": "random/format_288", "status": "PASS", "detail": "'⏎(nil)value ~: hello world%'", "ms": 0}
+{"event": "test", "name": "random/format_289", "status": "PASS", "detail": "'abc0xf9c832b73d80\\x0947106%-1⏎89749⏎'", "ms": 0}
+{"event": "test", "name": "random/format_290", "status": "PASS", "detail": "'--2147483648-1\\x090|'", "ms": 0}
+{"event": "test", "name": "random/format_291", "status": "PASS", "detail": "'-(nil)1: '", "ms": 0}
+{"event": "test", "name": "random/format_292", "status": "PASS", "detail": "'-xvalue '", "ms": 0}
+{"event": "test", "name": "random/format_293", "status": "PASS", "detail": "'909997553%-2147483648abcQ%a'", "ms": 0}
+{"event": "test", "name": "random/format_294", "status": "PASS", "detail": "'|-86085hello world: 14141|'", "ms": 0}
+{"event": "test", "name": "random/format_295", "status": "PASS", "detail": "'%xvalue (null)|1%2147483647abc'", "ms": 0}
+{"event": "test", "name": "random/format_296", "status": "PASS", "detail": "'-1%'", "ms": 0}
+{"event": "test", "name": "random/format_297", "status": "PASS", "detail": "'1676764167-1⏎0x1\\x09'", "ms": 0}
+{"event": "test", "name": "random/format_298", "status": "PASS", "detail": "'⏎2147483647%0x1: '", "ms": 0}
+{"event": "test", "name": "random/format_299", "status": "PASS", "detail": "'%0x1-tab\\x09here%(null)-0xffffffffffffffff⏎1 0xf… (61 bytes)'", "ms": 0}
+{"event": "test", "name": "random/format_300", "status": "PASS", "detail": "'\\x0912046990957\\x091⏎1| : '", "ms": 0}
+{"event": "phase", "phase": "write_failures"}
+{"event": "test", "name": "write_failures/text", "status": "PASS", "detail": "-1 when write fails", "ms": 0}
+{"event": "test", "name": "write_failures/conversions", "status": "PASS", "detail": "-1 when write fails", "ms": 0}
+{"event": "test", "name": "write_failures/percent", "status": "PASS", "detail": "-1 when write fails", "ms": 0}
+{"event": "test", "name": "write_failures/empty", "status": "PASS", "detail": "0 when write fails", "ms": 0}
+{"event": "phase", "phase": "malloc_failures"}
+{"event": "plan", "tests": 412, "suites": [{"key": "text", "name": "plain text", "group": "Conversions", "label": "plain text", "tests": 4}, {"key": "percent", "name": "%%", "group": "Conversions", "label": "%%", "tests": 5}, {"key": "c", "name": "%c", "group": "Conversions", "label": "%c", "tests": 9}, {"key": "s", "name": "%s", "group": "Conversions", "label": "%s", "tests": 9}, {"key": "p", "name": "%p", "group": "Conversions", "label": "%p", "tests": 8}, {"key": "d", "name": "%d", "group": "Conversions", "label": "%d", "tests": 11}, {"key": "i", "name": "%i", "group": "Conversions", "label": "%i", "tests": 11}, {"key": "u", "name": "%u", "group": "Conversions", "label": "%u", "tests": 12}, {"key": "x", "name": "%x", "group": "Conversions", "label": "%x", "tests": 14}, {"key": "X", "name": "%X", "group": "Conversions", "label": "%X", "tests": 14}, {"key": "mixed", "name": "conversions mixed", "group": "Conversions", "label": "conversions mixed", "tests": 6}, {"key": "random", "name": "random formats", "group": "The other tests", "label": "random formats", "tests": 300}, {"key": "write_failures", "name": "write() fails", "group": "The other tests", "label": "write() fails", "tests": 4}, {"key": "malloc_failures", "name": "malloc() fails", "group": "The other tests", "label": "malloc() fails", "tests": 1}]}
+{"event": "test", "name": "malloc_failures/no_malloc", "status": "INFO", "detail": "ft_printf never calls malloc in these cases", "ms": 0}
+{"event": "phase", "phase": "info"}
+{"event": "test", "name": "info/percent_at_the_end", "status": "INFO", "detail": "like printf: ''", "ms": 0}
+{"event": "test", "name": "info/unknown_conversion", "status": "INFO", "detail": "like printf: '%k'", "ms": 0}
+{"event": "test", "name": "info/percent_then_space_at_the_end", "status": "INFO", "detail": "like printf: ''", "ms": 0}
+{"event": "test", "name": "info/length_modifier", "status": "INFO", "detail": "like printf: '42'", "ms": 0}

@@ -1,0 +1,32 @@
+{
+ "format": 1,
+ "tester": "pushterator",
+ "version": "1.3.2",
+ "lang": "en",
+ "seed": 42,
+ "log": null,
+ "error": {
+  "title": "make does not build push_swap: the tests cannot run.",
+  "detail": "no Makefile at the root"
+ },
+ "notes": [],
+ "conformity": [
+  {
+   "key": "make.build",
+   "group": "Makefile",
+   "label": "make builds push_swap",
+   "status": "KO",
+   "detail": "no Makefile at the root"
+  },
+  {
+   "key": "norm",
+   "group": "Norm",
+   "label": "Norminette on all the .c and .h files",
+   "status": "SKIP",
+   "detail": "no file to check"
+  }
+ ],
+ "tests": [],
+ "bench": {},
+ "suites": []
+}

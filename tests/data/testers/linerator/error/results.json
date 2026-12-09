@@ -1,0 +1,87 @@
+{
+ "format": 1,
+ "tester": "linerator",
+ "version": "1.1.5",
+ "lang": "en",
+ "seed": 42,
+ "log": null,
+ "error": {
+  "title": "The files of get_next_line are not at the root: the tests cannot run.",
+  "detail": "missing: get_next_line.c, get_next_line_utils.c, get_next_line.h"
+ },
+ "notes": [],
+ "conformity": [
+  {
+   "key": "files.mandatory",
+   "group": "Files",
+   "label": "The 3 files of the subject at the root",
+   "status": "KO",
+   "detail": "missing: get_next_line.c, get_next_line_utils.c, get_next_line.h"
+  },
+  {
+   "key": "header.prototype",
+   "group": "Files",
+   "label": "The prototype of get_next_line in get_next_line.h",
+   "status": "KO",
+   "detail": "no get_next_line.h"
+  },
+  {
+   "key": "build.with_buffer_size",
+   "group": "Build",
+   "label": "cc -Wall -Wextra -Werror -D BUFFER_SIZE=42",
+   "status": "SKIP",
+   "detail": "no file to compile"
+  },
+  {
+   "key": "build.without_buffer_size",
+   "group": "Build",
+   "label": "cc -Wall -Wextra -Werror, without -D BUFFER_SIZE",
+   "status": "SKIP",
+   "detail": "no file to compile"
+  },
+  {
+   "key": "code.libft",
+   "group": "Code",
+   "label": "No libft",
+   "status": "OK",
+   "detail": ""
+  },
+  {
+   "key": "code.globals",
+   "group": "Code",
+   "label": "No global variable",
+   "status": "SKIP",
+   "detail": "does not compile"
+  },
+  {
+   "key": "code.externals",
+   "group": "Code",
+   "label": "Only read, malloc and free from the libc",
+   "status": "SKIP",
+   "detail": "does not compile"
+  },
+  {
+   "key": "files.bonus",
+   "group": "Bonus",
+   "label": "The 3 bonus files at the root",
+   "status": "SKIP",
+   "detail": "no bonus file"
+  },
+  {
+   "key": "readme.exists",
+   "group": "README",
+   "label": "README.md at the root",
+   "status": "KO",
+   "detail": "no README.md"
+  },
+  {
+   "key": "norm",
+   "group": "Norm",
+   "label": "Norminette on all the .c and .h files",
+   "status": "SKIP",
+   "detail": "no file to check"
+  }
+ ],
+ "tests": [],
+ "suites": []
+}

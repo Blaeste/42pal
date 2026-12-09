@@ -1,0 +1,281 @@
+{"event": "start", "tester": "pushterator", "version": "1.3.2", "lang": "en"}
+{"event": "step", "step": "subject"}
+{"event": "check", "key": "make.name", "group": "Makefile", "label": "NAME is push_swap", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.rules", "group": "Makefile", "label": "Rules $(NAME), all, clean, fclean, re", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.build", "group": "Makefile", "label": "make builds push_swap", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.cc", "group": "Makefile", "label": "Compiled with cc", "status": "SKIP", "detail": "no compile command readable with make -n"}
+{"event": "check", "key": "make.flags", "group": "Makefile", "label": "Flags -Wall -Wextra -Werror", "status": "SKIP", "detail": "no compile command readable with make -n"}
+{"event": "check", "key": "code.globals", "group": "Code", "label": "No global variable", "status": "SKIP", "detail": "no object file to read with nm"}
+{"event": "check", "key": "code.externals", "group": "Code", "label": "Functions allowed by the subject (push_swap)", "status": "SKIP", "detail": "nm cannot read push_swap"}
+{"event": "check", "key": "make.relink", "group": "Makefile", "label": "No relink", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.clean", "group": "Makefile", "label": "clean removes the .o files and keeps push_swap", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.fclean", "group": "Makefile", "label": "fclean removes push_swap and the .o files", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.re", "group": "Makefile", "label": "re builds push_swap again", "status": "OK", "detail": ""}
+{"event": "check", "key": "bonus.checker", "group": "Bonus", "label": "make bonus builds checker", "status": "SKIP", "detail": "no bonus rule"}
+{"event": "check", "key": "readme.exists", "group": "README", "label": "README.md at the root", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.first_line", "group": "README", "label": "First line in italics with the logins", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.learners", "group": "README", "label": "Two learners", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.sections", "group": "README", "label": "Sections Description, Instructions, Resources", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.ai", "group": "README", "label": "Use of AI said in Resources", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.algorithms", "group": "README", "label": "The algorithms explained", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.adaptive", "group": "README", "label": "The thresholds of the adaptive strategy", "status": "OK", "detail": ""}
+{"event": "check", "key": "norm", "group": "Norm", "label": "Norminette on the .c and .h files", "status": "SKIP", "detail": "norminette not found"}
+{"event": "plan", "tests": 248, "suites": [{"key": "errors", "name": "errors", "group": "Suites", "label": "errors", "tests": 12}, {"key": "sorted", "name": "already sorted", "group": "Suites", "label": "already sorted", "tests": 5}, {"key": "size_2", "name": "2 numbers", "group": "Suites", "label": "2 numbers", "tests": 2}, {"key": "size_3", "name": "3 numbers", "group": "Suites", "label": "3 numbers", "tests": 6}, {"key": "size_4", "name": "4 numbers", "group": "Suites", "label": "4 numbers", "tests": 24}, {"key": "size_5", "name": "5 numbers", "group": "Suites", "label": "5 numbers", "tests": 120}, {"key": "random", "name": "random sizes", "group": "Suites", "label": "random sizes", "tests": 16}, {"key": "strategy_simple", "name": "--simple", "group": "Suites", "label": "--simple", "tests": 10}, {"key": "strategy_medium", "name": "--medium", "group": "Suites", "label": "--medium", "tests": 10}, {"key": "strategy_complex", "name": "--complex", "group": "Suites", "label": "--complex", "tests": 10}, {"key": "strategy_adaptive", "name": "--adaptive", "group": "Suites", "label": "--adaptive", "tests": 10}, {"key": "complexity", "name": "complexity of the strategies", "group": "Suites", "label": "complexity of the strategies", "tests": 4}, {"key": "bench_mode", "name": "--bench", "group": "Suites", "label": "--bench", "tests": 6}, {"key": "bench_100", "name": "100 numbers", "group": "Benchmarks", "label": "100 numbers", "tests": 2, "levels": [{"key": "excellent", "name": "excellent", "under": 700}, {"key": "good", "name": "good", "under": 1500}, {"key": "pass", "name": "pass", "under": 2000}], "unit": "operations", "short": "100"}, {"key": "bench_500", "name": "500 numbers", "group": "Benchmarks", "label": "500 numbers", "tests": 2, "levels": [{"key": "excellent", "name": "excellent", "under": 5500}, {"key": "good", "name": "good", "under": 8000}, {"key": "pass", "name": "pass", "under": 12000}], "unit": "operations", "short": "500"}]}
+{"event": "step", "step": "tests"}
+{"event": "phase", "phase": "errors"}
+{"event": "test", "name": "errors/not_a_number", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/digits_then_letters", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/only_a_sign", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/decimal", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/duplicate", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/duplicate_far", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/int_max_plus_one", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/int_min_minus_one", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/huge", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/selector_then_not_a_number", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/selector_then_duplicate", "status": "PASS", "detail": "Error", "ms": 0}
+{"event": "test", "name": "errors/no_arguments", "status": "PASS", "detail": "nothing printed", "ms": 0}
+{"event": "phase", "phase": "sorted"}
+{"event": "test", "name": "sorted/one_number", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "sorted/already_sorted", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "sorted/negatives", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "sorted/int_limits", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "sorted/hundred", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "phase", "phase": "small"}
+{"event": "test", "name": "size_2/1_2", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "size_2/2_1", "status": "PASS", "detail": "1 operation", "ms": 0, "ops": 1}
+{"event": "test", "name": "size_3/1_2_3", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "size_3/1_3_2", "status": "PASS", "detail": "2 operations", "ms": 0, "ops": 2}
+{"event": "test", "name": "size_3/2_1_3", "status": "PASS", "detail": "1 operation", "ms": 0, "ops": 1}
+{"event": "test", "name": "size_3/2_3_1", "status": "PASS", "detail": "1 operation", "ms": 0, "ops": 1}
+{"event": "test", "name": "size_3/3_1_2", "status": "PASS", "detail": "1 operation", "ms": 0, "ops": 1}
+{"event": "test", "name": "size_3/3_2_1", "status": "PASS", "detail": "2 operations", "ms": 0, "ops": 2}
+{"event": "test", "name": "size_4/1_2_3_4", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "size_4/1_2_4_3", "status": "PASS", "detail": "4 operations", "ms": 0, "ops": 4}
+{"event": "test", "name": "size_4/1_3_2_4", "status": "PASS", "detail": "3 operations", "ms": 0, "ops": 3}
+{"event": "test", "name": "size_4/1_3_4_2", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/1_4_2_3", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/1_4_3_2", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/2_1_3_4", "status": "PASS", "detail": "4 operations", "ms": 0, "ops": 4}
+{"event": "test", "name": "size_4/2_1_4_3", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/2_3_1_4", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/2_3_4_1", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/2_4_1_3", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/2_4_3_1", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/3_1_2_4", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/3_1_4_2", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/3_2_1_4", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/3_2_4_1", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/3_4_1_2", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/3_4_2_1", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/4_1_2_3", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/4_1_3_2", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/4_2_1_3", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/4_2_3_1", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/4_3_1_2", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_4/4_3_2_1", "status": "PASS", "detail": "12 operations", "ms": 0, "ops": 12}
+{"event": "test", "name": "size_5/1_2_3_4_5", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "size_5/1_2_3_5_4", "status": "PASS", "detail": "6 operations", "ms": 0, "ops": 6}
+{"event": "test", "name": "size_5/1_2_4_3_5", "status": "PASS", "detail": "5 operations", "ms": 0, "ops": 5}
+{"event": "test", "name": "size_5/1_2_4_5_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_2_5_3_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_2_5_4_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_3_2_4_5", "status": "PASS", "detail": "6 operations", "ms": 0, "ops": 6}
+{"event": "test", "name": "size_5/1_3_2_5_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_3_4_2_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_3_4_5_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_3_5_2_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_3_5_4_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_4_2_3_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_4_2_5_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_4_3_2_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_4_3_5_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_4_5_2_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_4_5_3_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_5_2_3_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_5_2_4_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_5_3_2_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_5_3_4_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_5_4_2_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/1_5_4_3_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_1_3_4_5", "status": "PASS", "detail": "6 operations", "ms": 0, "ops": 6}
+{"event": "test", "name": "size_5/2_1_3_5_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_1_4_3_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_1_4_5_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_1_5_3_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_1_5_4_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_3_1_4_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_3_1_5_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_3_4_1_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_3_4_5_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_3_5_1_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_3_5_4_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_4_1_3_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_4_1_5_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_4_3_1_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_4_3_5_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_4_5_1_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_4_5_3_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_5_1_3_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_5_1_4_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_5_3_1_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_5_3_4_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_5_4_1_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/2_5_4_3_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_1_2_4_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_1_2_5_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_1_4_2_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_1_4_5_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_1_5_2_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_1_5_4_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_2_1_4_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_2_1_5_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_2_4_1_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_2_4_5_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_2_5_1_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_2_5_4_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_4_1_2_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_4_1_5_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_4_2_1_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_4_2_5_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_4_5_1_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_4_5_2_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_5_1_2_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_5_1_4_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_5_2_1_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_5_2_4_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_5_4_1_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/3_5_4_2_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_1_2_3_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_1_2_5_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_1_3_2_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_1_3_5_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_1_5_2_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_1_5_3_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_2_1_3_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_2_1_5_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_2_3_1_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_2_3_5_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_2_5_1_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_2_5_3_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_3_1_2_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_3_1_5_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_3_2_1_5", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_3_2_5_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_3_5_1_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_3_5_2_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_5_1_2_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_5_1_3_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_5_2_1_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_5_2_3_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_5_3_1_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/4_5_3_2_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_1_2_3_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_1_2_4_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_1_3_2_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_1_3_4_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_1_4_2_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_1_4_3_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_2_1_3_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_2_1_4_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_2_3_1_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_2_3_4_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_2_4_1_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_2_4_3_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_3_1_2_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_3_1_4_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_3_2_1_4", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_3_2_4_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_3_4_1_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_3_4_2_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_4_1_2_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_4_1_3_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_4_2_1_3", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_4_2_3_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_4_3_1_2", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "size_5/5_4_3_2_1", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "phase", "phase": "random"}
+{"event": "test", "name": "random/size_6_1", "status": "PASS", "detail": "29 operations", "ms": 0, "ops": 29}
+{"event": "test", "name": "random/size_6_2", "status": "PASS", "detail": "29 operations", "ms": 0, "ops": 29}
+{"event": "test", "name": "random/size_7_1", "status": "PASS", "detail": "33 operations", "ms": 0, "ops": 33}
+{"event": "test", "name": "random/size_7_2", "status": "PASS", "detail": "33 operations", "ms": 0, "ops": 33}
+{"event": "test", "name": "random/size_8_1", "status": "PASS", "detail": "36 operations", "ms": 0, "ops": 36}
+{"event": "test", "name": "random/size_8_2", "status": "PASS", "detail": "36 operations", "ms": 0, "ops": 36}
+{"event": "test", "name": "random/size_10_1", "status": "PASS", "detail": "65 operations", "ms": 0, "ops": 65}
+{"event": "test", "name": "random/size_10_2", "status": "PASS", "detail": "65 operations", "ms": 0, "ops": 65}
+{"event": "test", "name": "random/size_15_1", "status": "PASS", "detail": "92 operations", "ms": 0, "ops": 92}
+{"event": "test", "name": "random/size_15_2", "status": "PASS", "detail": "92 operations", "ms": 0, "ops": 92}
+{"event": "test", "name": "random/size_20_1", "status": "PASS", "detail": "160 operations", "ms": 0, "ops": 160}
+{"event": "test", "name": "random/size_20_2", "status": "PASS", "detail": "160 operations", "ms": 0, "ops": 160}
+{"event": "test", "name": "random/size_30_1", "status": "PASS", "detail": "229 operations", "ms": 0, "ops": 229}
+{"event": "test", "name": "random/size_30_2", "status": "PASS", "detail": "229 operations", "ms": 0, "ops": 229}
+{"event": "test", "name": "random/size_50_1", "status": "PASS", "detail": "467 operations", "ms": 0, "ops": 467}
+{"event": "test", "name": "random/size_50_2", "status": "PASS", "detail": "467 operations", "ms": 0, "ops": 467}
+{"event": "phase", "phase": "strategies"}
+{"event": "test", "name": "strategy_simple/sorted", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "strategy_simple/three", "status": "PASS", "detail": "0 operations", "ms": 0, "ops": 0}
+{"event": "test", "name": "strategy_simple/five", "status": "PASS", "detail": "7 operations", "ms": 0, "ops": 7}
+{"event": "test", "name": "strategy_simple/reversed_10", "status": "PASS", "detail": "23 operations", "ms": 0, "ops": 23}
+{"event": "test", "name": "strategy_simple/low_disorder_100", "status": "PASS", "detail": "642 operations", "ms": 0, "ops": 642}
+{"event": "test", "name": "strategy_simple/medium_disorder_100", "status": "PASS", "detail": "1124 operations", "ms": 0, "ops": 1124}
+{"event": "test", "name": "strategy_simple/high_disorder_100", "status": "PASS", "detail": "1060 operations", "ms": 0, "ops": 1060}
+{"event": "test", "name": "strategy_simple/random_100", "status": "PASS", "detail": "1419 operations", "ms": 0, "ops": 1419}
+{"event": "test", "name": "strategy_simple/random_500", "status": "PASS", "detail": "32196 operations", "ms": 0, "ops": 32196}
+{"event": "test", "name": "strategy_simple/high_disorder_500", "status": "PASS", "detail": "23755 operations", "ms": 0, "ops": 23755}
+{"event": "test", "name": "strategy_medium/sorted", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "strategy_medium/three", "status": "PASS", "detail": "0 operations", "ms": 0, "ops": 0}
+{"event": "test", "name": "strategy_medium/five", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "strategy_medium/reversed_10", "status": "PASS", "detail": "65 operations", "ms": 0, "ops": 65}
+{"event": "test", "name": "strategy_medium/low_disorder_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_medium/medium_disorder_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_medium/high_disorder_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_medium/random_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_medium/random_500", "status": "PASS", "detail": "6784 operations", "ms": 0, "ops": 6784}
+{"event": "test", "name": "strategy_medium/high_disorder_500", "status": "PASS", "detail": "6784 operations", "ms": 0, "ops": 6784}
+{"event": "test", "name": "strategy_complex/sorted", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "strategy_complex/three", "status": "PASS", "detail": "0 operations", "ms": 0, "ops": 0}
+{"event": "test", "name": "strategy_complex/five", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "strategy_complex/reversed_10", "status": "PASS", "detail": "65 operations", "ms": 0, "ops": 65}
+{"event": "test", "name": "strategy_complex/low_disorder_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_complex/medium_disorder_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_complex/high_disorder_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_complex/random_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_complex/random_500", "status": "PASS", "detail": "6784 operations", "ms": 0, "ops": 6784}
+{"event": "test", "name": "strategy_complex/high_disorder_500", "status": "PASS", "detail": "6784 operations", "ms": 0, "ops": 6784}
+{"event": "test", "name": "strategy_adaptive/sorted", "status": "PASS", "detail": "no operation", "ms": 0, "ops": 0}
+{"event": "test", "name": "strategy_adaptive/three", "status": "PASS", "detail": "0 operations", "ms": 0, "ops": 0}
+{"event": "test", "name": "strategy_adaptive/five", "status": "PASS", "detail": "25 operations", "ms": 0, "ops": 25}
+{"event": "test", "name": "strategy_adaptive/reversed_10", "status": "PASS", "detail": "65 operations", "ms": 0, "ops": 65}
+{"event": "test", "name": "strategy_adaptive/low_disorder_100", "status": "PASS", "detail": "642 operations", "ms": 0, "ops": 642}
+{"event": "test", "name": "strategy_adaptive/medium_disorder_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_adaptive/high_disorder_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_adaptive/random_100", "status": "PASS", "detail": "1084 operations", "ms": 0, "ops": 1084}
+{"event": "test", "name": "strategy_adaptive/random_500", "status": "PASS", "detail": "6784 operations", "ms": 0, "ops": 6784}
+{"event": "test", "name": "strategy_adaptive/high_disorder_500", "status": "PASS", "detail": "6784 operations", "ms": 0, "ops": 6784}
+{"event": "phase", "phase": "complexity"}
+{"event": "test", "name": "complexity/simple", "status": "PASS", "detail": "1419 then 32196 operations for 100 then 500 numbers: about n^1.94, within O(n²)", "ms": 0}
+{"event": "test", "name": "complexity/medium", "status": "PASS", "detail": "1084 then 6784 operations for 100 then 500 numbers: about n^1.14, within O(n√n)", "ms": 0}
+{"event": "test", "name": "complexity/complex", "status": "PASS", "detail": "1084 then 6784 operations for 100 then 500 numbers: about n^1.14, within O(n log n)", "ms": 0}
+{"event": "test", "name": "complexity/adaptive", "status": "PASS", "detail": "1084 then 6784 operations for 100 then 500 numbers: about n^1.14, for a disorder of 74.95% then 74.97%, within O(n log n)", "ms": 0}
+{"event": "phase", "phase": "bench"}
+{"event": "test", "name": "bench_100/run_1", "status": "PASS", "detail": "1084 operations: good", "ms": 0, "ops": 1084, "level": "good"}
+{"event": "test", "name": "bench_100/run_2", "status": "PASS", "detail": "1084 operations: good", "ms": 0, "ops": 1084, "level": "good"}
+{"event": "test", "name": "bench_500/run_1", "status": "PASS", "detail": "6784 operations: good", "ms": 0, "ops": 6784, "level": "good"}
+{"event": "test", "name": "bench_500/run_2", "status": "PASS", "detail": "6784 operations: good", "ms": 0, "ops": 6784, "level": "good"}
+{"event": "phase", "phase": "bench_mode"}
+{"event": "test", "name": "bench_mode/random_100", "status": "PASS", "detail": "disorder 47.45%, O(n log n), 1084 operations: all given", "ms": 0, "ops": 1084}
+{"event": "test", "name": "bench_mode/sorted", "status": "PASS", "detail": "disorder 0.00%, O(n^2), 0 operations: all given", "ms": 0, "ops": 0}
+{"event": "test", "name": "bench_mode/with_a_selector", "status": "PASS", "detail": "disorder 48.16%, O(n log n), 467 operations: all given", "ms": 0, "ops": 467}
+{"event": "test", "name": "bench_mode/adaptive_low", "status": "PASS", "detail": "disorder 10.18%, O(n^2), 661 operations: all given", "ms": 0, "ops": 661}
+{"event": "test", "name": "bench_mode/adaptive_medium", "status": "WARN", "detail": "disorder 35.03%, O(n log n), 1084 operations: all given, but O(n√n) is expected for a disorder of 35.03%", "ms": 0, "ops": 1084}
+{"event": "test", "name": "bench_mode/adaptive_high", "status": "PASS", "detail": "disorder 74.87%, O(n log n), 1084 operations: all given", "ms": 0, "ops": 1084}
+{"event": "phase", "phase": "info"}
+{"event": "test", "name": "info/plus_sign", "status": "INFO", "detail": "sorts it (1 operation)", "ms": 0}
+{"event": "test", "name": "info/minus_zero_and_zero", "status": "INFO", "detail": "Error", "ms": 0}
+{"event": "test", "name": "info/empty_string", "status": "INFO", "detail": "Error", "ms": 0}
+{"event": "test", "name": "info/one_string", "status": "INFO", "detail": "Error", "ms": 0}
+{"event": "test", "name": "info/space_in_a_number", "status": "INFO", "detail": "Error", "ms": 0}
+{"event": "test", "name": "info/leading_zeros", "status": "INFO", "detail": "sorts it (1 operation)", "ms": 0}
+{"event": "test", "name": "info/unknown_selector", "status": "INFO", "detail": "Error", "ms": 0}
+{"event": "test", "name": "info/two_selectors", "status": "INFO", "detail": "sorts it (1 operation)", "ms": 0}
+{"event": "test", "name": "info/selector_at_the_end", "status": "INFO", "detail": "sorts it (1 operation)", "ms": 0}

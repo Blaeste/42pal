@@ -1,0 +1,36 @@
+{
+ "tester": "linerator",
+ "tag": "v1.1.5",
+ "commit": "59251d0bf96945d84dcd4951ac8aed602813b3f3",
+ "runs": {
+  "project": {
+   "command": [
+    "<tester>/linerator",
+    "<project>",
+    "--json",
+    "<results>",
+    "--no-color",
+    "--lang",
+    "en",
+    "--stream",
+    "--no-norm"
+   ],
+   "exit": 1,
+   "other_lines": 0
+  },
+  "error": {
+   "command": [
+    "<tester>/linerator",
+    "<project>",
+    "--json",
+    "<results>",
+    "--no-color",
+    "--lang",
+    "en",
+    "--stream"
+   ],
+   "exit": 1,
+   "other_lines": 0
+  }
+ }
+}

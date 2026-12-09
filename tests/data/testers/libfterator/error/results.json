@@ -1,0 +1,58 @@
+{
+ "format": 1,
+ "tester": "libfterator",
+ "version": "2.2.2",
+ "lang": "en",
+ "seed": 42,
+ "log": "<tester>/out/libfterator_<date>.log",
+ "error": {
+  "title": "Cannot build libft.a: the tests cannot run.",
+  "detail": ""
+ },
+ "notes": [],
+ "conformity": [
+  {
+   "key": "files.layout",
+   "group": "Files",
+   "label": "Makefile, libft.h and ft_*.c at the root",
+   "status": "KO",
+   "detail": "Makefile missing from the root\nlibft.h missing from the root"
+  },
+  {
+   "key": "files.extra",
+   "group": "Files",
+   "label": "No file that is not asked for",
+   "status": "OK",
+   "detail": ""
+  },
+  {
+   "key": "readme.exists",
+   "group": "README",
+   "label": "README.md at the root",
+   "status": "KO",
+   "detail": "README.md missing"
+  },
+  {
+   "key": "header.prototypes",
+   "group": "Header",
+   "label": "Prototypes as in the subject",
+   "status": "KO",
+   "detail": "libft.h missing"
+  },
+  {
+   "key": "make.rules",
+   "group": "Makefile",
+   "label": "Makefile present",
+   "status": "KO",
+   "detail": "Makefile missing"
+  },
+  {
+   "key": "norm",
+   "group": "Norm",
+   "label": "Norminette on ft_*.c and libft.h",
+   "status": "SKIP",
+   "detail": "no file to check"
+  }
+ ],
+ "tests": []
+}

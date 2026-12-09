@@ -1,0 +1,36 @@
+{
+ "tester": "libfterator",
+ "tag": "v2.2.2",
+ "commit": "5022e9ef54056c3a97614807789fa05a602f7b19",
+ "runs": {
+  "project": {
+   "command": [
+    "<tester>/libfterator",
+    "<project>",
+    "--json",
+    "<results>",
+    "--no-color",
+    "--lang",
+    "en",
+    "--stream",
+    "--no-norm"
+   ],
+   "exit": 1,
+   "other_lines": 0
+  },
+  "error": {
+   "command": [
+    "<tester>/libfterator",
+    "<project>",
+    "--json",
+    "<results>",
+    "--no-color",
+    "--lang",
+    "en",
+    "--stream"
+   ],
+   "exit": 1,
+   "other_lines": 0
+  }
+ }
+}

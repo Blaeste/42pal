@@ -1,0 +1,268 @@
+{"event": "start", "tester": "linerator", "version": "1.1.5", "lang": "en"}
+{"event": "step", "step": "subject"}
+{"event": "check", "key": "files.mandatory", "group": "Files", "label": "The 3 files of the subject at the root", "status": "OK", "detail": ""}
+{"event": "check", "key": "header.prototype", "group": "Files", "label": "The prototype of get_next_line in get_next_line.h", "status": "OK", "detail": ""}
+{"event": "check", "key": "build.with_buffer_size", "group": "Build", "label": "cc -Wall -Wextra -Werror -D BUFFER_SIZE=42", "status": "OK", "detail": ""}
+{"event": "check", "key": "build.without_buffer_size", "group": "Build", "label": "cc -Wall -Wextra -Werror, without -D BUFFER_SIZE", "status": "OK", "detail": ""}
+{"event": "check", "key": "code.libft", "group": "Code", "label": "No libft", "status": "OK", "detail": ""}
+{"event": "check", "key": "code.globals", "group": "Code", "label": "No global variable", "status": "OK", "detail": ""}
+{"event": "check", "key": "code.externals", "group": "Code", "label": "Only read, malloc and free from the libc", "status": "KO", "detail": "not allowed: dup, fclose, fcntl, fdopen, getc"}
+{"event": "check", "key": "files.bonus", "group": "Bonus", "label": "The 3 bonus files at the root", "status": "OK", "detail": ""}
+{"event": "check", "key": "bonus.prototype", "group": "Bonus", "label": "The prototype of get_next_line in get_next_line_bonus.h", "status": "OK", "detail": ""}
+{"event": "check", "key": "bonus.build.with_buffer_size", "group": "Bonus", "label": "cc -Wall -Wextra -Werror -D BUFFER_SIZE=42", "status": "OK", "detail": ""}
+{"event": "check", "key": "bonus.build.without_buffer_size", "group": "Bonus", "label": "cc -Wall -Wextra -Werror, without -D BUFFER_SIZE", "status": "OK", "detail": ""}
+{"event": "check", "key": "bonus.static", "group": "Bonus", "label": "One static variable", "status": "OK", "detail": ""}
+{"event": "check", "key": "bonus.externals", "group": "Bonus", "label": "Only read, malloc and free from the libc", "status": "KO", "detail": "not allowed: dup, fclose, fcntl, fdopen, getc"}
+{"event": "check", "key": "readme.exists", "group": "README", "label": "README.md at the root", "status": "KO", "detail": "no README.md"}
+{"event": "check", "key": "norm", "group": "Norm", "label": "Norminette on the .c and .h files", "status": "SKIP", "detail": "norminette not found"}
+{"event": "plan", "tests": 254, "suites": [{"key": "buffer_1", "name": "BUFFER_SIZE=1", "group": "BUFFER_SIZE", "label": "1", "tests": 16}, {"key": "buffer_2", "name": "BUFFER_SIZE=2", "group": "BUFFER_SIZE", "label": "2", "tests": 16}, {"key": "buffer_3", "name": "BUFFER_SIZE=3", "group": "BUFFER_SIZE", "label": "3", "tests": 16}, {"key": "buffer_5", "name": "BUFFER_SIZE=5", "group": "BUFFER_SIZE", "label": "5", "tests": 16}, {"key": "buffer_10", "name": "BUFFER_SIZE=10", "group": "BUFFER_SIZE", "label": "10", "tests": 16}, {"key": "buffer_42", "name": "BUFFER_SIZE=42", "group": "BUFFER_SIZE", "label": "42", "tests": 16}, {"key": "buffer_100", "name": "BUFFER_SIZE=100", "group": "BUFFER_SIZE", "label": "100", "tests": 16}, {"key": "buffer_1000", "name": "BUFFER_SIZE=1000", "group": "BUFFER_SIZE", "label": "1000", "tests": 16}, {"key": "buffer_9999", "name": "BUFFER_SIZE=9999", "group": "BUFFER_SIZE", "label": "9999", "tests": 16}, {"key": "buffer_10000000", "name": "BUFFER_SIZE=10000000", "group": "BUFFER_SIZE", "label": "10000000", "tests": 16}, {"key": "buffer_default", "name": "BUFFER_SIZE by default", "group": "BUFFER_SIZE", "label": "default", "tests": 16}, {"key": "limits_10", "name": "lines around 10", "group": "The other tests", "label": "lines around 10", "tests": 18}, {"key": "limits_42", "name": "lines around 42", "group": "The other tests", "label": "lines around 42", "tests": 18}, {"key": "stdin", "name": "standard input", "group": "The other tests", "label": "standard input", "tests": 6}, {"key": "fds", "name": "file descriptors", "group": "The other tests", "label": "file descriptors", "tests": 3}, {"key": "read_errors", "name": "read() fails", "group": "The other tests", "label": "read() fails", "tests": 6}, {"key": "malloc_failures", "name": "malloc() fails", "group": "The other tests", "label": "malloc() fails", "tests": 20}, {"key": "read_little", "name": "read as little as possible", "group": "The other tests", "label": "read as little as possible", "tests": 3}, {"key": "bonus", "name": "several fds (bonus)", "group": "The other tests", "label": "several fds (bonus)", "tests": 2}]}
+{"event": "step", "step": "tests"}
+{"event": "phase", "phase": "lines"}
+{"event": "test", "name": "buffer_1/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_1/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_2/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_2/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_2/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_2/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_2/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_2/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_3/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_3/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_3/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_3/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_3/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_3/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_5/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_5/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_5/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_5/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_5/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_5/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_10/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_42/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_42/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_42/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_42/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_42/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_42/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_100/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_100/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_100/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_100/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_100/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_100/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1000/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1000/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1000/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1000/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_1000/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_1000/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_9999/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_9999/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_9999/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_9999/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_9999/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_9999/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10000000/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10000000/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10000000/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10000000/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_10000000/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_10000000/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/one_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_default/one_line", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_default/one_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_default/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/only_newlines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/empty_lines_between", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/one_char_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/one_char", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_default/alternating_empty_lines", "status": "PASS", "detail": "6 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/lines_around_42", "status": "PASS", "detail": "9 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/long_line_no_newline", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "buffer_default/utf8", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "buffer_default/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "phase", "phase": "limits"}
+{"event": "test", "name": "limits_10/9", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/9_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/10", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/10_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/11", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/11_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/19", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/19_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/20", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/20_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/21", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/21_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_10/9_nl_9_nl", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_10/9_nl_10", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_10/9_nl_10_nl", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_10/10_nl_8_nl", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_10/10_nl_9", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_10/10_nl_9_nl", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_42/41", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/41_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/42", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/42_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/43", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/43_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/83", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/83_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/84", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/84_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/85", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/85_nl", "status": "PASS", "detail": "1 line", "ms": 0}
+{"event": "test", "name": "limits_42/41_nl_41_nl", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_42/41_nl_42", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_42/41_nl_42_nl", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_42/42_nl_40_nl", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_42/42_nl_41", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "limits_42/42_nl_41_nl", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "phase", "phase": "stdin"}
+{"event": "test", "name": "stdin/few_lines", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "test", "name": "stdin/last_line_no_newline", "status": "PASS", "detail": "3 lines", "ms": 0}
+{"event": "test", "name": "stdin/empty", "status": "PASS", "detail": "0 lines", "ms": 0}
+{"event": "test", "name": "stdin/long_line", "status": "PASS", "detail": "2 lines", "ms": 0}
+{"event": "test", "name": "stdin/many_lines", "status": "PASS", "detail": "2000 lines", "ms": 0}
+{"event": "test", "name": "stdin/few_lines_buffer_1", "status": "PASS", "detail": "5 lines", "ms": 0}
+{"event": "phase", "phase": "fds"}
+{"event": "test", "name": "fds/minus_one", "status": "PASS", "detail": "NULL", "ms": 0}
+{"event": "test", "name": "fds/never_opened", "status": "PASS", "detail": "NULL", "ms": 0}
+{"event": "test", "name": "fds/closed_between_calls", "status": "PASS", "detail": "NULL once the fd is closed", "ms": 0}
+{"event": "phase", "phase": "read_errors"}
+{"event": "test", "name": "read_errors/first_read", "status": "FAIL", "detail": "get_next_line never called read() that many times", "ms": 0}
+{"event": "test", "name": "read_errors/second_read_buffer_1", "status": "FAIL", "detail": "get_next_line never called read() that many times", "ms": 0}
+{"event": "test", "name": "read_errors/in_a_long_line", "status": "FAIL", "detail": "get_next_line never called read() that many times", "ms": 0}
+{"event": "test", "name": "read_errors/error_then_reopen_buffer_1", "status": "FAIL", "detail": "opened again after a failed read(): call 1: NULL, 'aaaaaaaaaa⏎' expected (the static is not cleared?)", "ms": 0}
+{"event": "test", "name": "read_errors/error_then_reopen_buffer_42", "status": "FAIL", "detail": "opened again after a failed read(): call 1: NULL, 'aaaaaaaaaa⏎' expected (the static is not cleared?)", "ms": 0}
+{"event": "test", "name": "read_errors/error_then_reopen_buffer_1000", "status": "FAIL", "detail": "opened again after a failed read(): call 1: NULL, 'aaaaaaaaaa⏎' expected (the static is not cleared?)", "ms": 0}
+{"event": "phase", "phase": "malloc_failures"}
+{"event": "plan", "tests": 239, "suites": [{"key": "buffer_1", "name": "BUFFER_SIZE=1", "group": "BUFFER_SIZE", "label": "1", "tests": 16}, {"key": "buffer_2", "name": "BUFFER_SIZE=2", "group": "BUFFER_SIZE", "label": "2", "tests": 16}, {"key": "buffer_3", "name": "BUFFER_SIZE=3", "group": "BUFFER_SIZE", "label": "3", "tests": 16}, {"key": "buffer_5", "name": "BUFFER_SIZE=5", "group": "BUFFER_SIZE", "label": "5", "tests": 16}, {"key": "buffer_10", "name": "BUFFER_SIZE=10", "group": "BUFFER_SIZE", "label": "10", "tests": 16}, {"key": "buffer_42", "name": "BUFFER_SIZE=42", "group": "BUFFER_SIZE", "label": "42", "tests": 16}, {"key": "buffer_100", "name": "BUFFER_SIZE=100", "group": "BUFFER_SIZE", "label": "100", "tests": 16}, {"key": "buffer_1000", "name": "BUFFER_SIZE=1000", "group": "BUFFER_SIZE", "label": "1000", "tests": 16}, {"key": "buffer_9999", "name": "BUFFER_SIZE=9999", "group": "BUFFER_SIZE", "label": "9999", "tests": 16}, {"key": "buffer_10000000", "name": "BUFFER_SIZE=10000000", "group": "BUFFER_SIZE", "label": "10000000", "tests": 16}, {"key": "buffer_default", "name": "BUFFER_SIZE by default", "group": "BUFFER_SIZE", "label": "default", "tests": 16}, {"key": "limits_10", "name": "lines around 10", "group": "The other tests", "label": "lines around 10", "tests": 18}, {"key": "limits_42", "name": "lines around 42", "group": "The other tests", "label": "lines around 42", "tests": 18}, {"key": "stdin", "name": "standard input", "group": "The other tests", "label": "standard input", "tests": 6}, {"key": "fds", "name": "file descriptors", "group": "The other tests", "label": "file descriptors", "tests": 3}, {"key": "read_errors", "name": "read() fails", "group": "The other tests", "label": "read() fails", "tests": 6}, {"key": "malloc_failures", "name": "malloc() fails", "group": "The other tests", "label": "malloc() fails", "tests": 5}, {"key": "read_little", "name": "read as little as possible", "group": "The other tests", "label": "read as little as possible", "tests": 3}, {"key": "bonus", "name": "several fds (bonus)", "group": "The other tests", "label": "several fds (bonus)", "tests": 2}]}
+{"event": "test", "name": "malloc_failures/malloc_1", "status": "PASS", "detail": "NULL, nothing left allocated", "ms": 0}
+{"event": "test", "name": "malloc_failures/malloc_2", "status": "PASS", "detail": "NULL, nothing left allocated", "ms": 0}
+{"event": "test", "name": "malloc_failures/malloc_3", "status": "PASS", "detail": "NULL, nothing left allocated", "ms": 0}
+{"event": "test", "name": "malloc_failures/malloc_4", "status": "PASS", "detail": "NULL, nothing left allocated", "ms": 0}
+{"event": "test", "name": "malloc_failures/malloc_5", "status": "PASS", "detail": "NULL, nothing left allocated", "ms": 0}
+{"event": "phase", "phase": "read_little"}
+{"event": "test", "name": "read_little/buffer_1", "status": "PASS", "detail": "0 bytes read before the first line", "ms": 0}
+{"event": "test", "name": "read_little/buffer_42", "status": "PASS", "detail": "0 bytes read before the first line", "ms": 0}
+{"event": "test", "name": "read_little/buffer_1000", "status": "PASS", "detail": "0 bytes read before the first line", "ms": 0}
+{"event": "phase", "phase": "bonus"}
+{"event": "test", "name": "bonus/3_files_buffer_42", "status": "PASS", "detail": "3 files read in turn", "ms": 0}
+{"event": "test", "name": "bonus/3_files_buffer_1", "status": "PASS", "detail": "3 files read in turn", "ms": 0}
+{"event": "phase", "phase": "info"}
+{"event": "test", "name": "info/binary_file", "status": "INFO", "detail": "6 lines, ''", "ms": 0}
+{"event": "test", "name": "info/buffer_size_0", "status": "INFO", "detail": "5 lines, 'one⏎'", "ms": 0}
