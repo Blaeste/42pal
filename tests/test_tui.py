@@ -30,7 +30,7 @@ from pal42.grader import grade as real_grade
 from pal42.runners import base
 from pal42.cli.tui import (
 	FolderScreen, LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen, TesterScreen,
-	capture_console, run_exam, run_practice,
+	capture_console, crashes_app, run_exam, run_practice,
 )
 from textual.widgets._toast import Toast
 from pal42.cli.workspace import Workspace
@@ -917,6 +917,18 @@ class TestACrash(FullScreenTest):
 		# textual raises the first one again: the traceback printed must be that one.
 		await self.crash_in_worker(app, two_errors)
 		self.assertNotIn("ValueError", app.crash)
+
+class TestStoppedInAThread(unittest.TestCase):
+	"""Stopped (42pal leaving: Ctrl+Q or SIGTERM mid-grademe) ends a thread worker in silence (crashes_app)."""
+
+	def test_a_thread_method_that_gets_stopped_returns_none(self):
+		"""No crash to show: neither the app nor the worker is even looked at (this screen has none)."""
+		class Screen:
+			@crashes_app
+			def grade(self):
+				raise base.Stopped
+
+		self.assertIsNone(Screen().grade())
 
 class TestAScreenGoneBeforeItsThread(FullScreenTest):
 	"""A thread that ends once its screen is taken down fails on widgets already gone: no crash (crash_if_alive)."""
