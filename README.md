@@ -511,7 +511,13 @@ subject, your code and the last trace, ready to attach to the issue (in
 full screen, it is also copied to the clipboard). It contains your code, so
 share it only if you want to.
 
+Report a security problem as [SECURITY.md](SECURITY.md) says, never in a
+public issue.
+
 ## Contributing
+
+Before you send a change, read [CONTRIBUTING.md](CONTRIBUTING.md): how to
+set up, test and send it.
 
 Clone the repository: release archives leave out the tests, the plans and
 the reference solutions (see [.gitattributes](.gitattributes)).
