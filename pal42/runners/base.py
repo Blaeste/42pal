@@ -59,7 +59,7 @@ _starting = set()
 _deferred = {}
 
 class Stopped(BaseException):
-	"""42pal is being stopped (its terminal closed, SIGTERM): the test cannot run, nor count.
+	"""42pal is being stopped (its terminal closed, SIGTERM, Ctrl+Q mid-run): the test cannot run, nor count.
 
 	A BaseException, like SystemExit: the net of the internal errors (except
 	Exception) lets it through, and the grademe it stops never counts.
@@ -68,9 +68,11 @@ class Stopped(BaseException):
 def stop_programs():
 	"""Kill the programs running now, in any thread, and refuse the next ones.
 
-	For the handler of SIGHUP and SIGTERM (pal42/__main__.py). A thread that
-	runs one (the grading of the full screen, a tester) then gets Stopped
-	from run_program: no result comes from a program killed this way.
+	For the handler of SIGHUP and SIGTERM (pal42/__main__.py), and for the
+	full screen left with Ctrl+Q while it grades or runs a tester (the
+	on_unmount of its screens, pal42/cli/tui.py). A thread that runs one
+	(the grading of the full screen, a tester) then gets Stopped from
+	run_program: no result comes from a program killed this way.
 	"""
 	global _stopping
 	_stopping = True
