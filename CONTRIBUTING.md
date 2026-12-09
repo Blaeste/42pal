@@ -69,8 +69,11 @@ On a pull request, GitHub runs the tests on Python 3.10 and 3.13, with
 clang as `cc` and valgrind (see
 [.github/workflows/tests.yml](.github/workflows/tests.yml)). It checks only
 the exercises your change can break: those you changed, or all of them if
-you changed the core ([tools/ci_scope.py](tools/ci_scope.py)). A change to
-the docs alone starts nothing.
+you changed the core ([tools/ci_scope.py](tools/ci_scope.py)). Every pull
+request gets the check **all tests passed**, within seconds when it only
+changes docs (any `.md` file, `docs/`, `LICENSE`, the issue templates).
+For anyone but the maintainer, `main` takes only a pull request with that
+check green.
 
 ## Rules of the code base
 
