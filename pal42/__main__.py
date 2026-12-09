@@ -1,9 +1,28 @@
 """Command-line entry point, run by `python3 -m pal42` (see the ./42pal launcher)."""
 
+import sys
+
+def too_old_python(version):
+	"""The line that says `version` (sys.version_info) is too old for 42pal, or None from 3.10 on.
+
+	On an older python3 (macOS's own is 3.9), 42pal would end with a
+	traceback (SyntaxError, ImportError) nobody can make sense of. Python
+	compiles this whole file before the check runs: it must parse on 3.6
+	(no walrus, no match, no f-string with =), and nothing but sys may be
+	imported above the check (tests/test_launcher.py).
+	"""
+	if tuple(version[:2]) >= (3, 10):
+		return None
+	return "42pal needs Python 3.10 or newer; python3 here is %d.%d.%d." % tuple(version[:3])
+
+# First of all: what follows may need 3.10. In English, the translations
+# are not loaded yet. sys.exit prints the line on stderr, with the code 1.
+if __name__ == "__main__" and too_old_python(sys.version_info):
+	sys.exit(too_old_python(sys.version_info))
+
 import argparse
 import os
 import signal
-import sys
 import termios
 import threading
 import time

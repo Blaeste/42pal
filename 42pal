@@ -3,9 +3,22 @@
 # Uses only what is available on 42 machines (no install, no pip).
 
 # Folder of this script, as an absolute path: the pal42 package is next to it.
-# readlink -f follows symlinks (like ~/bin/42pal) to the real script and
-# returns an absolute path; dirname then keeps only its folder.
-ROOT=$(dirname -- "$(readlink -f -- "$0")")
+# A symlink (like ~/bin/42pal) is followed to the real script, one link after
+# the other: readlink prints where a link points, from the folder of the link
+# when it does not start with /. Not readlink -f, which follows them all at
+# once and gives an absolute path: macOS has it only since 12.3.
+script=$0
+while [ -L "$script" ]; do
+	link=$(readlink -- "$script") || exit 1
+	case $link in
+		/*) script=$link ;;
+		*) script=$(dirname -- "$script")/$link ;;
+	esac
+done
+# cd -P, then pwd -P: the folder of the real script as an absolute path, with
+# no symlink left in it. Inside $( ), the cd changes nothing outside. CDPATH
+# emptied: cd would look for a relative folder in it first, and print it.
+ROOT=$(CDPATH= cd -P -- "$(dirname -- "$script")" && pwd -P) || exit 1
 
 # Put that folder first in PYTHONPATH so python3 finds pal42 from any directory,
 # without a cd: the program keeps running in the user's current directory.
@@ -14,4 +27,5 @@ PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONPATH
 
 # exec replaces this shell by python3; "$@" forwards all the arguments.
+# A python3 older than 3.10 is told so in one line, by pal42/__main__.py.
 exec python3 -m pal42 "$@"
