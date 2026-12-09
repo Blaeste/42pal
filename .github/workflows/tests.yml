@@ -8,7 +8,17 @@
 # Pushing a tag starts nothing: its commit was tested when it was pushed to
 # a branch.
 #
-# A change to the docs alone starts nothing, on main too: stable does not
+# Every pull request gets the check "all tests passed" (the last job): main
+# requires a pull request with it green, for everyone but the maintainer (a
+# ruleset of GitHub, which also refuses force pushes and deletions of main
+# and stable). One name, whatever the matrix: green once the tests passed on
+# both Pythons, red when one failed or was cancelled. A pull request of docs
+# alone gets it too, at once: once ci_scope.py says "docs", the tests end,
+# with nothing installed and nothing run. A pull request needs no secret, so
+# one from a fork runs the same (pull_request, never pull_request_target,
+# which would run its code with the secrets).
+#
+# A push of docs alone starts nothing, on main too: stable does not
 # move for it. Those files are never read by 42pal, so the installs lose
 # nothing; stable takes that commit with the next push to main that is
 # green, since it moves to a commit that holds it. To move stable at once,
@@ -25,9 +35,10 @@ name: tests
 on:
   push:
     branches: ["**", "!stable"]
+    # The docs, as tools/ci_scope.py lists them: keep both in step.
     paths-ignore: ["**.md", "docs/**", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
+  # Every one, docs alone included: the check that main requires must come.
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
   workflow_dispatch:
 
 jobs:
@@ -53,9 +64,14 @@ jobs:
           # On main, ci_scope.py says "all" (it reads GITHUB_EVENT_NAME and GITHUB_REF).
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
           scope="$(python tools/ci_scope.py "$base" "${{ github.sha }}")"
-          echo "Exercises checked: $scope"
+          if [ "$scope" = docs ]; then
+            echo "Docs alone: nothing to install, no test to run."
+          else
+            echo "Exercises checked: $scope"
+          fi
           echo "exercises=$scope" >> "$GITHUB_OUTPUT"
       - name: clang as cc, and valgrind, like on the campus machines
+        if: steps.scope.outputs.exercises != 'docs'
         run: |
           # The mirrors of Ubuntu fail now and then: up to 3 tries.
           for attempt in 1 2 3; do
@@ -68,9 +84,29 @@ jobs:
           ln -s "$(command -v clang)" "$HOME/bin/cc"
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: tests, with check-catalog on the exercises checked
+        if: steps.scope.outputs.exercises != 'docs'
         env:
           PAL42_EXERCISES: ${{ steps.scope.outputs.exercises }}
         run: python -m unittest
+
+  # The check that main requires: one name, whatever the matrix of the tests.
+  # always(): never skipped, for GitHub takes a skipped check for a passed
+  # one. Green only when every leg of the tests passed (at once for docs
+  # alone); red when one failed or was cancelled.
+  all-tests-passed:
+    name: all tests passed
+    needs: tests
+    if: always()
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: the tests passed on every Python
+        env:
+          RESULT: ${{ needs.tests.result }}
+        run: |
+          echo "The tests: $RESULT."
+          [ "$RESULT" = success ]
 
   promote:
     # Only after every test passed on both Pythons, and only for main.
@@ -111,7 +147,7 @@ jobs:
               exit 0
             fi
             if ! git merge-base --is-ancestor origin/stable "$SHA"; then
-              echo "::error::stable has commits that $SHA has not (history of main rewritten?): it moves only forward. If main was rewritten on purpose, move stable by hand: git push --force-with-lease origin $SHA:stable"
+              echo "::error::stable has commits that $SHA has not (history of main rewritten?): it moves only forward. If main was rewritten on purpose, move stable by hand: turn off the ruleset that refuses force pushes and deletions (Settings → Rules → Rulesets), run git push --force-with-lease origin $SHA:stable, then turn it back on."
               exit 1
             fi
           fi

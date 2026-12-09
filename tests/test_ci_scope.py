@@ -4,6 +4,8 @@ Run all the tests from the project root with: python3 -m unittest -v
 """
 
 import io
+import json
+import re
 import subprocess
 import unittest
 from contextlib import redirect_stdout
@@ -11,7 +13,9 @@ from pathlib import Path
 from runpy import run_path
 from unittest import mock
 
-TOOL = run_path(str(Path(__file__).resolve().parent.parent / "tools" / "ci_scope.py"))
+ROOT = Path(__file__).resolve().parent.parent
+TOOL = run_path(str(ROOT / "tools" / "ci_scope.py"))
+WORKFLOW = ROOT / ".github" / "workflows" / "tests.yml"
 SCOPE = TOOL["scope"]
 MAIN = TOOL["main"]
 
@@ -88,3 +92,23 @@ class TestMain(unittest.TestCase):
 		self.assertEqual(self.run_main("push", "refs/heads/try"), ("docs", True))
 		self.assertEqual(self.run_main("pull_request", "refs/pull/3/merge"), ("docs", True))
 		self.assertEqual(self.run_main("", ""), ("docs", True))
+
+class TestTheWorkflow(unittest.TestCase):
+	"""ci_scope.py and .github/workflows/tests.yml say the same."""
+
+	def setUp(self):
+		self.text = WORKFLOW.read_text(encoding="utf-8")
+
+	def test_a_push_of_docs_alone_starts_nothing_and_every_pull_request_starts(self):
+		"""The paths-ignore of the pushes are the docs of ci_scope.py; a pull request has none: main requires its check."""
+		ignores = re.findall(r"^ *paths-ignore: *(\[.*\]) *$", self.text, re.M)
+		self.assertEqual(len(ignores), 1, "only the pushes ignore paths")
+		push = self.text[self.text.index("\n  push:\n"):self.text.index("\n  pull_request:")]
+		self.assertIn("paths-ignore", push)
+		expected = ([f"**{extension}" for extension in TOOL["DOCS_EXTENSIONS"]]
+			+ [f"{folder}**" for folder in TOOL["DOCS_FOLDERS"]] + list(TOOL["DOCS"]))
+		self.assertEqual(sorted(json.loads(ignores[0])), sorted(expected))
+
+	def test_the_check_main_requires(self):
+		"""Its name is in the ruleset of main; always(): a skipped check would count as passed."""
+		self.assertIn("    name: all tests passed\n    needs: tests\n    if: always()\n", self.text)
