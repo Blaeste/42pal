@@ -41,6 +41,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The token of the workflow only reads, unless a job says otherwise: the tests
+# need no more, and promote pushes with the deploy key, not with it.
+permissions:
+  contents: read
+
 jobs:
   tests:
     runs-on: ubuntu-22.04
