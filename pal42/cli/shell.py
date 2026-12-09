@@ -6,7 +6,6 @@ keyboard and terminal.
 """
 
 import getpass
-import math
 import os
 import random
 import re
@@ -27,8 +26,8 @@ from pal42.catalog import load_catalog
 from pal42.cli import display
 from pal42.cli.workspace import Workspace
 from pal42.exam import AUDIENCES, ExamError, list_exams, load_exam
+from pal42.exam_session import RETRY_OF_MODE, WARNING_SECONDS, ExamSession
 from pal42.grader import grade
-from pal42.retry import RetryPolicy
 from pal42.runners import runner_for
 from pal42.progress import exam_rows, summary, weak_themes
 from pal42.report import full_report
@@ -50,14 +49,6 @@ COMMANDS = {
 
 # One letter (then Enter) for each command: g, s, r, f, b and ?.
 SHORTCUTS = {"g": "grademe", "s": "status", "r": "report", "f": "finish", "b": "back", "?": "help"}
-
-# The two modes and the waits each one takes from the exam file: the exam
-# mode is 42_EXAM's (hard waits, the real duration), the revision mode is
-# softer (soft waits, no time limit).
-RETRY_OF_MODE = {"exam": "hard", "revision": "soft"}
-
-# Under this many seconds left, the student is warned once.
-WARNING_SECONDS = 10 * 60
 
 # The grademe spinner stays at least this long, even if the grading is quicker.
 ANIMATION_SECONDS = 0.8
@@ -90,6 +81,14 @@ TESTERS = "testers"
 # The choices of the first menu that come back to it.
 SIDE_CHOICES = (PRACTICE, PROGRESS, SETTINGS, TESTERS)
 
+def _of_the_session(name):
+	"""The attribute `name` of the shell is the one of its ExamSession, read and written."""
+	def get(shell):
+		return getattr(shell.session, name)
+	def set(shell, value):
+		setattr(shell.session, name, value)
+	return property(get, set, doc=f"The {name} of the exam (self.session.{name}).")
+
 class Shell:
 	"""One exam session in the terminal.
 
@@ -98,7 +97,28 @@ class Shell:
 	time in seconds since 1970, so that a saved exam can be resumed later.
 	store (a SessionStore) saves the exam in progress and the history; with
 	None, nothing is saved. catalog and themes are loaded when not given.
+
+	The exam itself, and its rules, are an ExamSession (pal42/exam_session.py),
+	in session. Its state is also here under the same names, read and
+	written: exam, level, variant, mode, attempts, retry... are the session's.
 	"""
+
+	exam = _of_the_session("exam")
+	level = _of_the_session("level")
+	variant = _of_the_session("variant")
+	started_at = _of_the_session("started_at")
+	# "exam" or "revision", chosen in a menu by run().
+	mode = _of_the_session("mode")
+	attempts = _of_the_session("attempts")
+	retry = _of_the_session("retry")
+	failures = _of_the_session("failures")
+	next_grademe_at = _of_the_session("next_grademe_at")
+	passed_levels = _of_the_session("passed_levels")
+	oks = _of_the_session("oks")
+	warned = _of_the_session("warned")
+	cheated = _of_the_session("cheated")
+	clock = _of_the_session("clock")
+	rng = _of_the_session("rng")
 
 	def __init__(self, console, ask, ask_password, workspace=None, rng=None,
 			clock=time.time, sleep=time.sleep, mode="exam",
@@ -107,15 +127,13 @@ class Shell:
 		self.ask = ask
 		self.ask_password = ask_password
 		self.workspace = workspace or Workspace()
-		self.rng = rng or random.Random()
-		self.clock = clock
+		# No exam yet: _reset() starts its next one with this clock, rng and mode.
+		self.session = ExamSession(clock, rng or random.Random(), mode)
 		# For the typewriter animation; the tests give one that does not wait.
 		self.sleep = sleep
 		self.user = None
 		# How many menus have been shown: tells choose_start which ones were.
 		self.menus_shown = 0
-		# "exam" or "revision", chosen in a menu by run().
-		self.mode = mode
 		self._reset()
 		self.store = store
 		self.catalog = catalog
@@ -180,26 +198,12 @@ class Shell:
 			self.told.update(lost)
 
 	def _reset(self):
-		"""No exam in progress: the state before an exam starts."""
-		# Set by start(): the exam, the level, the subject and when it began.
-		self.exam = None
-		self.level = None
-		self.variant = None
-		self.started_at = None
-		# Number of grademe so far: it numbers the logs in traces/.
-		self.attempts = 0
-		# The waits after a failure, the failures on the current subject, and
-		# when grademe is allowed again.
-		self.retry = RetryPolicy((0,))
-		self.failures = 0
-		self.next_grademe_at = None
-		# For the summary: the levels passed and the grademe that passed.
-		self.passed_levels = []
-		self.oks = 0
-		# True once the "less than 10 minutes" warning has been given.
-		self.warned = False
-		# True once the cheat menu was used: the history says so.
-		self.cheated = False
+		"""No exam in progress: the state before an exam starts.
+
+		A new ExamSession, with the clock, the random draws and the mode of
+		the one before.
+		"""
+		self.session = ExamSession(self.clock, self.rng, self.mode)
 		# The last trace written by grademe, and the last report written.
 		self.last_trace = None
 		self.last_report = None
@@ -1000,7 +1004,7 @@ class Shell:
 	@property
 	def grade(self):
 		"""The grade out of 100: the points of each level passed, like 42_EXAM."""
-		return self.exam.points_per_level * len(self.passed_levels)
+		return self.session.grade
 
 	def end_exam(self, end="finish"):
 		"""Show the summary of the exam, keep it in the history, say goodbye.
@@ -1058,9 +1062,7 @@ class Shell:
 
 	def _time_left(self):
 		"""Seconds left before the end of the exam (0 or less: over; revision: no end)."""
-		if self.mode == "revision":
-			return math.inf
-		return self.exam.duration_minutes * 60 - (self.clock() - self.started_at)
+		return self.session.time_left()
 
 	def show_status(self):
 		"""Show the exam, the level, the subject, the times and the next grademe."""
@@ -1075,9 +1077,7 @@ class Shell:
 
 	def _wait_left(self):
 		"""Seconds left before the next grademe is allowed (0: now)."""
-		if self.next_grademe_at is None:
-			return 0
-		return max(0, self.next_grademe_at - self.clock())
+		return self.session.wait_left()
 
 	def write_report(self):
 		"""Write a report for an issue in reports/: the system, the subject, the code, the last trace.
