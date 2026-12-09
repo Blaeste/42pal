@@ -13,8 +13,6 @@ import unittest
 from pathlib import Path
 from random import Random
 
-from rich.console import Console
-
 from pal42.catalog import Catalog
 from pal42.cli.shell import Shell
 from pal42.cli.workspace import Workspace
@@ -22,6 +20,8 @@ from pal42.exam import load_exam
 from pal42.retry import RetryPolicy
 from pal42.themes import Theme
 from tests.helpers import ECHO
+# After pal42.cli, which puts the rich of vendor/ on the path.
+from rich.console import Console
 
 THEMES = {"char_sets": Theme("char_sets", "Compare characters", {"rank02": (1, 2)})}
 CATALOG = Catalog({"echo_first": ECHO.exercise}, [])
