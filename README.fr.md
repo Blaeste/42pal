@@ -527,7 +527,14 @@ sujet, ton code et la dernière trace, prêt à joindre à l'issue (en plein
 écran, il est aussi copié dans le presse-papiers). Ce fichier contient ton
 code : ne le partage que si tu le veux bien.
 
+Un problème de sécurité se signale comme le dit [SECURITY.md](SECURITY.md),
+jamais dans une issue publique.
+
 ## Contribuer
+
+Avant d'envoyer une modification, lis [CONTRIBUTING.md](CONTRIBUTING.md)
+(en anglais) : comment préparer le dépôt, tester ta modification et
+l'envoyer.
 
 Clone le dépôt : les archives des releases n'incluent ni les tests, ni le
 plan, ni les solutions de référence (voir [.gitattributes](.gitattributes)).
