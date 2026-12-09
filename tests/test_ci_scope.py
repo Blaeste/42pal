@@ -81,7 +81,7 @@ class TestMain(unittest.TestCase):
 
 	def run_main(self, event, ref):
 		"""What main prints for a change to the README alone, and whether it asked git."""
-		diff = subprocess.CompletedProcess([], 0, "README.md\n", "")
+		diff = subprocess.CompletedProcess([], 0, "README.md\0", "")
 		environ = {"GITHUB_EVENT_NAME": event, "GITHUB_REF": ref}
 		with mock.patch("subprocess.run", return_value=diff) as run, redirect_stdout(io.StringIO()) as out:
 			self.assertEqual(MAIN(["1234abc", "5678def"], environ), 0)
@@ -123,7 +123,11 @@ class TestRenames(unittest.TestCase):
 	def scope_after_moving(self, source, target):
 		(self.repo / target).parent.mkdir(parents=True, exist_ok=True)
 		self.git("mv", source, target)
-		self.git("commit", "-q", "-m", "moved")
+		return self.scope_of_a_commit()
+
+	def scope_of_a_commit(self):
+		"""Commit what changed, and what ci_scope.py says of it."""
+		self.git("commit", "-q", "-m", "changed")
 		done = subprocess.run([sys.executable, str(ROOT / "tools" / "ci_scope.py"), "HEAD~1", "HEAD"], cwd=self.repo,
 			env=self.env, capture_output=True, text=True, timeout=30)
 		self.assertEqual(done.returncode, 0, done.stderr)
@@ -140,6 +144,14 @@ class TestRenames(unittest.TestCase):
 
 	def test_docs_moved_in_the_docs_stay_docs(self):
 		self.assertEqual(self.scope_after_moving("docs/notes.md", "docs/plans/notes.md"), "docs")
+
+	def test_a_path_with_spaces_is_one_path(self):
+		"""Not two docs: "notes.md" and "docs/legacy.py"."""
+		code = self.repo / "notes.md docs" / "legacy.py"
+		code.parent.mkdir()
+		code.write_text("x = 1\n", encoding="utf-8")
+		self.git("add", ".")
+		self.assertEqual(self.scope_of_a_commit(), "all")
 
 class TestTheWorkflow(unittest.TestCase):
 	"""ci_scope.py and .github/workflows/tests.yml say the same."""

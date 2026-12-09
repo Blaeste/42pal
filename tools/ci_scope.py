@@ -92,12 +92,13 @@ def main(args, environ=os.environ):
 	try:
 		# --no-renames: a file moved is changed at both ends. A rename would list
 		# only its new path: code moved into docs/, or renamed to .md, would be docs.
-		done = subprocess.run(["git", "diff", "--name-only", "--no-renames", base, head or "HEAD"],
+		# -z: each path ends with a NUL, as it is; spaces would cut one in two.
+		done = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", base, head or "HEAD"],
 			capture_output=True, text=True, timeout=30)
 	except (OSError, subprocess.TimeoutExpired):
 		print("all")
 		return 0
-	print("all" if done.returncode else scope(done.stdout.split()))
+	print("all" if done.returncode else scope([file for file in done.stdout.split("\0") if file]))
 	return 0
 
 if __name__ == "__main__":
