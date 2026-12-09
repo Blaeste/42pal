@@ -553,9 +553,9 @@ nommés.
 <details>
 <summary><b>Comment fonctionne la CI</b></summary>
 
-GitHub lance les tests à chaque push sur une branche (pas pour un tag, ni
-pour `stable`, dont les commits ont déjà été testés sur `main`), sur Python
-3.10 et 3.13, avec clang comme `cc` (voir
+GitHub lance les tests à chaque push sur une branche et à chaque pull
+request (pas pour un tag, ni pour `stable`, dont les commits ont déjà été
+testés sur `main`), sur Python 3.10 et 3.13, avec clang comme `cc` (voir
 [.github/workflows/tests.yml](.github/workflows/tests.yml)). Sur `main`, il
 vérifie chaque exercice, puis avance la branche `stable`, celle que suivent
 les installations, jusqu'au commit testé. Il pousse avec une deploy key
@@ -567,11 +567,18 @@ workflow modifie les workflows) ; sans elle, le job échoue, et
 Sur les autres branches et les pull requests, il ne vérifie que ce qui a
 changé et ce que ça peut casser ([tools/ci_scope.py](tools/ci_scope.py)) :
 les exercices modifiés quand seuls des exercices ont changé, et tous les
-exercices quand le cœur a changé. Une modification de la doc seule ne lance
-rien, même sur `main` : `stable` la récupère au prochain push validé, ou
-tout de suite avec un lancement manuel (Actions, tests, Run workflow). Le
-même choix fonctionne en local :
+exercices quand le cœur a changé. Un push de la doc seule ne lance rien,
+même sur `main` : `stable` le récupère au prochain push validé, ou tout de
+suite avec un lancement manuel (Actions, tests, Run workflow). Le même choix
+fonctionne en local :
 `PAL42_EXERCISES="word_each set_find" python3 -m unittest`.
+
+Chaque pull request reçoit le check **all tests passed** : vert une fois les
+tests passés sur les deux Python, et en quelques secondes quand elle ne
+modifie que la doc (tout fichier `.md`, `docs/`, `LICENSE`, les modèles
+d'issue). Pour tout le monde sauf le mainteneur, `main` exige une pull
+request avec ce check au vert ; les force push et les suppressions de `main`
+et de `stable` sont refusés.
 
 </details>
 
