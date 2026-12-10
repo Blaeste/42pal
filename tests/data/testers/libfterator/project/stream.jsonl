@@ -1,0 +1,573 @@
+{"event": "start", "tester": "libfterator", "version": "2.2.2", "lang": "en"}
+{"event": "step", "step": "subject"}
+{"event": "check", "key": "readme.exists", "group": "README", "label": "README.md at the root", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.first_line", "group": "README", "label": "First line in italics with the logins", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.sections", "group": "README", "label": "Sections Description, Instructions, Resources", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.ai", "group": "README", "label": "Use of AI described in Resources", "status": "OK", "detail": ""}
+{"event": "check", "key": "readme.library", "group": "README", "label": "Detailed description of the library", "status": "OK", "detail": ""}
+{"event": "check", "key": "header.prototypes", "group": "Header", "label": "Prototypes as in the subject", "status": "OK", "detail": ""}
+{"event": "check", "key": "header.t_list", "group": "Header", "label": "Structure t_list of the subject", "status": "OK", "detail": ""}
+{"event": "check", "key": "header.guard", "group": "Header", "label": "Header guarded against double inclusion", "status": "OK", "detail": ""}
+{"event": "check", "key": "header.standalone", "group": "Header", "label": "libft.h compiles on its own", "status": "OK", "detail": ""}
+{"event": "check", "key": "header.restrict", "group": "Header", "label": "No restrict in the prototypes", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.rules", "group": "Makefile", "label": "NAME and the rules $(NAME), all, clean, fclean, re", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.cc", "group": "Makefile", "label": "Compiled with cc", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.flags", "group": "Makefile", "label": "Flags -Wall -Wextra -Werror", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.forbidden", "group": "Makefile", "label": "No libtool and no -std=c99", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.ar", "group": "Makefile", "label": "Archive made with ar", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.build", "group": "Makefile", "label": "make builds libft.a at the root", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.relink", "group": "Makefile", "label": "No useless relink", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.rebuild", "group": "Makefile", "label": "Changing a .c rebuilds libft.a", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.re", "group": "Makefile", "label": "re rebuilds everything", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.clean", "group": "Makefile", "label": "clean removes the .o files and keeps libft.a", "status": "OK", "detail": ""}
+{"event": "check", "key": "make.fclean", "group": "Makefile", "label": "fclean removes libft.a and the .o files", "status": "OK", "detail": ""}
+{"event": "check", "key": "functions.required", "group": "Functions", "label": "The 43 functions are in libft.a with make", "status": "OK", "detail": ""}
+{"event": "check", "key": "functions.static", "group": "Functions", "label": "Helpers declared static", "status": "OK", "detail": ""}
+{"event": "check", "key": "functions.globals", "group": "Functions", "label": "No global variable", "status": "OK", "detail": ""}
+{"event": "check", "key": "functions.externals", "group": "Functions", "label": "External functions allowed by the subject", "status": "OK", "detail": ""}
+{"event": "check", "key": "functions.indirect", "group": "Functions", "label": "No indirect external function", "status": "OK", "detail": ""}
+{"event": "check", "key": "files.layout", "group": "Files", "label": "Makefile, libft.h and ft_*.c at the root", "status": "OK", "detail": ""}
+{"event": "check", "key": "files.extra", "group": "Files", "label": "No file that is not asked for", "status": "OK", "detail": ""}
+{"event": "check", "key": "files.unused", "group": "Files", "label": "Each ft_*.c is built into libft.a", "status": "OK", "detail": ""}
+{"event": "step", "step": "build"}
+{"event": "plan", "tests": 539}
+{"event": "step", "step": "tests"}
+{"event": "test", "name": "isalpha/basic", "status": "FAIL", "detail": "charclass.c:43: ft_isalpha('a'): got 97, expected 1", "ms": 0}
+{"event": "test", "name": "isalpha/edge", "status": "FAIL", "detail": "charclass.c:53: ft_isalpha('@'): got 64, expected 0", "ms": 0}
+{"event": "test", "name": "isalpha/every_value_returns_exactly_1_or_0", "status": "FAIL", "detail": "charclass.c:67: ft_isalpha(-1): got -1, expected exactly 0", "ms": 0}
+{"event": "test", "name": "isalpha/mixed_string", "status": "FAIL", "detail": "charclass.c:136: ft_isalpha(s[0]): got 72, expected 1", "ms": 0}
+{"event": "test", "name": "isdigit/basic", "status": "FAIL", "detail": "charclass.c:72: ft_isdigit('0'): got 48, expected 1", "ms": 0}
+{"event": "test", "name": "isdigit/every_value_returns_exactly_1_or_0", "status": "FAIL", "detail": "charclass.c:83: ft_isdigit(-1): got -1, expected exactly 0", "ms": 0}
+{"event": "test", "name": "isalnum/basic", "status": "FAIL", "detail": "charclass.c:88: ft_isalnum('a'): got 97, expected 1", "ms": 0}
+{"event": "test", "name": "isalnum/every_value_returns_exactly_1_or_0", "status": "FAIL", "detail": "charclass.c:98: ft_isalnum(-1): got -1, expected exactly 0", "ms": 0}
+{"event": "test", "name": "isascii/basic", "status": "FAIL", "detail": "charclass.c:103: ft_isascii(0): got 0, expected 1", "ms": 0}
+{"event": "test", "name": "isascii/every_value_returns_exactly_1_or_0", "status": "FAIL", "detail": "charclass.c:113: ft_isascii(-1): got -1, expected exactly 0", "ms": 0}
+{"event": "test", "name": "isprint/basic", "status": "FAIL", "detail": "charclass.c:118: ft_isprint(' '): got 32, expected 1", "ms": 0}
+{"event": "test", "name": "isprint/every_value_returns_exactly_1_or_0", "status": "FAIL", "detail": "charclass.c:129: ft_isprint(-1): got -1, expected exactly 0", "ms": 0}
+{"event": "test", "name": "strlen/basic", "status": "FAIL", "detail": "strlen.c:7: ft_strlen(\"Hello\"): got 0, expected 5", "ms": 0}
+{"event": "test", "name": "strlen/empty", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strlen/single_char", "status": "FAIL", "detail": "strlen.c:17: ft_strlen(\"a\"): got 0, expected 1", "ms": 0}
+{"event": "test", "name": "strlen/long_string", "status": "FAIL", "detail": "strlen.c:24: ft_strlen(s): got 0, expected 56", "ms": 0}
+{"event": "test", "name": "strlen/with_numbers", "status": "FAIL", "detail": "strlen.c:29: ft_strlen(\"abc123def456\"): got 0, expected 12", "ms": 0}
+{"event": "test", "name": "strlen/special_chars", "status": "FAIL", "detail": "strlen.c:36: ft_strlen(s): got 0, expected 26", "ms": 0}
+{"event": "test", "name": "strlen/spaces", "status": "FAIL", "detail": "strlen.c:41: ft_strlen(\"   hello   world   \"): got 0, expected 19", "ms": 0}
+{"event": "test", "name": "strlen/high_bytes", "status": "FAIL", "detail": "strlen.c:46: ft_strlen(\"\\x80\\xff\\xc3\\xa9\"): got 0, expected 4", "ms": 0}
+{"event": "test", "name": "strlen/stops_at_first_nul", "status": "FAIL", "detail": "strlen.c:51: ft_strlen(\"abc\\0def\"): got 0, expected 3", "ms": 0}
+{"event": "test", "name": "strlen/reads_nothing_after_the_terminator", "status": "FAIL", "detail": "strlen.c:57: ft_strlen(lft_guard_str(\"abc\")): got 0, expected 3", "ms": 0}
+{"event": "test", "name": "strlen/every_length_up_to_64", "status": "FAIL", "detail": "strlen.c:72: ft_strlen(s): got 0, expected 1", "ms": 0}
+{"event": "test", "name": "strlen/one_million_chars", "status": "FAIL", "detail": "strlen.c:85: ft_strlen(s): got 0, expected 1000000", "ms": 0}
+{"event": "test", "name": "memset/basic", "status": "FAIL", "detail": "memset_bzero.c:12: buf: byte <n> of 10: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memset/zero", "status": "FAIL", "detail": "memset_bzero.c:21: buf: byte <n> of 5: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memset/partial", "status": "FAIL", "detail": "memset_bzero.c:29: buf: byte <n> of 10: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memset/size_zero", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memset/size_zero_touches_nothing", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memset/return_value", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memset/large", "status": "FAIL", "detail": "memset_bzero.c:61: buf: byte <n> of 1000: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memset/negative_char", "status": "FAIL", "detail": "memset_bzero.c:71: buf[i]: got 0, expected 255", "ms": 0}
+{"event": "test", "name": "memset/value_is_converted_to_unsigned_char", "status": "FAIL", "detail": "memset_bzero.c:79: buf: byte <n> of 4: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memset/stays_inside_the_range", "status": "FAIL", "detail": "memset_bzero.c:101: end[i]: got -91, expected 120", "ms": 0}
+{"event": "test", "name": "memset/int_array", "status": "FAIL", "detail": "memset_bzero.c:116: values[i]: got 1, expected 0", "ms": 0}
+{"event": "test", "name": "bzero/basic", "status": "FAIL", "detail": "memset_bzero.c:125: buf: byte <n> of 10: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "bzero/partial", "status": "FAIL", "detail": "memset_bzero.c:134: buf: byte <n> of 10: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "bzero/size_zero", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "bzero/size_zero_touches_nothing", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "bzero/single_byte", "status": "FAIL", "detail": "memset_bzero.c:155: buf[0]: got 116, expected 0", "ms": 0}
+{"event": "test", "name": "bzero/large", "status": "FAIL", "detail": "memset_bzero.c:167: buf[i]: got 65, expected 0", "ms": 0}
+{"event": "test", "name": "bzero/struct", "status": "FAIL", "detail": "memset_bzero.c:178: &s: byte <n> of 16: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "bzero/stays_inside_the_range", "status": "FAIL", "detail": "memset_bzero.c:196: end[i]: got -91, expected 0", "ms": 0}
+{"event": "test", "name": "memcpy/basic", "status": "FAIL", "detail": "memcpy_memmove.c:10: dest: got \"\", expected \"Hello World\"", "ms": 0}
+{"event": "test", "name": "memcpy/partial", "status": "FAIL", "detail": "memcpy_memmove.c:22: dest: byte <n> of 20: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memcpy/zero_size", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memcpy/zero_size_reads_and_writes_nothing", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memcpy/return_value", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memcpy/binary_data", "status": "FAIL", "detail": "memcpy_memmove.c:54: dest: byte <n> of 7: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memcpy/does_not_stop_at_nul", "status": "FAIL", "detail": "memcpy_memmove.c:63: dest: byte <n> of 8: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memcpy/large", "status": "FAIL", "detail": "memcpy_memmove.c:75: dest: byte <n> of 1000: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memcpy/struct", "status": "FAIL", "detail": "memcpy_memmove.c:88: &dest: byte <n> of 16: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memcpy/alignment", "status": "FAIL", "detail": "memcpy_memmove.c:106: dest: byte <n> of 100: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memcpy/reads_and_writes_exactly_n_bytes", "status": "FAIL", "detail": "memcpy_memmove.c:123: dest: byte <n> of 1: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memcpy/fuzz_against_libc", "status": "FAIL", "detail": "memcpy_memmove.c:149: dest: byte <n> of 256: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memmove/basic", "status": "FAIL", "detail": "memcpy_memmove.c:158: dest: got \"\", expected \"Hello World\"", "ms": 0}
+{"event": "test", "name": "memmove/return_value", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memmove/overlap_forward", "status": "FAIL", "detail": "memcpy_memmove.c:174: buf: got \"abcdefghijklmnop\", expected \"ababcdefghijmnop\"", "ms": 0}
+{"event": "test", "name": "memmove/overlap_backward", "status": "FAIL", "detail": "memcpy_memmove.c:182: buf: got \"abcdefghijklmnop\", expected \"cdefghijklklmnop\"", "ms": 0}
+{"event": "test", "name": "memmove/no_overlap", "status": "FAIL", "detail": "memcpy_memmove.c:194: dest: byte <n> of 20: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memmove/zero_size", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memmove/zero_size_reads_and_writes_nothing", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memmove/same_pointer", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memmove/binary_overlap", "status": "FAIL", "detail": "memcpy_memmove.c:227: buf: byte <n> of 10: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memmove/does_not_stop_at_nul", "status": "FAIL", "detail": "memcpy_memmove.c:236: buf: byte <n> of 8: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memmove/large_overlap", "status": "FAIL", "detail": "memcpy_memmove.c:250: buf: byte <n> of 1000: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memmove/single_byte_overlap", "status": "FAIL", "detail": "memcpy_memmove.c:261: buf: got \"abcdefgh\", expected \"aacdefgh\"", "ms": 0}
+{"event": "test", "name": "memmove/every_shift_and_length", "status": "FAIL", "detail": "memcpy_memmove.c:284: len=1, offset=-24: result not the one of memmove", "ms": 0}
+{"event": "test", "name": "memmove/reads_and_writes_exactly_n_bytes", "status": "FAIL", "detail": "memcpy_memmove.c:303: dest: byte <n> of 1: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "memmove/stays_inside_the_range_when_overlapping", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strlcpy/basic", "status": "FAIL", "detail": "strlcpy_strlcat.c:82: ft_strlcpy(dest, \"Hello World\", 20): got 20, expected 11", "ms": 0}
+{"event": "test", "name": "strlcpy/truncate", "status": "FAIL", "detail": "strlcpy_strlcat.c:90: ft_strlcpy(dest, \"Hello World\", 6): got 6, expected 11", "ms": 0}
+{"event": "test", "name": "strlcpy/size_zero", "status": "FAIL", "detail": "strlcpy_strlcat.c:98: ft_strlcpy(dest, \"Hello\", 0): got 0, expected 5", "ms": 0}
+{"event": "test", "name": "strlcpy/size_zero_touches_nothing", "status": "FAIL", "detail": "strlcpy_strlcat.c:104: ft_strlcpy(lft_guard_buf(0), \"Hello\", 0): got 0, expected 5", "ms": 0}
+{"event": "test", "name": "strlcpy/size_one", "status": "FAIL", "detail": "strlcpy_strlcat.c:112: ft_strlcpy(dest, \"Hello\", 1): got 1, expected 5", "ms": 0}
+{"event": "test", "name": "strlcpy/empty_src", "status": "FAIL", "detail": "strlcpy_strlcat.c:121: ft_strlcpy(dest, \"\", 10): got 10, expected 0", "ms": 0}
+{"event": "test", "name": "strlcpy/exact_size", "status": "FAIL", "detail": "strlcpy_strlcat.c:130: ft_strlcpy(dest, \"test\", 5): got 5, expected 4", "ms": 0}
+{"event": "test", "name": "strlcpy/one_byte_too_small", "status": "OOB", "detail": "read 1 byte(s) past the end of a buffer of 4 byte(s)", "ms": 0}
+{"event": "test", "name": "strlcpy/long_string", "status": "FAIL", "detail": "strlcpy_strlcat.c:147: ft_strlcpy(dest, src, 20): got 20, expected 51", "ms": 0}
+{"event": "test", "name": "strlcpy/special_chars", "status": "FAIL", "detail": "strlcpy_strlcat.c:156: ft_strlcpy(dest, \"Hello\tWorld\n!\", 20): got 20, expected 13", "ms": 0}
+{"event": "test", "name": "strlcpy/does_not_pad_with_zeros", "status": "FAIL", "detail": "strlcpy_strlcat.c:166: dest: byte <n> of 10: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "strlcpy/huge_size_stops_at_terminator", "status": "FAIL", "detail": "strlcpy_strlcat.c:173: ft_strlcpy(dest, \"hello\", SIZE_MAX): got -1, expected 5", "ms": 0}
+{"event": "test", "name": "strlcpy/returns_full_length_of_long_source", "status": "FAIL", "detail": "strlcpy_strlcat.c:183: ft_strlcpy(dest, src, sizeof(dest)): got 3, expected 4999", "ms": 0}
+{"event": "test", "name": "strlcpy/every_source_and_size", "status": "FAIL", "detail": "strlcpy_strlcat.c:22: strlcpy(\"\", size=1): returned 1, expected 0", "ms": 0}
+{"event": "test", "name": "strlcat/basic", "status": "FAIL", "detail": "strlcpy_strlcat.c:206: ft_strlcat(dest, \"World\", 20): got 20, expected 11", "ms": 0}
+{"event": "test", "name": "strlcat/truncate", "status": "FAIL", "detail": "strlcpy_strlcat.c:214: ft_strlcat(dest, \"World!\", 10): got 10, expected 12", "ms": 0}
+{"event": "test", "name": "strlcat/size_zero", "status": "FAIL", "detail": "strlcpy_strlcat.c:222: ft_strlcat(dest, \" World\", 0): got 0, expected 6", "ms": 0}
+{"event": "test", "name": "strlcat/size_zero_reads_nothing_from_dst", "status": "FAIL", "detail": "strlcpy_strlcat.c:228: ft_strlcat(lft_guard_buf(0), \"abc\", 0): got 0, expected 3", "ms": 0}
+{"event": "test", "name": "strlcat/empty_src", "status": "FAIL", "detail": "strlcpy_strlcat.c:235: ft_strlcat(dest, \"\", 20): got 20, expected 5", "ms": 0}
+{"event": "test", "name": "strlcat/empty_dest", "status": "FAIL", "detail": "strlcpy_strlcat.c:243: ft_strlcat(dest, \"Hello\", 20): got 20, expected 5", "ms": 0}
+{"event": "test", "name": "strlcat/size_equal_dest", "status": "FAIL", "detail": "strlcpy_strlcat.c:251: ft_strlcat(dest, \" World\", 5): got 5, expected 11", "ms": 0}
+{"event": "test", "name": "strlcat/size_less_than_dest", "status": "FAIL", "detail": "strlcpy_strlcat.c:259: ft_strlcat(dest, \" World\", 3): got 3, expected 9", "ms": 0}
+{"event": "test", "name": "strlcat/multiple_concat", "status": "FAIL", "detail": "strlcpy_strlcat.c:268: dest: got \"Hello\", expected \"Hello \"", "ms": 0}
+{"event": "test", "name": "strlcat/dst_not_terminated_within_size", "status": "FAIL", "detail": "strlcpy_strlcat.c:280: ft_strlcat(dest, \"abc\", 5): got 5, expected 8", "ms": 0}
+{"event": "test", "name": "strlcat/exactly_one_free_byte", "status": "FAIL", "detail": "strlcpy_strlcat.c:289: ft_strlcat(dest, \"abc\", 6): got 6, expected 8", "ms": 0}
+{"event": "test", "name": "strlcat/fills_the_buffer_exactly", "status": "FAIL", "detail": "strlcpy_strlcat.c:298: ft_strlcat(dest, \"abc\", 9): got 9, expected 8", "ms": 0}
+{"event": "test", "name": "strlcat/does_not_pad_with_zeros", "status": "FAIL", "detail": "strlcpy_strlcat.c:309: dest: byte <n> of 10: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "strlcat/huge_size_stops_at_terminator", "status": "FAIL", "detail": "strlcpy_strlcat.c:317: ft_strlcat(dest, \"llo\", SIZE_MAX): got -1, expected 5", "ms": 0}
+{"event": "test", "name": "strlcat/every_combination", "status": "FAIL", "detail": "strlcpy_strlcat.c:68: strlcat(\"\", \"\", size=1): returned 1, expected 0", "ms": 0}
+{"event": "test", "name": "toupper/basic", "status": "FAIL", "detail": "caseconv.c:16: ft_toupper('a'): got 97, expected 65", "ms": 0}
+{"event": "test", "name": "toupper/non_alpha", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "toupper/boundaries", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "toupper/numbers_and_special", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "toupper/all_letters", "status": "FAIL", "detail": "caseconv.c:53: ft_toupper(c): got 97, expected 65", "ms": 0}
+{"event": "test", "name": "toupper/limits", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "toupper/every_value", "status": "FAIL", "detail": "caseconv.c:74: ft_toupper(97): got 97, expected 65", "ms": 0}
+{"event": "test", "name": "tolower/basic", "status": "FAIL", "detail": "caseconv.c:79: ft_tolower('A'): got 65, expected 97", "ms": 0}
+{"event": "test", "name": "tolower/non_alpha", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "tolower/boundaries", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "tolower/numbers_and_special", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "tolower/all_letters", "status": "FAIL", "detail": "caseconv.c:116: ft_tolower(c): got 65, expected 97", "ms": 0}
+{"event": "test", "name": "tolower/limits", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "tolower/every_value", "status": "FAIL", "detail": "caseconv.c:137: ft_tolower(65): got 65, expected 97", "ms": 0}
+{"event": "test", "name": "strchr/basic", "status": "FAIL", "detail": "search.c:9: ft_strchr(s, 'W'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/first_char", "status": "FAIL", "detail": "search.c:16: ft_strchr(s, 'H'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/last_char", "status": "FAIL", "detail": "search.c:23: ft_strchr(s, 'o'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/null_terminator", "status": "FAIL", "detail": "search.c:30: ft_strchr(s, '\\0'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/not_found", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strchr/empty_string", "status": "FAIL", "detail": "search.c:43: ft_strchr(s, '\\0'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/multiple_occurrences", "status": "FAIL", "detail": "search.c:50: ft_strchr(s, 'l'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/special_chars", "status": "FAIL", "detail": "search.c:57: ft_strchr(s, '\t'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/unsigned_char_comparison", "status": "FAIL", "detail": "search.c:65: ft_strchr(s, 200): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/value_is_converted_to_char", "status": "FAIL", "detail": "search.c:73: ft_strchr(s, 't' + 256): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/stops_at_terminator", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strchr/reads_nothing_after_the_terminator", "status": "FAIL", "detail": "search.c:91: ft_strchr(s, 'c'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strchr/fuzz_against_libc", "status": "FAIL", "detail": "search.c:116: ft_strchr(\"\\x80\\x80a\\xffbb\\x80\\x80\\xffaa\\x80\\x80\\x80b\\x80bba\\x80b\\x80\\xffaabab\\x80\", -128) not the same as strchr", "ms": 0}
+{"event": "test", "name": "strrchr/basic", "status": "FAIL", "detail": "search.c:125: ft_strrchr(s, 'o'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/first_char", "status": "FAIL", "detail": "search.c:132: ft_strrchr(s, 'H'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/last_char", "status": "FAIL", "detail": "search.c:139: ft_strrchr(s, 'o'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/null_terminator", "status": "FAIL", "detail": "search.c:146: ft_strrchr(s, '\\0'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/not_found", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strrchr/empty_string", "status": "FAIL", "detail": "search.c:159: ft_strrchr(s, '\\0'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/multiple_occurrences", "status": "FAIL", "detail": "search.c:166: ft_strrchr(s, 'l'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/same_as_strchr", "status": "FAIL", "detail": "search.c:173: ft_strrchr(s, 'W'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/repeated_char", "status": "FAIL", "detail": "search.c:181: ft_strrchr(s, 'a'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/unsigned_char_comparison", "status": "FAIL", "detail": "search.c:188: ft_strrchr(s, 200): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/value_is_converted_to_char", "status": "FAIL", "detail": "search.c:196: ft_strrchr(s, 't' + 256): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/stops_at_terminator", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strrchr/reads_nothing_after_the_terminator", "status": "FAIL", "detail": "search.c:212: ft_strrchr(s, 'a'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/reads_nothing_before_the_start", "status": "FAIL", "detail": "search.c:221: ft_strrchr(s, 'a'): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strrchr/fuzz_against_libc", "status": "FAIL", "detail": "search.c:247: ft_strrchr(\"\\xff\\x80a\\xffa\\xffa\\x80\\xffa\\xff\\x80\\x80\\x80\\xffaba\\xffbaaa\\xff\\xff\\xffbbb\", 98) not the same as strrchr", "ms": 0}
+{"event": "test", "name": "strncmp/basic_equal", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strncmp/basic_different", "status": "FAIL", "detail": "compare.c:12: ft_strncmp(\"Hello\", \"World\", 5): got 0, expected sign negative", "ms": 0}
+{"event": "test", "name": "strncmp/partial_compare", "status": "FAIL", "detail": "compare.c:20: ft_strncmp(\"Hello World\", \"Hello Universe\", 7): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "strncmp/zero_length", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strncmp/zero_length_reads_nothing", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strncmp/empty_strings", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strncmp/one_empty", "status": "FAIL", "detail": "compare.c:40: ft_strncmp(\"Hello\", \"\", 3): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "strncmp/different_lengths", "status": "FAIL", "detail": "compare.c:47: ft_strncmp(\"Hello\", \"Hello World\", 10): got 0, expected sign negative", "ms": 0}
+{"event": "test", "name": "strncmp/case_sensitive", "status": "FAIL", "detail": "compare.c:53: ft_strncmp(\"Hello\", \"hello\", 5): got 0, expected sign negative", "ms": 0}
+{"event": "test", "name": "strncmp/unsigned_char", "status": "FAIL", "detail": "compare.c:58: ft_strncmp(\"\\xff\", \"\\x01\", 1): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "strncmp/stops_after_terminator", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strncmp/difference_at_the_last_allowed_char", "status": "FAIL", "detail": "compare.c:73: ft_strncmp(\"abcd\", \"abce\", 4): got 0, expected sign negative", "ms": 0}
+{"event": "test", "name": "strncmp/reads_nothing_after_the_terminator", "status": "FAIL", "detail": "compare.c:84: ft_strncmp(a, lft_guard_str(\"ab\"), 100): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "strncmp/reads_exactly_n_chars", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strncmp/fuzz_against_libc", "status": "FAIL", "detail": "compare.c:121: ft_strncmp(a, b, n): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "memchr/basic_found", "status": "FAIL", "detail": "search.c:256: ft_memchr(s, 'W', 11): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/not_found", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memchr/zero_byte", "status": "FAIL", "detail": "search.c:268: ft_memchr(s, '\\0', 6): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/binary_data", "status": "FAIL", "detail": "search.c:275: ft_memchr(s, 255, 7): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/first_byte", "status": "FAIL", "detail": "search.c:284: ft_memchr(s, 'H', 11): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/last_byte", "status": "FAIL", "detail": "search.c:291: ft_memchr(s, 'd', 11): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/partial_search", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memchr/match_just_outside_the_range", "status": "FAIL", "detail": "search.c:304: ft_memchr(s, 'c', 3): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/zero_length", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memchr/zero_length_reads_nothing", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memchr/negative_char", "status": "FAIL", "detail": "search.c:321: ft_memchr(s, -1, 4): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/value_is_converted_to_unsigned_char", "status": "FAIL", "detail": "search.c:329: ft_memchr(s, 'b' + 256, 3): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/struct_data", "status": "FAIL", "detail": "search.c:341: ft_memchr(&s, 'X', sizeof(s)): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/continues_after_nul", "status": "FAIL", "detail": "search.c:348: ft_memchr(s, 'c', 5): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/reads_exactly_n_bytes", "status": "FAIL", "detail": "search.c:356: ft_memchr(s, 'f', 6): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/stops_reading_at_the_match", "status": "FAIL", "detail": "search.c:363: ft_memchr(s, 'c', 100): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "memchr/fuzz_against_libc", "status": "FAIL", "detail": "search.c:384: ft_memchr(\"a\\x00\\x00a\\xff\\xffb\\x80\\x00\\x00a\\x00a\\x00\\x00\\x80aa\\xff\\xff\\x00\\x00\\x80\\xff\\x00b\\x80\\x80\\x80\\xffb\\x80\\x80abb\\xff\\x00bab\", 97, 41) not the same as memchr", "ms": 0}
+{"event": "test", "name": "memcmp/basic_equal", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memcmp/basic_different", "status": "FAIL", "detail": "compare.c:134: ft_memcmp(\"Hello\", \"World\", 5): got 0, expected sign negative", "ms": 0}
+{"event": "test", "name": "memcmp/partial_equal", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memcmp/zero_length", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memcmp/zero_length_reads_nothing", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memcmp/binary_data", "status": "FAIL", "detail": "compare.c:158: ft_memcmp(a, b, 5): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "memcmp/with_null_bytes", "status": "FAIL", "detail": "compare.c:165: ft_memcmp(\"Hello\\0World\", \"Hello\\0Universe\", 12): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "memcmp/negative_bytes", "status": "FAIL", "detail": "compare.c:173: ft_memcmp(a, b, 2): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "memcmp/struct_data", "status": "FAIL", "detail": "compare.c:188: ft_memcmp(&a, &b, sizeof(a)): got 0, expected sign negative", "ms": 0}
+{"event": "test", "name": "memcmp/large_data", "status": "FAIL", "detail": "compare.c:200: ft_memcmp(a, b, 1000): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "memcmp/null_bytes_beyond_string", "status": "FAIL", "detail": "compare.c:209: ft_memcmp(a, b, 10): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "memcmp/signed_char_edge", "status": "FAIL", "detail": "compare.c:217: ft_memcmp(a, b, 5): got 0, expected sign negative", "ms": 0}
+{"event": "test", "name": "memcmp/continues_after_null", "status": "FAIL", "detail": "compare.c:227: ft_memcmp(a, b, 7): got 0, expected sign negative", "ms": 0}
+{"event": "test", "name": "memcmp/first_difference_decides", "status": "FAIL", "detail": "compare.c:235: ft_memcmp(a, b, 2): got 0, expected sign negative", "ms": 0}
+{"event": "test", "name": "memcmp/reads_exactly_n_bytes", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "memcmp/fuzz_against_libc", "status": "FAIL", "detail": "compare.c:262: ft_memcmp(a, b, n): got 0, expected sign positive", "ms": 0}
+{"event": "test", "name": "strnstr/basic_found", "status": "FAIL", "detail": "strnstr.c:9: ft_strnstr(h, \"World\", strlen(h)): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/basic_not_found", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strnstr/empty_needle", "status": "FAIL", "detail": "strnstr.c:21: ft_strnstr(h, \"\", strlen(h)): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/needle_longer_than_len", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strnstr/exact_match", "status": "FAIL", "detail": "strnstr.c:33: ft_strnstr(h, \"Hello\", 5): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/partial_len", "status": "FAIL", "detail": "strnstr.c:41: ft_strnstr(h, \"World\", 11): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/at_beginning", "status": "FAIL", "detail": "strnstr.c:48: ft_strnstr(h, \"Hello\", 10): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/at_end", "status": "FAIL", "detail": "strnstr.c:55: ft_strnstr(h, \"World\", 10): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/single_char", "status": "FAIL", "detail": "strnstr.c:62: ft_strnstr(h, \"W\", 11): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/multiple_occurrences", "status": "FAIL", "detail": "strnstr.c:69: ft_strnstr(h, \"Hello\", 17): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/zero_len", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strnstr/empty_needle_empty_haystack", "status": "FAIL", "detail": "strnstr.c:81: ft_strnstr(h, \"\", 0): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/empty_haystack_with_needle", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strnstr/haystack_empty_needle", "status": "FAIL", "detail": "strnstr.c:97: ft_strnstr(h, \"\", 0): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/partial_match_boundary", "status": "FAIL", "detail": "strnstr.c:107: ft_strnstr(h, \"abc\", 3): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/needle_longer_than_haystack", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strnstr/overlapping_pattern", "status": "FAIL", "detail": "strnstr.c:125: ft_strnstr(h, \"xx\", 4): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/signed_chars", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strnstr/high_bytes", "status": "FAIL", "detail": "strnstr.c:139: ft_strnstr(h, \"\\xfd\\xfe\", 6): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/restart_after_a_partial_match", "status": "FAIL", "detail": "strnstr.c:148: ft_strnstr(a, \"aab\", 4): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/needle_tail_past_len", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strnstr/nothing_found_after_a_nul", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strnstr/huge_len_stops_at_terminator", "status": "FAIL", "detail": "strnstr.c:168: ft_strnstr(h, \"def\", SIZE_MAX): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/reads_at_most_len_chars", "status": "FAIL", "detail": "strnstr.c:180: ft_strnstr(h, \"ef\", 6): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/reads_nothing_past_the_needle", "status": "FAIL", "detail": "strnstr.c:188: ft_strnstr(h, n, 5): got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "strnstr/fuzz_against_the_man_definition", "status": "FAIL", "detail": "strnstr.c:233: ft_strnstr(\"ababaabbbabaa\", \"\", 6): wrong result", "ms": 0}
+{"event": "test", "name": "atoi/basic_positive", "status": "FAIL", "detail": "atoi.c:8: ft_atoi(\"123\"): got 0, expected 123", "ms": 0}
+{"event": "test", "name": "atoi/basic_negative", "status": "FAIL", "detail": "atoi.c:13: ft_atoi(\"-123\"): got 0, expected -123", "ms": 0}
+{"event": "test", "name": "atoi/with_plus", "status": "FAIL", "detail": "atoi.c:18: ft_atoi(\"+42\"): got 0, expected 42", "ms": 0}
+{"event": "test", "name": "atoi/zero", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/leading_whitespace", "status": "FAIL", "detail": "atoi.c:30: ft_atoi(\"   \t\n  42\"): got 0, expected 42", "ms": 0}
+{"event": "test", "name": "atoi/trailing_chars", "status": "FAIL", "detail": "atoi.c:35: ft_atoi(\"123abc\"): got 0, expected 123", "ms": 0}
+{"event": "test", "name": "atoi/no_digits", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/empty_string", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/only_whitespace", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/multiple_signs", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/large_number", "status": "FAIL", "detail": "atoi.c:60: ft_atoi(\"2147483647\"): got 0, expected 2147483647", "ms": 0}
+{"event": "test", "name": "atoi/negative_large", "status": "FAIL", "detail": "atoi.c:65: ft_atoi(\"-2147483648\"): got 0, expected -2147483648", "ms": 0}
+{"event": "test", "name": "atoi/double_signs", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/minus_plus", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/plus_plus", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/space_between_sign", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/plus_space", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/plus_newline", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/all_whitespace", "status": "FAIL", "detail": "atoi.c:100: ft_atoi(\" \t\\v\n\\r\\f123\"): got 0, expected 123", "ms": 0}
+{"event": "test", "name": "atoi/each_whitespace_alone", "status": "FAIL", "detail": "atoi.c:105: ft_atoi(\" 7\"): got 0, expected 7", "ms": 0}
+{"event": "test", "name": "atoi/other_control_chars_are_not_whitespace", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/high_bytes_are_not_digits_nor_whitespace", "status": "FAIL", "detail": "atoi.c:125: ft_atoi(\"7\\xb0\"): got 0, expected 7", "ms": 0}
+{"event": "test", "name": "atoi/leading_zeros", "status": "FAIL", "detail": "atoi.c:130: ft_atoi(\"+0000000000000000000000000000000000000000000000000000123\"): got 0, expected 123", "ms": 0}
+{"event": "test", "name": "atoi/slash_separator", "status": "FAIL", "detail": "atoi.c:136: ft_atoi(\"12/3\"): got 0, expected 12", "ms": 0}
+{"event": "test", "name": "atoi/semicolon_separator", "status": "FAIL", "detail": "atoi.c:141: ft_atoi(\"12;3\"): got 0, expected 12", "ms": 0}
+{"event": "test", "name": "atoi/sign_alone", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "atoi/sign_after_digits", "status": "FAIL", "detail": "atoi.c:153: ft_atoi(\"12-3\"): got 0, expected 12", "ms": 0}
+{"event": "test", "name": "atoi/whitespace_after_digits", "status": "FAIL", "detail": "atoi.c:159: ft_atoi(\"12 3\"): got 0, expected 12", "ms": 0}
+{"event": "test", "name": "atoi/whitespace_then_sign", "status": "FAIL", "detail": "atoi.c:164: ft_atoi(\" \t-42\"): got 0, expected -42", "ms": 0}
+{"event": "test", "name": "atoi/not_decimal_notations", "status": "FAIL", "detail": "atoi.c:170: ft_atoi(\"12.5\"): got 0, expected 12", "ms": 0}
+{"event": "test", "name": "atoi/reads_nothing_after_the_terminator", "status": "FAIL", "detail": "atoi.c:177: ft_atoi(lft_guard_str(\"42\")): got 0, expected 42", "ms": 0}
+{"event": "test", "name": "atoi/every_power_of_ten", "status": "FAIL", "detail": "atoi.c:193: ft_atoi(buf): got 0, expected 1", "ms": 0}
+{"event": "test", "name": "atoi/fuzz_on_valid_integers", "status": "FAIL", "detail": "atoi.c:211: ft_atoi(buf): got 0, expected 1485802513", "ms": 0}
+{"event": "test", "name": "atoi/fuzz_against_libc_on_arbitrary_text", "status": "FAIL", "detail": "atoi.c:233: ft_atoi(\"\\x0b1\\x0b\"): got 0, atoi gives 1", "ms": 0}
+{"event": "test", "name": "calloc/basic", "status": "FAIL", "detail": "calloc_strdup.c:13: p[i]: got -1515870811, expected 0", "ms": 0}
+{"event": "test", "name": "calloc/single_element", "status": "FAIL", "detail": "calloc_strdup.c:22: *p: got -1515870811, expected 0", "ms": 0}
+{"event": "test", "name": "calloc/char_array", "status": "FAIL", "detail": "calloc_strdup.c:33: p[i]: got -91, expected 0", "ms": 0}
+{"event": "test", "name": "calloc/large_allocation", "status": "FAIL", "detail": "calloc_strdup.c:44: p[i]: got -1515870811, expected 0", "ms": 0}
+{"event": "test", "name": "calloc/struct_allocation", "status": "FAIL", "detail": "calloc_strdup.c:57: p[i].x: got -1515870811, expected 0", "ms": 0}
+{"event": "test", "name": "calloc/write_and_read", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "calloc/every_byte_is_zero_for_every_size", "status": "FAIL", "detail": "calloc_strdup.c:88: p[i]: got 165, expected 0", "ms": 0}
+{"event": "test", "name": "calloc/zero_count", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "calloc/zero_size", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "calloc/both_zero", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "calloc/zero_returns_a_unique_pointer", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "calloc/zero_with_a_huge_other_argument", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "calloc/overflow_returns_null", "status": "FAIL", "detail": "calloc_strdup.c:147: ft_calloc(SIZE_MAX, SIZE_MAX): got 0x<address>, expected NULL", "ms": 0}
+{"event": "test", "name": "calloc/overflow_wrapping_to_a_small_size_returns_null", "status": "FAIL", "detail": "calloc_strdup.c:154: ft_calloc(SIZE_MAX / 2 + 1, 2): got 0x<address>, expected NULL", "ms": 0}
+{"event": "test", "name": "calloc/malloc_failure_returns_null", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "calloc/independent_blocks", "status": "FAIL", "detail": "calloc_strdup.c:179: b[0]: got -91, expected 0", "ms": 0}
+{"event": "test", "name": "strdup/basic", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/empty_string", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/single_char", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/long_string", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/special_chars", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/independent_copy", "status": "FAIL", "detail": "calloc_strdup.c:234: r[0]: got -91, expected 72", "ms": 0}
+{"event": "test", "name": "strdup/null_terminator", "status": "OOB", "detail": "read 5 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/numbers_and_symbols", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/high_bytes", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/stops_at_first_nul", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/reads_nothing_after_the_terminator", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strdup/malloc_failure_returns_null", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/basic", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/full_string", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/start_beyond_string", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/len_beyond_string", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/zero_length", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/empty_source", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/single_char", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/middle_section", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/at_end", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/empty_string_zero_len", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/empty_string_with_len", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/start_beyond_empty", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/max_len", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/large_start_max_len", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/exact_boundaries", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/result_is_a_new_block", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "substr/empty_result_can_be_written_and_freed", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "substr/every_start_and_length", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/high_bytes", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "substr/malloc_failure_returns_null", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "substr/malloc_failure_when_start_is_beyond", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strjoin/basic", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/empty_first", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/empty_second", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/both_empty", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/long_strings", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/special_chars", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/single_chars", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/high_bytes", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/reads_nothing_after_the_terminators", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/inputs_are_read_only", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/result_is_a_new_block", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strjoin/same_string_twice", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/sixteen_kilobytes", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strjoin/malloc_failure_returns_null", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strtrim/basic", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/multiple_chars", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/no_trim_needed", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/all_trimmed", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/empty_string", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/empty_set", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/whitespace_chars", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/only_beginning", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/only_end", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/single_char", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/empty_both", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/empty_set_nochange", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/empty_string_with_set", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/prefix_only", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/suffix_only", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/complex_set", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/no_match_set", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/punctuation", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/inner_chars_are_kept", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/repeated_chars_in_set", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/set_order_does_not_matter", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/one_char_kept_on_each_side", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/single_char_all_trimmed", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/high_bytes", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/reads_nothing_after_the_inputs", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/reads_nothing_before_the_start", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strtrim/result_is_a_new_block", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strtrim/empty_result_can_be_written_and_freed", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strtrim/malloc_failure_returns_null", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strtrim/malloc_failure_when_everything_is_trimmed", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "split/basic", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/multiple_delimiters", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/leading_trailing_delim", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/empty_string", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/only_delimiters", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/single_word", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/no_delimiter_found", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/different_delimiter", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/single_char_words", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/complex_example", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/single_char", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/mixed_delimiters", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/consecutive_delimiters_start", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/consecutive_delimiters_end", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/special_chars", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/one_delimiter_alone", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/word_and_one_delimiter", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/nul_delimiter", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/high_byte_delimiter", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/delimiter_is_not_a_set", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/reads_nothing_after_the_terminator", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/input_is_not_modified", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/words_are_independent_blocks", "status": "FAIL", "detail": "split.c:167: lft_live_blocks(): got 1, expected 4", "ms": 0}
+{"event": "test", "name": "split/empty_result_is_one_block", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/every_delimiter_position", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/five_thousand_words", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/one_word_of_sixteen_kilobytes", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/malloc_failure_frees_everything", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/malloc_failure_on_many_words", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/malloc_failure_on_empty_result", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "split/fuzz_against_a_simple_model", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/positive", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/negative", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/zero", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/int_max", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/int_min", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/near_the_limits", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/single_digit_positive", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/single_digit_negative", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/large_positive", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/large_negative", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/powers_of_ten", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/every_digit_count", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/results_are_independent_blocks", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/fuzz_against_printf", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "itoa/malloc_failure_returns_null", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "itoa/malloc_failure_on_int_min", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "itoa/malloc_failure_on_zero", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strmapi/basic", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/with_index", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/toupper_func", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/empty_string", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/alternating_case", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/numbers_to_letters", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/single_char", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/preserve_non_alpha", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/f_gets_each_index_in_order", "status": "FAIL", "detail": "iter.c:123: g_calls: got 0, expected 4", "ms": 0}
+{"event": "test", "name": "strmapi/f_is_never_called_on_an_empty_string", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strmapi/result_keeps_its_length_when_f_returns_nul", "status": "FAIL", "detail": "iter.c:146: r: byte <n> of 4: got 0x<byte>, expected 0x<byte>", "ms": 0}
+{"event": "test", "name": "strmapi/input_is_read_only", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/result_is_a_new_block", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "strmapi/high_bytes", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "strmapi/malloc_failure_returns_null", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "striteri/basic", "status": "FAIL", "detail": "iter.c:236: s: got \"abc\", expected \"bcd\"", "ms": 0}
+{"event": "test", "name": "striteri/with_index", "status": "FAIL", "detail": "iter.c:244: s: got \"aaaa\", expected \"abcd\"", "ms": 0}
+{"event": "test", "name": "striteri/toupper_func", "status": "FAIL", "detail": "iter.c:252: s: got \"hello world\", expected \"HELLO WORLD\"", "ms": 0}
+{"event": "test", "name": "striteri/empty_string", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "striteri/alternating_case", "status": "FAIL", "detail": "iter.c:268: s: got \"hello world\", expected \"HeLlO WoRlD\"", "ms": 0}
+{"event": "test", "name": "striteri/set_to_index", "status": "FAIL", "detail": "iter.c:276: s: got \"abcdef\", expected \"012345\"", "ms": 0}
+{"event": "test", "name": "striteri/single_char", "status": "FAIL", "detail": "iter.c:284: s: got \"a\", expected \"b\"", "ms": 0}
+{"event": "test", "name": "striteri/preserve_non_alpha", "status": "FAIL", "detail": "iter.c:292: s: got \"a1b2c!\", expected \"b1c2d!\"", "ms": 0}
+{"event": "test", "name": "striteri/long_string", "status": "FAIL", "detail": "iter.c:300: s: got \"xxxxxxxxxx\", expected \"abcdefghij\"", "ms": 0}
+{"event": "test", "name": "striteri/f_gets_each_index_and_address_in_order", "status": "FAIL", "detail": "iter.c:309: g_calls: got 0, expected 4", "ms": 0}
+{"event": "test", "name": "striteri/f_is_never_called_on_an_empty_string", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "striteri/reads_nothing_after_the_terminator", "status": "FAIL", "detail": "iter.c:332: s: got \"abc\", expected \"bcd\"", "ms": 0}
+{"event": "test", "name": "striteri/allocates_nothing", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putchar_fd/basic", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putchar_fd/nul_byte", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putchar_fd/high_byte", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putchar_fd/every_byte", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putchar_fd/invalid_fd_does_not_crash", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putstr_fd/basic", "status": "FAIL", "detail": "put_fd.c:68: lft_n: got 0, expected 11", "ms": 0}
+{"event": "test", "name": "putstr_fd/empty", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putstr_fd/no_trailing_newline", "status": "FAIL", "detail": "put_fd.c:85: lft_n: got 0, expected 2", "ms": 0}
+{"event": "test", "name": "putstr_fd/keeps_inner_newlines", "status": "FAIL", "detail": "put_fd.c:93: lft_n: got 0, expected 4", "ms": 0}
+{"event": "test", "name": "putstr_fd/high_bytes", "status": "FAIL", "detail": "put_fd.c:101: lft_n: got 0, expected 3", "ms": 0}
+{"event": "test", "name": "putstr_fd/reads_nothing_after_the_terminator", "status": "FAIL", "detail": "put_fd.c:110: lft_n: got 0, expected 3", "ms": 0}
+{"event": "test", "name": "putstr_fd/invalid_fd_does_not_crash", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putstr_fd/twenty_thousand_chars", "status": "FAIL", "detail": "put_fd.c:126: lft_capture_end(fd, out, sizeof(out)): got 0, expected 20000", "ms": 0}
+{"event": "test", "name": "putstr_fd/writes_to_stdout_when_asked", "status": "FAIL", "detail": "put_fd.c:139: lft_n: got 0, expected 6", "ms": 0}
+{"event": "test", "name": "putstr_fd/sequence_of_all_put_functions", "status": "FAIL", "detail": "put_fd.c:150: lft_n: got 1, expected 12", "ms": 0}
+{"event": "test", "name": "putendl_fd/basic", "status": "FAIL", "detail": "put_fd.c:158: lft_n: got 0, expected 6", "ms": 0}
+{"event": "test", "name": "putendl_fd/empty", "status": "FAIL", "detail": "put_fd.c:166: lft_n: got 0, expected 1", "ms": 0}
+{"event": "test", "name": "putendl_fd/string_with_newline", "status": "FAIL", "detail": "put_fd.c:174: lft_n: got 0, expected 3", "ms": 0}
+{"event": "test", "name": "putendl_fd/twice", "status": "FAIL", "detail": "put_fd.c:183: lft_n: got 0, expected 4", "ms": 0}
+{"event": "test", "name": "putendl_fd/reads_nothing_after_the_terminator", "status": "FAIL", "detail": "put_fd.c:191: lft_n: got 0, expected 4", "ms": 0}
+{"event": "test", "name": "putendl_fd/invalid_fd_does_not_crash", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putnbr_fd/positive", "status": "FAIL", "detail": "put_fd.c:209: lft_n: got 0, expected 3", "ms": 0}
+{"event": "test", "name": "putnbr_fd/negative", "status": "FAIL", "detail": "put_fd.c:214: lft_n: got 0, expected 4", "ms": 0}
+{"event": "test", "name": "putnbr_fd/zero", "status": "FAIL", "detail": "put_fd.c:219: lft_n: got 0, expected 1", "ms": 0}
+{"event": "test", "name": "putnbr_fd/int_max", "status": "FAIL", "detail": "put_fd.c:224: lft_n: got 0, expected 10", "ms": 0}
+{"event": "test", "name": "putnbr_fd/int_min", "status": "FAIL", "detail": "put_fd.c:229: lft_n: got 0, expected 11", "ms": 0}
+{"event": "test", "name": "putnbr_fd/int_min_max_together", "status": "FAIL", "detail": "put_fd.c:239: lft_n: got 1, expected 22", "ms": 0}
+{"event": "test", "name": "putnbr_fd/digit_boundaries", "status": "FAIL", "detail": "put_fd.c:244: lft_n: got 0, expected 1", "ms": 0}
+{"event": "test", "name": "putnbr_fd/no_newline_between_calls", "status": "FAIL", "detail": "put_fd.c:260: lft_n: got 0, expected 2", "ms": 0}
+{"event": "test", "name": "putnbr_fd/invalid_fd_does_not_crash", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "putnbr_fd/fuzz_against_printf", "status": "FAIL", "detail": "put_fd.c:283: got: got \"\", expected \"-2115102298\"", "ms": 0}
+{"event": "test", "name": "lstnew/basic", "status": "FAIL", "detail": "list.c:90: n->content: pointer off by -6510615555431280935 byte(s)", "ms": 0}
+{"event": "test", "name": "lstnew/null", "status": "FAIL", "detail": "list.c:100: n->content: got 0xa5a5a5a5a5a5a5a5, expected NULL", "ms": 0}
+{"event": "test", "name": "lstnew/content_is_not_copied", "status": "CRASH", "detail": "SIGSEGV", "ms": 0}
+{"event": "test", "name": "lstnew/allocates_exactly_one_node", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstnew/nodes_are_independent", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstnew/malloc_failure_returns_null", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstadd_front/basic", "status": "FAIL", "detail": "list.c:159: lst: pointer off by 69632 byte(s)", "ms": 0}
+{"event": "test", "name": "lstadd_front/empty", "status": "FAIL", "detail": "list.c:171: lst: got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "lstadd_front/order_after_many_calls", "status": "CRASH", "detail": "SIGSEGV", "ms": 0}
+{"event": "test", "name": "lstadd_front/allocates_nothing", "status": "LEAK", "detail": "1 block(s) not freed, 16 byte(s)", "ms": 0}
+{"event": "test", "name": "lstsize/basic", "status": "FAIL", "detail": "list.c:210: ft_lstsize(lst): got 0, expected 3", "ms": 0}
+{"event": "test", "name": "lstsize/empty", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstsize/single", "status": "FAIL", "detail": "list.c:223: ft_lstsize(lst): got 0, expected 1", "ms": 0}
+{"event": "test", "name": "lstsize/ten_thousand_nodes", "status": "FAIL", "detail": "list.c:231: ft_lstsize(lst): got 0, expected 10000", "ms": 0}
+{"event": "test", "name": "lstsize/does_not_change_the_list", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstlast/basic", "status": "FAIL", "detail": "list.c:252: ft_lstlast(lst): pointer off by -81920 byte(s)", "ms": 0}
+{"event": "test", "name": "lstlast/single", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstlast/null", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstlast/does_not_change_the_list", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstadd_back/basic", "status": "FAIL", "detail": "list.c:289: lst->next: got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "lstadd_back/empty", "status": "FAIL", "detail": "list.c:300: lst: got NULL, expected a pointer", "ms": 0}
+{"event": "test", "name": "lstadd_back/order_after_many_calls", "status": "CRASH", "detail": "SIGSEGV", "ms": 0}
+{"event": "test", "name": "lstadd_back/keeps_the_nodes_after_new", "status": "FAIL", "detail": "list.c:330: ft_lstsize(lst): got 0, expected 4", "ms": 0}
+{"event": "test", "name": "lstadd_back/allocates_nothing", "status": "LEAK", "detail": "1 block(s) not freed, 16 byte(s)", "ms": 0}
+{"event": "test", "name": "lstdelone/basic", "status": "FAIL", "detail": "list.c:352: g_del_calls: got 0, expected 1", "ms": 0}
+{"event": "test", "name": "lstdelone/calls_del_once_on_the_content", "status": "FAIL", "detail": "list.c:361: g_del_calls: got 0, expected 1", "ms": 0}
+{"event": "test", "name": "lstdelone/does_not_free_the_next_node", "status": "FAIL", "detail": "list.c:373: g_del_calls: got 0, expected 1", "ms": 0}
+{"event": "test", "name": "lstdelone/frees_the_node_itself", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstclear/basic", "status": "FAIL", "detail": "list.c:394: lst: got 0x<address>, expected NULL", "ms": 0}
+{"event": "test", "name": "lstclear/calls_del_on_every_content", "status": "FAIL", "detail": "list.c:405: g_del_calls: got 0, expected 4", "ms": 0}
+{"event": "test", "name": "lstclear/frees_the_contents_through_del", "status": "FAIL", "detail": "list.c:421: lst: got 0x<address>, expected NULL", "ms": 0}
+{"event": "test", "name": "lstclear/empty_list", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstclear/single_node", "status": "FAIL", "detail": "list.c:439: lst: got 0x<address>, expected NULL", "ms": 0}
+{"event": "test", "name": "lstclear/from_the_middle_keeps_the_nodes_before", "status": "FAIL", "detail": "list.c:449: keep->next: got 0x<address>, expected NULL", "ms": 0}
+{"event": "test", "name": "lstclear/ten_thousand_nodes", "status": "FAIL", "detail": "list.c:460: lst: got 0x<address>, expected NULL", "ms": 0}
+{"event": "test", "name": "lstclear/complex_operations", "status": "FAIL", "detail": "list.c:727: ft_lstsize(lst): got 0, expected 5", "ms": 0}
+{"event": "test", "name": "lstiter/basic", "status": "FAIL", "detail": "list.c:471: g_f_calls: got 0, expected 3", "ms": 0}
+{"event": "test", "name": "lstiter/empty", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstiter/order_and_content", "status": "FAIL", "detail": "list.c:488: g_f_calls: got 0, expected 4", "ms": 0}
+{"event": "test", "name": "lstiter/f_can_change_the_content", "status": "FAIL", "detail": "list.c:500: values[0]: got 1, expected 2", "ms": 0}
+{"event": "test", "name": "lstiter/does_not_change_the_links", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstmap/basic", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "lstmap/empty", "status": "FAIL", "detail": "list.c:585: ft_lstmap(NULL, map_same_pointer, del_count): got 0x<address>, expected NULL", "ms": 0}
+{"event": "test", "name": "lstmap/single_node", "status": "OOB", "detail": "read 1 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "lstmap/new_list_uses_new_nodes", "status": "OOB", "detail": "read 8 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "lstmap/original_list_is_unchanged", "status": "PASS", "detail": "", "ms": 0}
+{"event": "test", "name": "lstmap/f_is_called_once_per_node_in_order", "status": "FAIL", "detail": "list.c:639: g_map_calls: got 0, expected 4", "ms": 0}
+{"event": "test", "name": "lstmap/del_is_not_called_on_success", "status": "OOB", "detail": "read 8 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "lstmap/malloc_failure_frees_everything_through_del", "status": "OOB", "detail": "read 8 byte(s) past the end of a malloc block of 1 byte(s)", "ms": 0}
+{"event": "test", "name": "lstmap/malloc_failure_leaves_the_original_list_intact", "status": "FAIL", "detail": "list.c:707: ft_lstsize(lst): got 0, expected 3", "ms": 0}
+{"event": "test", "name": "info/strlen_null", "status": "INFO", "detail": "returns 0", "ms": 0}
+{"event": "test", "name": "info/strchr_null", "status": "INFO", "detail": "returns NULL", "ms": 0}
+{"event": "test", "name": "info/strrchr_null", "status": "INFO", "detail": "returns NULL", "ms": 0}
+{"event": "test", "name": "info/strncmp_null", "status": "INFO", "detail": "returns 0", "ms": 0}
+{"event": "test", "name": "info/memcpy_null_dest", "status": "INFO", "detail": "returns NULL", "ms": 0}
+{"event": "test", "name": "info/memcpy_both_null", "status": "INFO", "detail": "returns NULL", "ms": 0}
+{"event": "test", "name": "info/memset_null", "status": "INFO", "detail": "returns NULL", "ms": 0}
+{"event": "test", "name": "info/memmove_null_dest", "status": "INFO", "detail": "returns NULL", "ms": 0}
+{"event": "test", "name": "info/memmove_both_null", "status": "INFO", "detail": "returns NULL", "ms": 0}
+{"event": "test", "name": "info/atoi_null", "status": "INFO", "detail": "returns 0", "ms": 0}
+{"event": "test", "name": "info/strdup_null", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/strnstr_null_haystack_len_zero", "status": "INFO", "detail": "returns NULL", "ms": 0}
+{"event": "test", "name": "info/strlcpy_null_dest_size_zero", "status": "INFO", "detail": "returns 0", "ms": 0}
+{"event": "test", "name": "info/strlcat_null_dest_size_zero", "status": "INFO", "detail": "returns 0", "ms": 0}
+{"event": "test", "name": "info/substr_null", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/strjoin_null_first", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/strjoin_null_second", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/strjoin_both_null", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/strtrim_null_string", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/strtrim_null_set", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/split_null", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/strmapi_null_string", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/strmapi_null_function", "status": "INFO", "detail": "returns a pointer", "ms": 0}
+{"event": "test", "name": "info/striteri_null_string", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/striteri_null_function", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/putstr_fd_null", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/putendl_fd_null", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/lstadd_front_null_list", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/lstadd_front_null_new", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/lstadd_back_null_list", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/lstadd_back_null_new", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/lstdelone_null_node", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/lstclear_null_pointer", "status": "INFO", "detail": "SIGSEGV", "ms": 0}
+{"event": "test", "name": "info/lstiter_null_function", "status": "INFO", "detail": "does not crash", "ms": 0}
+{"event": "test", "name": "info/atoi_overflow_positive", "status": "INFO", "detail": "returns 0", "ms": 0}
+{"event": "test", "name": "info/atoi_overflow_negative", "status": "INFO", "detail": "returns 0", "ms": 0}
+{"event": "test", "name": "info/atoi_just_over_int_max", "status": "INFO", "detail": "returns 0", "ms": 0}
+{"event": "test", "name": "info/substr_allocation_for_a_huge_len", "status": "INFO", "detail": "allocates 1 bytes for a result of 5 bytes", "ms": 0}
+{"event": "test", "name": "info/strtrim_allocation", "status": "INFO", "detail": "allocates 1 bytes for a result of 2 bytes", "ms": 0}
+{"event": "test", "name": "info/lstmap_when_f_returns_null", "status": "INFO", "detail": "returns a list", "ms": 0}

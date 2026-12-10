@@ -77,7 +77,7 @@ def stop_programs():
 	global _stopping
 	_stopping = True
 	for group in list(_running):
-		_stop_group(group)
+		kill_group(group)
 
 def interrupt(error):
 	"""Raise `error` here and now, or as soon as it is safe: never while a program starts, nor in an asyncio task.
@@ -177,7 +177,7 @@ def run_program(argv, use, terminal=None, **options):
 	finally:
 		if process is not None:
 			try:
-				_stop_group(process.pid)
+				kill_group(process.pid)
 				# Out of _running before wait(): once waited for, its number can go to another process.
 				_running.discard(process.pid)
 				process.wait()
@@ -322,8 +322,13 @@ def _continue(group):
 	except (ProcessLookupError, PermissionError):
 		pass
 
-def _stop_group(group):
-	"""Kill every process left in the process group `group`, if any."""
+def kill_group(group):
+	"""Kill every process left in the process group `group` (SIGKILL): nothing when all of it has ended.
+
+	The one way 42pal ends what it started: a student's program and its
+	children (run_program), a tester and everything it started (the session
+	of pal42/testers.py), all of them when 42pal is stopped (stop_programs).
+	"""
 	try:
 		# The group has the same number as the program that leads it.
 		os.killpg(group, signal.SIGKILL)

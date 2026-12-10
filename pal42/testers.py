@@ -12,7 +12,6 @@ used by install. Like the rest of the core, this module never prints
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -25,7 +24,7 @@ from pathlib import Path
 from pal42 import settings
 from pal42.i18n import N_, t
 from pal42.report import home_as_tilde
-from pal42.runners.base import run_program
+from pal42.runners.base import kill_group, run_program
 from pal42.session import STATE_DIR
 
 TESTERS_DIR = STATE_DIR / "testers"
@@ -376,6 +375,11 @@ class Report:
 		return (self.error is None and all(check.status != "KO" for check in self.checks)
 			and not any(test.bad for test in self.tests))
 
+# The events of --stream that 42pal knows (docs/CONTRACT.md). Progress.update reads step, plan, check
+# and test; start, phase and error change nothing: the error comes from the JSON at the end. A tester
+# with a new event is checked against this list (tests/test_tester_goldens.py) before 42pal pins it.
+EVENTS = ("start", "step", "check", "plan", "phase", "test", "error")
+
 @dataclass
 class Progress:
 	"""What a tester has done so far, from the events it gives with --stream."""
@@ -598,7 +602,7 @@ def _execute(command, cwd, timeout, on_progress=None):
 				process.wait(timeout)
 			except subprocess.TimeoutExpired:
 				timed_out.set()
-			_kill_session(process)
+			kill_group(process.pid)
 
 		watcher = threading.Thread(target=watch, daemon=True)
 		watcher.start()
@@ -614,20 +618,13 @@ def _execute(command, cwd, timeout, on_progress=None):
 				item = progress.update(event)
 				on_progress(progress, item)
 		finally:
-			_kill_session(process)
+			kill_group(process.pid)
 			process.stdout.close()
 			watcher.join()
 
 	run_program(command, read, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
 		stdin=subprocess.DEVNULL, cwd=cwd)
 	return "".join(output), timed_out.is_set()
-
-def _kill_session(process):
-	"""Kill the session of a tester started by _execute (its group): nothing when all of it has ended."""
-	try:
-		os.killpg(process.pid, signal.SIGKILL)
-	except (ProcessLookupError, PermissionError):
-		pass
 
 def _event(line):
 	"""The event of a line of --stream, or None for any other line."""

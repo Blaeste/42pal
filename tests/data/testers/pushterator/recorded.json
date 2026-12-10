@@ -1,0 +1,39 @@
+{
+ "tester": "pushterator",
+ "tag": "v1.3.2",
+ "commit": "b4b3d6f6a00deda0f88f50c14cb2619142c5bf27",
+ "runs": {
+  "project": {
+   "command": [
+    "<tester>/pushterator",
+    "<project>",
+    "--json",
+    "<results>",
+    "--no-color",
+    "--lang",
+    "en",
+    "--stream",
+    "--no-norm",
+    "--no-valgrind",
+    "--runs",
+    "2"
+   ],
+   "exit": 0,
+   "other_lines": 0
+  },
+  "error": {
+   "command": [
+    "<tester>/pushterator",
+    "<project>",
+    "--json",
+    "<results>",
+    "--no-color",
+    "--lang",
+    "en",
+    "--stream"
+   ],
+   "exit": 1,
+   "other_lines": 0
+  }
+ }
+}

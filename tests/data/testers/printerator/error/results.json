@@ -1,0 +1,45 @@
+{
+ "format": 1,
+ "tester": "printerator",
+ "version": "1.0.4",
+ "lang": "en",
+ "seed": 42,
+ "log": null,
+ "error": {
+  "title": "make does not build libftprintf.a: the tests cannot run.",
+  "detail": "no Makefile at the root"
+ },
+ "notes": [],
+ "conformity": [
+  {
+   "key": "make.build",
+   "group": "Makefile",
+   "label": "make builds libftprintf.a",
+   "status": "KO",
+   "detail": "no Makefile at the root"
+  },
+  {
+   "key": "code.header",
+   "group": "Code",
+   "label": "ft_printf.h with the prototype of ft_printf",
+   "status": "KO",
+   "detail": "no ft_printf.h"
+  },
+  {
+   "key": "readme.exists",
+   "group": "README",
+   "label": "README.md at the root",
+   "status": "KO",
+   "detail": "no README.md"
+  },
+  {
+   "key": "norm",
+   "group": "Norm",
+   "label": "Norminette on all the .c and .h files",
+   "status": "SKIP",
+   "detail": "no file to check"
+  }
+ ],
+ "tests": [],
+ "suites": []
+}
