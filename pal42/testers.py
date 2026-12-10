@@ -375,6 +375,11 @@ class Report:
 		return (self.error is None and all(check.status != "KO" for check in self.checks)
 			and not any(test.bad for test in self.tests))
 
+# The events of --stream that 42pal knows (docs/CONTRACT.md). Progress.update reads step, plan, check
+# and test; start, phase and error change nothing: the error comes from the JSON at the end. A tester
+# with a new event is checked against this list (tests/test_tester_goldens.py) before 42pal pins it.
+EVENTS = ("start", "step", "check", "plan", "phase", "test", "error")
+
 @dataclass
 class Progress:
 	"""What a tester has done so far, from the events it gives with --stream."""
