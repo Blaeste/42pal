@@ -27,28 +27,28 @@ never reads its exit code.
 
 Each tester is a `Tester` in `TESTERS` (`pal42/testers.py`):
 
-| Field         | Default             | Meaning |
-|---------------|---------------------|---------|
-| `name`        | (required)          | Its name in the menus, and its folder: `~/.42pal/testers/<name>/`. |
-| `project`     | (required)          | The project it tests ("Where is your libft?"). |
-| `summary`     | (required)          | One line for the menu. Marked for translation (`pal42/locales/fr.json`). |
-| `url`         | (required)          | Its git repository. |
-| `tag`         | (required)          | The tag 42pal installs. |
-| `commit`      | (required)          | The commit of that tag. An install whose commit differs installs nothing. |
-| `launcher`    | (required)          | The program at the root of its repository. |
-| `prefix`      | `""`                | Written before the name of each function its `suites` do not name (`ft_` for libfterator, which gives none). |
-| `marker`      | `""`                | A file at the root of a project of its kind (`libft.h`): folders with it are offered, marked with ★. |
-| `marker_text` | `""`                | When set, the marker must also contain this text (a `Makefile` that speaks of `push_swap`). |
-| `platforms`   | `("linux",)`        | The values of `sys.platform` it runs on (by prefix). On others it is listed, and says so. |
-| `formats`     | `(1,)`              | The values of `format` 42pal reads from its JSON. |
-| `languages`   | `("en", "fr")`      | The languages it speaks; 42pal asks for English otherwise. |
-| `streams`     | `False`             | True when it gives its results as they come (`--stream`). The four pinned testers do. |
-| `python`      | `True`              | True when its launcher is a Python script, run with 42pal's own Python; else it runs as it is. |
-| `tests_title` | `"The functions"`   | The title of its tests in the report and of its panel. Marked for translation. |
-| `visualizer`  | `()`                | The arguments after the project that open its visualizer, if it has one (`("--visualize",)`). |
-| `visualizer_label` | `"Visualize"` | What its own app calls the visualizer: the item of the menu after the results in plain mode (`"Compare"` for Printerator). Marked for translation. |
-| `visualizer_hint` | `"visualize"` | The same, in lower case: the `v` key in the footer of the full screen (`"compare"`). Marked for translation. |
-| `visualizer_summary` | `""` | A short line on what it shows, beside the menu item (`"the sort, operation by operation"`); none by default. Marked for translation. |
+| Field                | Default             | Meaning |
+|----------------------|---------------------|---------|
+| `name`               | (required)          | Its name in the menus, and its folder: `~/.42pal/testers/<name>/`. |
+| `project`            | (required)          | The project it tests ("Where is your libft?"). |
+| `summary`            | (required)          | One line for the menu. Marked for translation (`pal42/locales/fr.json`). |
+| `url`                | (required)          | Its git repository. |
+| `tag`                | (required)          | The tag 42pal installs. |
+| `commit`             | (required)          | The commit of that tag. An install whose commit differs installs nothing. |
+| `launcher`           | (required)          | The program at the root of its repository. |
+| `prefix`             | `""`                | Written before the name of each function its `suites` do not name (`ft_` for libfterator, which gives none). |
+| `marker`             | `""`                | A file at the root of a project of its kind (`libft.h`): folders with it are offered, marked with ★. |
+| `marker_text`        | `""`                | When set, the marker must also contain this text (a `Makefile` that speaks of `push_swap`). |
+| `platforms`          | `("linux",)`        | The values of `sys.platform` it runs on (by prefix). On others it is listed, and says so. |
+| `formats`            | `(1,)`              | The values of `format` 42pal reads from its JSON. |
+| `languages`          | `("en", "fr")`      | The languages it speaks; 42pal asks for English otherwise. |
+| `streams`            | `False`             | True when it gives its results as they come (`--stream`). The four pinned testers do. |
+| `python`             | `True`              | True when its launcher is a Python script, run with 42pal's own Python; else it runs as it is. |
+| `tests_title`        | `"The functions"`   | The title of its tests in the report and of its panel. Marked for translation. |
+| `visualizer`         | `()`                | The arguments after the project that open its visualizer, if it has one (`("--visualize",)`). |
+| `visualizer_label`   | `"Visualize"`       | What its own app calls the visualizer: the item of the menu after the results in plain mode (`"Compare"` for Printerator). Marked for translation. |
+| `visualizer_hint`    | `"visualize"`       | The same, in lower case: the `v` key in the footer of the full screen (`"compare"`). Marked for translation. |
+| `visualizer_summary` | `""`                | A short line on what it shows, beside the menu item (`"the sort, operation by operation"`); none by default. Marked for translation. |
 
 ## 2. Install and update
 
