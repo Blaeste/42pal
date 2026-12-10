@@ -943,7 +943,7 @@ class TestAScreenGoneBeforeItsThread(FullScreenTest):
 			def capture(self, command):
 				if command != "grademe":
 					return super().capture(command)
-				with self.shell._status("Grading…"):
+				with self.shell.spinner("Grading…"):
 					pass
 				started.set()
 				release.wait(10)
