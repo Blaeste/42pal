@@ -272,6 +272,33 @@ class TestTheRegistry(unittest.TestCase):
 			(Path(folder) / "Makefile").write_text("NAME = libftprintf.a\n")
 			self.assertTrue(testers.has_marker(tester, folder))
 
+	def test_each_visualizer_has_its_own_name_and_words(self):
+		"""The menu item and the v key say what the tester's own app says: never the push_swap words of another."""
+		expected = {
+			"pushterator": ("Visualize", "visualize", "the sort, operation by operation"),
+			"linerator": ("Visualize", "visualize", "the reads of get_next_line, read() after read()"),
+			"printerator": ("Compare", "compare", "ft_printf beside printf, conversion by conversion"),
+		}
+		with_one = [tester for tester in testers.TESTERS if tester.visualizer]
+		self.assertEqual(sorted(tester.name for tester in with_one), sorted(expected))
+		for tester in with_one:
+			with self.subTest(tester=tester.name):
+				names = (tester.visualizer_label, tester.visualizer_hint, tester.visualizer_summary)
+				self.assertEqual(names, expected[tester.name])
+				# The footer of the full screen says the label in lower case, as its other keys.
+				self.assertEqual(tester.visualizer_hint, tester.visualizer_label[:1].lower() + tester.visualizer_label[1:])
+		summaries = [tester.visualizer_summary for tester in with_one]
+		self.assertEqual(len(set(summaries)), len(summaries), "two testers describe their visualizer the same way")
+		for tester in with_one:
+			if tester.project != "push_swap":
+				self.assertNotRegex(tester.visualizer_summary, r"(?i)\bsort|operation", tester.name)
+
+	def test_a_tester_that_names_nothing_gets_visualize_and_no_words(self):
+		tester = testers.Tester(name="x", project="x", summary="x", url="x", tag="v1", commit="0" * 40, launcher="x",
+			visualizer=("--visualize",))
+		self.assertEqual((tester.visualizer_label, tester.visualizer_hint, tester.visualizer_summary),
+			("Visualize", "visualize", ""))
+
 	def test_only_on_linux(self):
 		tester = testers.find("libfterator")
 		self.assertTrue(testers.available(tester, "linux"))
