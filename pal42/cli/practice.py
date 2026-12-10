@@ -11,10 +11,10 @@ from rich.markup import escape
 
 from pal42.cli import display
 from pal42.i18n import N_, t
-from pal42.cli.shell import BACK, STATE_DIR, Shell, terminal
+from pal42.cli.shell import BACK, STATE_DIR, Shell, of_the_session, terminal
 from pal42.session import SessionStore
 from pal42.cli.workspace import Workspace
-from pal42.practice import draw_practice
+from pal42.practice import PracticeSession
 
 # The practice commands and what they do, shown by help.
 PRACTICE_COMMANDS = {
@@ -30,7 +30,16 @@ PRACTICE_COMMANDS = {
 PRACTICE_SHORTCUTS = {"g": "grademe", "n": "next", "r": "report", "f": "finish", "b": "back", "?": "help"}
 
 class PracticeShell(Shell):
-	"""Practising one theme: the grading and display of the examshell, no exam."""
+	"""Practising one theme: the grading and display of the examshell, no exam.
+
+	The practice itself is a PracticeSession (pal42/practice.py), in
+	session: theme, seen and passed are its, as variant and attempts are.
+	"""
+
+	theme = of_the_session("theme")
+	# The subjects given so far (exo#seed), and how many were passed.
+	seen = of_the_session("seen")
+	passed = of_the_session("passed")
 
 	def __init__(self, console, ask, workspace=None, rng=None, catalog=None, themes=None,
 			sleep=time.sleep, language=None, store=None):
@@ -39,10 +48,12 @@ class PracticeShell(Shell):
 			sleep=sleep, catalog=catalog, themes=themes, store=store)
 		# None: asked in a menu when the catalog has more than one language.
 		self.language = language
-		self.theme = None
-		# The subjects given so far (exo#seed), and how many were passed.
-		self.seen = set()
-		self.passed = 0
+
+	def _reset(self):
+		"""Nothing practised yet: a PracticeSession, with the clock, the random draws and the store of the shell."""
+		super()._reset()
+		# The catalog of the shell, looked up at each use: loaded only when needed.
+		self.session = PracticeSession(lambda: self._catalog(), self.clock, self.rng, self.store)
 
 	def run(self, theme=None, first=True):
 		"""Practise `theme` (asked if None); return the exit code.
@@ -86,14 +97,11 @@ class PracticeShell(Shell):
 
 	def exercises_of(self, theme):
 		"""The exercises of `theme`: a theme is the style of one real subject, in one language."""
-		catalog, _ = self._catalog()
-		return [exo for exo in catalog.exercises.values() if theme in exo.themes]
+		return self.session.exercises_of(theme)
 
 	def practisable_themes(self, language=None):
 		"""The ids of the themes that have an exercise (in `language` if given), sorted."""
-		_, themes = self._catalog()
-		return sorted(theme for theme in themes if any(
-			language in (None, exo.language) for exo in self.exercises_of(theme)))
+		return self.session.practisable_themes(language)
 
 	def practice_languages(self):
 		"""The languages that have exercises, C first: {language: number of themes}."""
@@ -154,8 +162,7 @@ class PracticeShell(Shell):
 
 	def next_subject(self):
 		"""Give a new subject of the theme, one not given before."""
-		self.variant = draw_practice(self.exercises_of(self.theme), self.rng, self.seen)
-		self.seen.add(self.variant.id)
+		self.session.next_subject()
 		self.show_subject()
 
 	def show_subject(self):
@@ -208,8 +215,8 @@ class PracticeShell(Shell):
 			result = self._grade_and_show(None)
 			# None: 42pal failed while grading, the subject stays.
 			if result is not None and result.passed:
-				self.passed += 1
-				self.next_subject()
+				self.session.subject_passed()
+				self.show_subject()
 		elif command:
 			self.console.print(t("Unknown command: {command}. Type help for the list.", command=escape(command)))
 		if command:

@@ -82,8 +82,11 @@ TESTERS = "testers"
 # The choices of the first menu that come back to it.
 SIDE_CHOICES = (PRACTICE, PROGRESS, SETTINGS, TESTERS)
 
-def _of_the_session(name):
-	"""The attribute `name` of the shell is the one of its ExamSession, read and written."""
+def of_the_session(name):
+	"""The attribute `name` of the shell is the one of its session, read and written.
+
+	The shell's session is an ExamSession; PracticeShell's, a PracticeSession.
+	"""
 	def get(shell):
 		return getattr(shell.session, name)
 	def put(shell, value):
@@ -105,23 +108,23 @@ class Shell:
 	retry, store... are the session's.
 	"""
 
-	exam = _of_the_session("exam")
-	level = _of_the_session("level")
-	variant = _of_the_session("variant")
-	started_at = _of_the_session("started_at")
+	exam = of_the_session("exam")
+	level = of_the_session("level")
+	variant = of_the_session("variant")
+	started_at = of_the_session("started_at")
 	# "exam" or "revision", chosen in a menu by run().
-	mode = _of_the_session("mode")
-	attempts = _of_the_session("attempts")
-	retry = _of_the_session("retry")
-	failures = _of_the_session("failures")
-	next_grademe_at = _of_the_session("next_grademe_at")
-	passed_levels = _of_the_session("passed_levels")
-	oks = _of_the_session("oks")
-	warned = _of_the_session("warned")
-	cheated = _of_the_session("cheated")
-	clock = _of_the_session("clock")
-	rng = _of_the_session("rng")
-	store = _of_the_session("store")
+	mode = of_the_session("mode")
+	attempts = of_the_session("attempts")
+	retry = of_the_session("retry")
+	failures = of_the_session("failures")
+	next_grademe_at = of_the_session("next_grademe_at")
+	passed_levels = of_the_session("passed_levels")
+	oks = of_the_session("oks")
+	warned = of_the_session("warned")
+	cheated = of_the_session("cheated")
+	clock = of_the_session("clock")
+	rng = of_the_session("rng")
+	store = of_the_session("store")
 
 	def __init__(self, console, ask, ask_password, workspace=None, rng=None,
 			clock=time.time, sleep=time.sleep, mode="exam",
