@@ -1,5 +1,10 @@
 """The examshell: fake login, choice of the exam and level, then commands.
 
+The exam itself, its rules and what is kept of it, are an ExamSession of
+the core (pal42/exam_session.py): this module shows it, asks, and reads
+the commands. The full screen (pal42/cli/tui.py) shows the same Shell in
+its screens, through its public methods and its session.
+
 Its input and output are given to it (ask, ask_password, console), so the
 tests can drive it with answers written in advance; main() gives it the real
 keyboard and terminal.
@@ -20,12 +25,13 @@ from rich.console import Console
 from rich.markup import escape
 
 from pal42 import cheat, i18n, settings
+from pal42 import exam as exam_core
 from pal42 import testers as testers_core
 from pal42.i18n import N_, t
 from pal42.catalog import load_catalog
 from pal42.cli import display
 from pal42.cli.workspace import Workspace
-from pal42.exam import AUDIENCES, list_exams, load_exam
+from pal42.exam import AUDIENCES
 # RETRY_OF_MODE and WARNING_SECONDS were defined here: still importable from here.
 from pal42.exam_session import RETRY_OF_MODE, WARNING_SECONDS, ExamSession, load_saved
 from pal42.grader import grade
@@ -322,7 +328,7 @@ class Shell:
 		"""
 		if not self.restore_saved():
 			return False
-		question = display.resume_question(self.exam, self.level, self.variant, self._time_left())
+		question = display.resume_question(self.exam, self.level, self.variant, self.session.time_left())
 		if self.ask(question, "y").strip().lower().startswith("n"):
 			self.abandon_saved()
 			return False
@@ -341,7 +347,7 @@ class Shell:
 		ends waiting for the history (pending.json) are written first. All
 		of it is load_saved's (pal42/exam_session.py); this says it.
 		"""
-		resumed = load_saved(self.store, self._catalog, self.clock, self.rng)
+		resumed = load_saved(self.store, self.catalog_and_themes, self.clock, self.rng)
 		if resumed.gone is not None:
 			self.console.print(display.cannot_resume(resumed.gone))
 			return False
@@ -424,11 +430,11 @@ class Shell:
 		Asked only when there is more than one choice.
 		"""
 		by_audience = {}
-		for exam in self._exams():
+		for exam in self.playable_exams():
 			by_audience.setdefault(exam.audience, []).append(exam)
 		by_audience = {audience: by_audience[audience] for audience in AUDIENCES
 			if audience in by_audience}
-		choices = list(by_audience) + ([PRACTICE] if self._can_practise() else [])
+		choices = list(by_audience) + ([PRACTICE] if self.can_practise() else [])
 		choices += [PROGRESS] if self.store and self.store.grades() else []
 		choices.append(TESTERS)
 		choices.append(SETTINGS)
@@ -452,7 +458,7 @@ class Shell:
 			settings.choose_language(codes[number - 1], self.settings_file)
 			self.tell_state_files()
 
-	def _testers(self):
+	def offered_testers(self):
 		"""The testers offered: all of them, even those this system cannot run (said when chosen)."""
 		return list(self.tester_list or testers_core.TESTERS)
 
@@ -460,7 +466,7 @@ class Shell:
 		"""Testers: the testers of projects; the one chosen runs, then this menu again until Back."""
 		while True:
 			items = [(tester, tester.name, t(tester.summary) if testers_core.available(tester)
-				else t("{summary} (Linux only)", summary=t(tester.summary)), "") for tester in self._testers()]
+				else t("{summary} (Linux only)", summary=t(tester.summary)), "") for tester in self.offered_testers()]
 			tester = self._numbered_menu((t("Testers:"), items), first=False)
 			if tester is BACK:
 				return
@@ -516,7 +522,7 @@ class Shell:
 			self.console.print()
 			# Not updated: the version already there runs.
 			return state == testers_core.OUTDATED
-		with self._status(t("Downloading {tester}…", tester=tester.name)):
+		with self.spinner(t("Downloading {tester}…", tester=tester.name)):
 			ok, why = testers_core.install(tester, self.testers_root, self.testers_environ)
 		if not ok:
 			self.console.print(f"[red]{t('The download failed:')}[/] {escape(why)}")
@@ -634,7 +640,7 @@ class Shell:
 	def _show_tester_report(self, tester, project):
 		"""Run the tester on `project` and show what it found; the folder is kept for the next time."""
 		lang = testers_core.tester_language(tester, i18n.language())
-		with self._status(t("{tester} is testing {project}…", tester=tester.name,
+		with self.spinner(t("{tester} is testing {project}…", tester=tester.name,
 				project=display.short_path(project))) as status:
 			report = testers_core.run(tester, project, lang, self.testers_root,
 				on_progress=lambda progress, item: status.update(display.tester_progress(tester, progress)))
@@ -644,9 +650,9 @@ class Shell:
 		self.tell_state_files()
 		self.console.print()
 
-	def _can_practise(self):
+	def can_practise(self):
 		"""Practice is offered when the catalog has exercises."""
-		return bool(self._catalog()[0].exercises)
+		return bool(self.catalog_and_themes()[0].exercises)
 
 	def show_progress(self):
 		"""The progress: a summary, the exams, then the weak themes; return the one to practise, or None.
@@ -659,7 +665,7 @@ class Shell:
 		if rows:
 			self.console.print(display.exam_progress_table(rows))
 		weak = weak_themes(grades)
-		_, themes = self._catalog()
+		_, themes = self.catalog_and_themes()
 		items = [(row.theme, row.theme, display.theme_score(row), t(themes[row.theme].skill) if row.theme in themes else "")
 			for row in weak if row.theme in themes]
 		if not items:
@@ -676,7 +682,7 @@ class Shell:
 		"""
 		# Imported here: pal42.cli.practice imports this module.
 		from pal42.cli.practice import PRACTICE_COMMANDS, PracticeShell
-		catalog, themes = self._catalog()
+		catalog, themes = self.catalog_and_themes()
 		practice = PracticeShell(self.console, self.ask, self.workspace, rng=self.rng,
 			catalog=catalog, themes=themes, sleep=self.sleep, store=self.store)
 		practice.told = self.told
@@ -691,7 +697,7 @@ class Shell:
 
 		A single exam is taken without asking, and said.
 		"""
-		exams = [exam for exam in self._exams() if exam.audience == audience]
+		exams = [exam for exam in self.playable_exams() if exam.audience == audience]
 		if len(exams) == 1:
 			exam = exams[0]
 			self.console.print(f"{t('Your exam:')} {exam.title} ({display.exam_summary(exam)})")
@@ -729,11 +735,9 @@ class Shell:
 			return BACK
 		return level
 
-	def _exams(self):
+	def playable_exams(self):
 		"""The exams that can be played: those with exercises at one level at least."""
-		catalog, themes = self._catalog()
-		exams = [load_exam(exam_id, catalog=catalog, themes=themes) for exam_id in list_exams()]
-		return [exam for exam in exams if exam.playable_levels]
+		return exam_core.playable_exams(*self.catalog_and_themes())
 
 	def _print_lines(self, lines):
 		"""Print the lines of a menu as they are: no rich markup is read in them."""
@@ -794,7 +798,7 @@ class Shell:
 		The time is checked first: a command typed too late is not run.
 		"""
 		command = SHORTCUTS.get(command.strip(), command.strip())
-		left = self._time_left()
+		left = self.session.time_left()
 		if left <= 0:
 			self.console.print(display.time_up())
 			self.end_exam("time")
@@ -838,7 +842,7 @@ class Shell:
 		exam after the last one. Failed: the trace, the same subject, and a
 		wait before the next grademe that grows with each failure.
 		"""
-		wait = self._wait_left()
+		wait = self.session.wait_left()
 		if wait > 0:
 			# Too early: refused, and not counted as an attempt.
 			self.console.print(display.wait_message(wait))
@@ -891,7 +895,7 @@ class Shell:
 			# The language of the subject: practice has no exam, only a subject.
 			runner = runner_for(self.variant.exercise.language, compile_command)
 			# A spinner while grading, with the number of the test being run.
-			with self._status(t("Grading…")) as status:
+			with self.spinner(t("Grading…")) as status:
 				# step is "memory" when the tests run again under valgrind.
 				def progress(number, total, step="output"):
 					doing = t("Checking memory…") if step == "memory" else t("Grading…")
@@ -946,7 +950,7 @@ class Shell:
 		if self.session.keep_grade(passed):
 			self.tell_state_files()
 
-	def _status(self, text):
+	def spinner(self, text):
 		"""The spinner shown while grading: rich shows it only in a real terminal.
 
 		It returns a context manager whose update(text) changes the text; the
@@ -982,31 +986,27 @@ class Shell:
 		if self.session.save():
 			self.tell_state_files()
 
-	def _catalog(self):
+	def catalog_and_themes(self):
 		"""Return the catalog and the themes, loading them the first time."""
 		if self.catalog is None:
 			self.themes = self.themes or load_themes()
 			self.catalog = load_catalog(themes=self.themes)
 		return self.catalog, self.themes or load_themes()
 
-	def _time_left(self):
-		"""Seconds left before the end of the exam (0 or less: over; revision: no end)."""
-		return self.session.time_left()
+	def _catalog(self):
+		"""catalog_and_themes(), under its old name: the sealed cheat menu calls it (tests/test_shell_names.py)."""
+		return self.catalog_and_themes()
 
 	def show_status(self):
 		"""Show the exam, the level, the subject, the times and the next grademe."""
 		elapsed = self.session.elapsed()
-		left = max(0, self._time_left())
+		left = max(0, self.session.time_left())
 		if_ko = self.session.wait_if_ko()
 		self.console.print(display.status_table(
-			self.exam, self.level, self.variant, elapsed, left, self._wait_left(), if_ko,
+			self.exam, self.level, self.variant, elapsed, left, self.session.wait_left(), if_ko,
 			f"{self.session.retry_name()} ({', '.join(map(display.points, self.retry.minutes))} min)",
 			self.grade, self.mode,
 		))
-
-	def _wait_left(self):
-		"""Seconds left before the next grademe is allowed (0: now)."""
-		return self.session.wait_left()
 
 	def write_report(self):
 		"""Write a report for an issue in reports/: the system, the subject, the code, the last trace.

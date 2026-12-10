@@ -53,7 +53,7 @@ class PracticeShell(Shell):
 		"""Nothing practised yet: a PracticeSession, with the clock, the random draws and the store of the shell."""
 		super()._reset()
 		# The catalog of the shell, looked up at each use: loaded only when needed.
-		self.session = PracticeSession(lambda: self._catalog(), self.clock, self.rng, self.store)
+		self.session = PracticeSession(lambda: self.catalog_and_themes(), self.clock, self.rng, self.store)
 
 	def run(self, theme=None, first=True):
 		"""Practise `theme` (asked if None); return the exit code.
@@ -105,7 +105,7 @@ class PracticeShell(Shell):
 
 	def practice_languages(self):
 		"""The languages that have exercises, C first: {language: number of themes}."""
-		catalog, _ = self._catalog()
+		catalog, _ = self.catalog_and_themes()
 		found = {exo.language for exo in catalog.exercises.values()}
 		order = list(display.LANGUAGE_NAMES)
 		languages = sorted(found, key=lambda language: order.index(language) if language in order else 99)
@@ -149,7 +149,7 @@ class PracticeShell(Shell):
 
 		The last choice quits (first menu) or goes back: None is returned.
 		"""
-		_, themes = self._catalog()
+		_, themes = self.catalog_and_themes()
 		self.console.print(t("Choose a theme to practise:"))
 		for number, theme in enumerate(choices, start=1):
 			self.console.print(f"  {number}. {theme} · {escape(t(themes[theme].skill))}")
@@ -167,7 +167,7 @@ class PracticeShell(Shell):
 
 	def show_subject(self):
 		"""Write the current subject in the workspace and show it."""
-		_, themes = self._catalog()
+		_, themes = self.catalog_and_themes()
 		subject = self.workspace.give_subject(self.variant)
 		rendu = self.workspace.rendu / self.variant.name
 		self.console.print()
