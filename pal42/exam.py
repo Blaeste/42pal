@@ -107,6 +107,11 @@ def list_exams(exams_dir=EXAMS_DIR):
 	"""Return the ids of the exams that have a file in `exams_dir`, sorted."""
 	return sorted(path.stem for path in exams_dir.glob("*.json"))
 
+def playable_exams(catalog=None, themes=None, exams_dir=EXAMS_DIR):
+	"""The exams that can be played, in the order of list_exams: those with exercises at one level at least."""
+	exams = [load_exam(exam_id, exams_dir, catalog, themes) for exam_id in list_exams(exams_dir)]
+	return [exam for exam in exams if exam.playable_levels]
+
 def _read_exam_file(path):
 	"""Read an exam file and check its fields; raise ExamError if one is wrong."""
 	def fail(reason):

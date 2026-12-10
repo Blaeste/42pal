@@ -1,8 +1,12 @@
 """The full-screen interface of 42pal, built with textual (copied into vendor/).
 
 The shells of the text interface do all the work (pal42.cli.shell and
-pal42.cli.practice): this module shows their menus as screens, sends them
-the commands typed, and shows what they print. Its look is in tui.tcss.
+pal42.cli.practice), the rules of the exam being their session's
+(pal42/exam_session.py, pal42/practice.py): this module shows their menus
+as screens, sends them the commands typed, and shows what they print; the
+header reads the time and the waits from shell.session. It uses only the
+public names of the shells (tests/test_tui_calls.py). Its look is in
+tui.tcss.
 
 The flow: a fake login, the saved exam to resume if any, then the menus
 (who, which exam, which mode, which level), each with a last choice to go
@@ -466,7 +470,7 @@ class ScreenShellMixin:
 		# Only written: the session screen shows it in its pane.
 		self.workspace.give_subject(self.variant)
 
-	def _status(self, text):
+	def spinner(self, text):
 		return Activity(self.activity or (lambda text: None), text)
 
 class ScreenShell(ScreenShellMixin, Shell):
@@ -1017,14 +1021,14 @@ class SessionScreen(Screen):
 		text.append("   " + (t("exam mode") if shell.mode == "exam" else t("revision mode")), style="#9ca3af")
 		text.append("   " + t("grade {grade}/100", grade=display.points(shell.grade)), style="bold #a5b4fc")
 		if shell.started_at is not None:
-			left = shell._time_left()
+			left = shell.session.time_left()
 			if shell.mode == "exam":
 				style = "bold #fbbf24" if left < 10 * 60 else "#e0e7ff"
 				text.append("   " + t("time left {duration}", duration=display.duration(max(0, left))), style=style)
 			else:
-				elapsed = shell.clock() - shell.started_at
+				elapsed = shell.session.elapsed()
 				text.append("   " + t("time spent {duration}", duration=display.duration(elapsed)), style="#9ca3af")
-		wait = shell._wait_left()
+		wait = shell.session.wait_left()
 		if wait > 0:
 			text.append("   " + t("next grademe in {duration}", duration=display.duration(wait)), style="#fbbf24")
 		header.update(text)
@@ -1034,7 +1038,7 @@ class SessionScreen(Screen):
 		if self.over:
 			return
 		self.refresh_header()
-		if not self.practice and not self.busy and self.shell._time_left() <= 0:
+		if not self.practice and not self.busy and self.shell.session.time_left() <= 0:
 			self.fit_console()
 			self.finish_command(*self.capture(""))
 
@@ -1259,7 +1263,7 @@ class Pal42App(App):
 		"""The progress: the summary under the logo, the weak themes as choices; the theme, or None."""
 		store = self.shell.store
 		history, grades = store.history(), store.grades()
-		_, themes = self.shell._catalog()
+		_, themes = self.shell.catalog_and_themes()
 		exams = ", ".join(f"{row.title} {display.points(row.best)}/100" for row in exam_rows(history))
 		items = [(row.theme, row.theme, display.theme_score(row),
 			(t(themes[row.theme].skill) if row.theme in themes else "") + ". " + t("Practise it now."))
@@ -1393,7 +1397,7 @@ class Pal42App(App):
 		shell = self.shell
 		while True:
 			items = [(tester, tester.name, tester.project if testers_core.available(tester) else t("Linux only"),
-				t(tester.summary)) for tester in shell._testers()]
+				t(tester.summary)) for tester in shell.offered_testers()]
 			tester = await self.ask(t("Testers"), items, first=False)
 			if tester is BACK:
 				return
@@ -1487,7 +1491,7 @@ class Pal42App(App):
 	def practice_shell(self):
 		"""A practice shell with the console, workspace and catalog of the examshell."""
 		shell = self.shell
-		catalog, themes = shell._catalog()
+		catalog, themes = shell.catalog_and_themes()
 		practice = ScreenPracticeShell(shell.console, None, shell.workspace, rng=shell.rng,
 			catalog=catalog, themes=themes, sleep=shell.sleep, store=shell.store)
 		# The state files said by one shell are not said again by the other.
@@ -1529,7 +1533,7 @@ class Pal42App(App):
 	async def ask_resume(self):
 		"""Resume the saved exam, or start a new one (the saved one is abandoned)."""
 		shell = self.shell
-		left = shell._time_left()
+		left = shell.session.time_left()
 		time = t("no time limit") if shell.mode == "revision" else t("{duration} left", duration=display.duration(left))
 		choice = await self.ask(t("Resume your exam?"), [
 			("resume", t("Resume"), f"{shell.exam.title} · {t('level {level}', level=shell.level)} · {time}",
@@ -1572,7 +1576,7 @@ class Pal42App(App):
 
 	async def pick_audience(self, chosen, first):
 		by_audience = {}
-		for exam in self.shell._exams():
+		for exam in self.shell.playable_exams():
 			by_audience.setdefault(exam.audience, []).append(exam)
 		audiences = [audience for audience in AUDIENCES if audience in by_audience]
 		items = []
@@ -1581,7 +1585,7 @@ class Pal42App(App):
 			meta = exams[0].title if len(exams) == 1 else t("{count} exams", count=len(exams))
 			items.append((audience, t(display.AUDIENCE_TEXTS[audience]), meta,
 				", ".join(exam.title for exam in exams)))
-		if self.shell._can_practise():
+		if self.shell.can_practise():
 			items.append((PRACTICE, t(display.PRACTICE_TEXT), t(display.PRACTICE_SUMMARY),
 				t("Subjects of one theme, one after the other: no timer, no wait.")))
 		if self.shell.store and self.shell.store.grades():
@@ -1594,7 +1598,7 @@ class Pal42App(App):
 		return await self.ask(t(display.FIRST_MENU_TITLE), items, first), True
 
 	async def pick_exam(self, chosen, first):
-		exams = [exam for exam in self.shell._exams() if exam.audience == chosen[0]]
+		exams = [exam for exam in self.shell.playable_exams() if exam.audience == chosen[0]]
 		if len(exams) == 1:
 			return exams[0], False
 		items = [(exam, exam.title, display.exam_summary(exam),
@@ -1650,7 +1654,7 @@ class Pal42App(App):
 		outer menu quits; otherwise (practice chosen in the first menu) it goes
 		back, and None is returned too.
 		"""
-		_, themes = shell._catalog()
+		_, themes = shell.catalog_and_themes()
 		languages = shell.practice_languages()
 		asks_language = shell.language is None and len(languages) > 1
 		while True:
@@ -1658,7 +1662,7 @@ class Pal42App(App):
 			if asks_language:
 				items = [(name, display.LANGUAGE_NAMES.get(name, name),
 					t("{count} themes", count=count) if count != 1 else t("1 theme"),
-					t("Exams: {exams}", exams=", ".join(exam.title for exam in shell._exams() if exam.language == name)))
+					t("Exams: {exams}", exams=", ".join(exam.title for exam in shell.playable_exams() if exam.language == name)))
 					for name, count in languages.items()]
 				language = await self.ask(t("Choose a language"), items, first=first)
 				if language is BACK:

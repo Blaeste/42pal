@@ -315,7 +315,7 @@ class TestShell(unittest.TestCase):
 	def test_back_goes_to_the_menu_before_and_skips_the_menus_not_shown(self):
 		"""Back from the piscine exams, back from the student exams, then a piscine exam."""
 		# Back is the last choice: after the exams of the students (the ranks).
-		ranks = [exam for exam in make_shell(Script(), self.root)._exams() if exam.audience == "student"]
+		ranks = [exam for exam in make_shell(Script(), self.root).playable_exams() if exam.audience == "student"]
 		answers = ("", "pw", "1", "5", "2", str(len(ranks) + 1), "1", "2", "", "", "finish")
 		shell = make_shell(Script(*answers), self.root)
 		shell.run()
@@ -377,7 +377,7 @@ class TestShell(unittest.TestCase):
 		shell = make_shell(Script(), self.root)
 		c_only = load_catalog()
 		c_only.exercises = {name: exo for name, exo in c_only.exercises.items() if exo.language == "c"}
-		shell._catalog = lambda: (c_only, load_themes())
+		shell.catalog_and_themes = lambda: (c_only, load_themes())
 		self.assertEqual(shell.choose_exam("student").id, "rank02")
 		self.assertIn("Your exam: Exam Rank 02 (4 levels, 3 h, C)", output(shell))
 

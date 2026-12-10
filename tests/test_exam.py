@@ -10,7 +10,7 @@ from pathlib import Path
 from random import Random
 
 from pal42.catalog import Catalog
-from pal42.exam import ExamError, list_exams, load_exam
+from pal42.exam import ExamError, list_exams, load_exam, playable_exams
 from pal42.retry import RetryPolicy
 from pal42.themes import Theme
 from tests.helpers import make_exercise
@@ -193,3 +193,25 @@ class TestDifficulty(unittest.TestCase):
 		]:
 			with self.subTest(exam=exam_id, level=level, exercise=name):
 				self.assertNotIn(name, self.names_at(exam_id, level))
+
+class TestPlayableExams(unittest.TestCase):
+	"""playable_exams: the exams with exercises at one level at least, the ones the menus offer."""
+
+	def test_an_exam_with_no_exercise_at_any_level_is_not_offered(self):
+		"""One C exercise, of a theme of rank02 only: rank02 alone."""
+		exo = make_exercise(name="echo_first", themes=("char_sets",))
+		themes = {"char_sets": Theme("char_sets", "Compare characters", {"rank02": (1, 2)})}
+		exams = playable_exams(Catalog({"echo_first": exo}, []), themes)
+		self.assertEqual([exam.id for exam in exams], ["rank02"])
+		self.assertEqual(exams[0].playable_levels, [1, 2])
+
+	def test_no_exercise_no_exam(self):
+		themes = {"char_sets": Theme("char_sets", "Compare characters", {"rank02": (1, 2)})}
+		self.assertEqual(playable_exams(Catalog({}, []), themes), [])
+
+	def test_the_real_exams_come_in_the_order_of_their_files(self):
+		"""With the real catalog, every exam playable is there, in the order of list_exams."""
+		exams = playable_exams()
+		self.assertEqual([exam.id for exam in exams],
+			[exam_id for exam_id in list_exams() if load_exam(exam_id).playable_levels])
+		self.assertTrue(exams)
