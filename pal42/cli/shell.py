@@ -25,14 +25,14 @@ from pal42.i18n import N_, t
 from pal42.catalog import load_catalog
 from pal42.cli import display
 from pal42.cli.workspace import Workspace
-from pal42.exam import AUDIENCES, ExamError, list_exams, load_exam
+from pal42.exam import AUDIENCES, list_exams, load_exam
 # RETRY_OF_MODE and WARNING_SECONDS were defined here: still importable from here.
-from pal42.exam_session import RETRY_OF_MODE, WARNING_SECONDS, ExamSession
+from pal42.exam_session import RETRY_OF_MODE, WARNING_SECONDS, ExamSession, load_saved
 from pal42.grader import grade
 from pal42.runners import runner_for
 from pal42.progress import exam_rows, summary, weak_themes
 from pal42.report import full_report
-from pal42.session import LOST, STATE_DIR, Session, SessionStore
+from pal42.session import STATE_DIR, SessionStore
 from pal42.themes import load_themes
 from pal42.update import apply_update, restart
 
@@ -99,9 +99,10 @@ class Shell:
 	store (a SessionStore) saves the exam in progress and the history; with
 	None, nothing is saved. catalog and themes are loaded when not given.
 
-	The exam itself, and its rules, are an ExamSession (pal42/exam_session.py),
-	in session. Its state is also here under the same names, read and
-	written: exam, level, variant, mode, attempts, retry... are the session's.
+	The exam itself, its rules and what is kept of it, are an ExamSession
+	(pal42/exam_session.py), in session. Its state is also here under the
+	same names, read and written: exam, level, variant, mode, attempts,
+	retry, store... are the session's.
 	"""
 
 	exam = _of_the_session("exam")
@@ -120,6 +121,7 @@ class Shell:
 	cheated = _of_the_session("cheated")
 	clock = _of_the_session("clock")
 	rng = _of_the_session("rng")
+	store = _of_the_session("store")
 
 	def __init__(self, console, ask, ask_password, workspace=None, rng=None,
 			clock=time.time, sleep=time.sleep, mode="exam",
@@ -128,7 +130,7 @@ class Shell:
 		self.ask = ask
 		self.ask_password = ask_password
 		self.workspace = workspace or Workspace()
-		# No exam yet: _reset() starts its next one with this clock, rng and mode.
+		# No exam yet: _reset() starts its next one with this clock, rng, mode and store.
 		self.session = ExamSession(clock, rng or random.Random(), mode)
 		# For the typewriter animation; the tests give one that does not wait.
 		self.sleep = sleep
@@ -201,10 +203,10 @@ class Shell:
 	def _reset(self):
 		"""No exam in progress: the state before an exam starts.
 
-		A new ExamSession, with the clock, the random draws and the mode of
-		the one before.
+		A new ExamSession, with the clock, the random draws, the mode and
+		the store of the one before.
 		"""
-		self.session = ExamSession(self.clock, self.rng, self.mode)
+		self.session = ExamSession(self.clock, self.rng, self.mode, self.store)
 		# The last trace written by grademe, and the last report written.
 		self.last_trace = None
 		self.last_report = None
@@ -333,37 +335,21 @@ class Shell:
 		update changed what its seed draws. A session.json of no known mode
 		is broken, and one of an exam over is never resumed: its end goes to
 		the history (if it is not there yet), and the file is removed. The
-		ends waiting for the history (pending.json) are written first.
+		ends waiting for the history (pending.json) are written first. All
+		of it is load_saved's (pal42/exam_session.py); this says it.
 		"""
-		if self.store:
-			self.store.write_waiting()
-		session = self.store.load() if self.store else None
-		if session is None:
+		resumed = load_saved(self.store, self._catalog, self.clock, self.rng)
+		if resumed.gone is not None:
+			self.console.print(display.cannot_resume(resumed.gone))
 			return False
-		if session.ended is not None and not self.store.finished(session):
-			# Over (kept so by the 42pal of 2026-12-02): its end goes the way
-			# of the others; session.json stays only if it can go nowhere.
-			if self.store.add_history(session.ended) == LOST:
-				return False
-		if session.ended is not None or self.store.finished(session):
-			# Over and in the history: its session.json could not be removed
-			# then. Never resumed, never kept twice; removed if it can be.
-			self.store.clear()
+		if resumed.session is None:
 			return False
-		catalog, themes = self._catalog()
-		try:
-			exam = load_exam(session.exam, catalog=catalog, themes=themes)
-		except ExamError:
-			exam = None
-		variant = catalog.variant(session.variant, session.params)
-		if exam is None or variant is None:
-			self.store.clear()
-			self.console.print(display.cannot_resume(session.variant))
-			return False
-		self._restore(session, exam, variant)
-		if self._time_left() <= 0:
-			self.console.print(display.time_ran_out_while_away(exam))
-			self._forget("time")
+		self.session = resumed.session
+		if resumed.timed_out is not None:
+			# Already in the history as "time": said, then afresh.
+			self.console.print(display.time_ran_out_while_away(resumed.timed_out))
+			self.tell_state_files()
+			self._reset()
 			return False
 		return True
 
@@ -371,24 +357,13 @@ class Shell:
 		"""Give up the restored exam: kept in the history as "abandoned"."""
 		self._forget("abandoned")
 
-	def _restore(self, session, exam, variant):
-		"""Put back the state of a saved exam."""
-		self.exam, self.level, self.variant = exam, session.level, variant
-		self.started_at = session.started_at
-		self.mode = session.mode
-		self.retry = exam.retry[RETRY_OF_MODE[session.mode]]
-		self.attempts, self.oks, self.failures = session.attempts, session.oks, session.failures
-		self.passed_levels = list(session.passed_levels)
-		self.next_grademe_at = session.next_grademe_at
-		self.warned = session.warned
-		self.cheated = session.cheat
-
 	def _forget(self, end):
-		"""Keep the restored exam in the history as `end`, then start afresh."""
-		elapsed = self.clock() - self.started_at
-		if self.mode == "exam":
-			elapsed = min(elapsed, self.exam.duration_minutes * 60)
-		self._keep_end(end, elapsed)
+		"""Keep the restored exam in the history as `end`, then start afresh.
+
+		In exam mode, the time kept stops at the duration (session.forget).
+		"""
+		self.session.forget(end)
+		self.tell_state_files()
 		self._reset()
 
 	def _keep_end(self, end, elapsed):
@@ -399,8 +374,7 @@ class Shell:
 		can be written (a full disk), session.json stays as last saved: the
 		exam can be resumed. The student is told either way.
 		"""
-		if self.store.add_history(self._history_entry(end, elapsed)) != LOST:
-			self.store.clear()
+		self.session.keep_end(end, elapsed)
 		self.tell_state_files()
 
 	def choose_start(self):
@@ -966,20 +940,8 @@ class Shell:
 
 	def _keep_grade(self, passed):
 		"""Keep this grademe in grades.json, for the progress: the subject, its themes, OK or KO."""
-		if not self.store:
-			return
-		exo = self.variant.exercise
-		self.store.add_grade({
-			"when": datetime.fromtimestamp(self.clock()).isoformat(timespec="seconds"),
-			"variant": self.variant.id,
-			"exercise": exo.name,
-			"themes": list(exo.themes),
-			"language": exo.language,
-			"passed": passed,
-			"source": self.exam.id if self.exam else "practice",
-			**({"cheat": True} if self.cheated else {}),
-		})
-		self.tell_state_files()
+		if self.session.keep_grade(passed):
+			self.tell_state_files()
 
 	def _status(self, text):
 		"""The spinner shown while grading: rich shows it only in a real terminal.
@@ -999,7 +961,7 @@ class Shell:
 
 		end tells how it ended: "finish", "time" (time up) or "passed".
 		"""
-		elapsed = self.clock() - self.started_at
+		elapsed = self.session.elapsed()
 		self.console.print(display.summary_table(
 			self.exam, self.passed_levels, self.attempts, self.oks, elapsed, self.grade,
 		))
@@ -1007,38 +969,14 @@ class Shell:
 			self._keep_end(end, elapsed)
 		self.console.print(t("End of the exam. See you soon!"))
 
-	def _history_entry(self, end, elapsed):
-		"""What the history keeps of a finished exam: the base of a future score."""
-		return {
-			"exam": self.exam.id,
-			"title": self.exam.title,
-			# With the exam, what finds it again: a session.json that could not
-			# be removed at its end is never resumed (store.finished).
-			"started_at": self.started_at,
-			"ended_at": datetime.fromtimestamp(self.clock()).isoformat(timespec="seconds"),
-			"levels_passed": self.passed_levels,
-			"grade": self.grade,
-			"attempts": self.attempts,
-			"oks": self.oks,
-			"seconds": round(elapsed),
-			"mode": self.mode,
-			"end": end,
-			**({"cheat": True} if self.cheated else {}),
-		}
-
 	def _save(self):
 		"""Save the exam in progress, to resume it if the terminal is closed.
 
 		A save that fails (a full disk...) never stops the exam: the last
-		good one stays, and store.skipped lists the file.
+		good one stays, and store.skipped lists the file (session.save).
+		The cheat menu calls it too.
 		"""
-		if self.store and self.variant:
-			self.store.save(Session(
-				self.exam.id, self.level, self.variant.id, self.started_at,
-				self.mode, self.attempts, self.oks, self.failures,
-				self.passed_levels, self.next_grademe_at, self.warned, self.cheated,
-				params=self.variant.params,
-			))
+		if self.session.save():
 			self.tell_state_files()
 
 	def _catalog(self):
