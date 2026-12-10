@@ -743,8 +743,8 @@ class TesterScreen(Screen):
 			yield self.suites_panel
 		yield Static(id="activity")
 		keys = [("r", N_("run again")), ("f", N_("another folder"))]
-		# A tester with a visualizer: v opens it.
-		keys += [("v", N_("visualize"))] if self.tester.visualizer else []
+		# A tester with a visualizer: v opens it, named as the tester names it (compare for Printerator).
+		keys += [("v", self.tester.visualizer_hint)] if self.tester.visualizer else []
 		yield Static(hints(keys + [("esc", N_("back")), ("ctrl+q", N_("leave"))]), id="session-hints")
 
 	def on_unmount(self):

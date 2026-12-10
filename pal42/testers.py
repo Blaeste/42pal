@@ -61,6 +61,12 @@ class Tester:
 	tests_title: str = N_("The functions")
 	# The arguments after the project that open its visualizer, if it has one.
 	visualizer: tuple = ()
+	# What its own app calls the visualizer: the item of the menu after the results, the v key in the footer of
+	# the full screen (in lower case, like the other keys), and a short line on what it shows. Nothing given:
+	# Visualize, without a line.
+	visualizer_label: str = N_("Visualize")
+	visualizer_hint: str = N_("visualize")
+	visualizer_summary: str = ""
 
 TESTERS = (
 	Tester(
@@ -90,6 +96,7 @@ TESTERS = (
 		python=False,
 		tests_title=N_("The tests"),
 		visualizer=("--visualize",),
+		visualizer_summary=N_("the sort, operation by operation"),
 	),
 	Tester(
 		name="linerator",
@@ -104,6 +111,7 @@ TESTERS = (
 		python=False,
 		tests_title=N_("The tests"),
 		visualizer=("--visualize",),
+		visualizer_summary=N_("the reads of get_next_line, read() after read()"),
 	),
 	Tester(
 		name="printerator",
@@ -119,6 +127,10 @@ TESTERS = (
 		python=False,
 		tests_title=N_("The tests"),
 		visualizer=("--visualize",),
+		# Its own app calls it the comparator.
+		visualizer_label=N_("Compare"),
+		visualizer_hint=N_("compare"),
+		visualizer_summary=N_("ft_printf beside printf, conversion by conversion"),
 	),
 )
 

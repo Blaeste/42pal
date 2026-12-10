@@ -46,6 +46,9 @@ Each tester is a `Tester` in `TESTERS` (`pal42/testers.py`):
 | `python`      | `True`              | True when its launcher is a Python script, run with 42pal's own Python; else it runs as it is. |
 | `tests_title` | `"The functions"`   | The title of its tests in the report and of its panel. Marked for translation. |
 | `visualizer`  | `()`                | The arguments after the project that open its visualizer, if it has one (`("--visualize",)`). |
+| `visualizer_label` | `"Visualize"` | What its own app calls the visualizer: the item of the menu after the results in plain mode (`"Compare"` for Printerator). Marked for translation. |
+| `visualizer_hint` | `"visualize"` | The same, in lower case: the `v` key in the footer of the full screen (`"compare"`). Marked for translation. |
+| `visualizer_summary` | `""` | A short line on what it shows, beside the menu item (`"the sort, operation by operation"`); none by default. Marked for translation. |
 
 ## 2. Install and update
 
@@ -324,8 +327,9 @@ The folder tested last is kept in `~/.42pal/settings.json`
 (`"testers": {"<name>": {"project": "<path>"}}`) and offered first.
 
 **The visualizer**, when the tester has one, is offered after the results
-(`v` in the full screen, a menu choice in plain mode), only on a copy at the
-pinned commit (a ready copy):
+(`v` in the full screen, a menu choice in plain mode), under the name its
+own app gives it (`visualizer_label`, `visualizer_hint`,
+`visualizer_summary`), only on a copy at the pinned commit (a ready copy):
 
 ```
 [<python of 42pal>] ~/.42pal/testers/<name>/<launcher> <project> <visualizer...> --lang <code>
@@ -385,9 +389,9 @@ read and the goldens never contain:
    `.gitignore`, tag the version and push the tag before 42pal pins it.
 2. **In `pal42/testers.py`:** add or change its `Tester` with `tag` and
    `commit` (`git rev-parse <tag>^{commit}`), and what applies of
-   `platforms`, `python`, `streams`, `marker`, `visualizer`...
-3. **Translations:** the French of `summary` and `tests_title` in
-   `pal42/locales/fr.json`.
+   `platforms`, `python`, `streams`, `marker`, `visualizer` and its names...
+3. **Translations:** the French of `summary`, `tests_title` and the names of
+   its visualizer in `pal42/locales/fr.json`.
 4. **The goldens:** a new tester needs a recipe in `RECIPES` of
    `tools/record_tester_goldens.py` (how its own tests make a fake project,
    and the options that keep the run short). Then record, from a local clone
