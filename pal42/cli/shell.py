@@ -26,6 +26,7 @@ from pal42.catalog import load_catalog
 from pal42.cli import display
 from pal42.cli.workspace import Workspace
 from pal42.exam import AUDIENCES, ExamError, list_exams, load_exam
+# RETRY_OF_MODE and WARNING_SECONDS were defined here: still importable from here.
 from pal42.exam_session import RETRY_OF_MODE, WARNING_SECONDS, ExamSession
 from pal42.grader import grade
 from pal42.runners import runner_for
@@ -764,21 +765,16 @@ class Shell:
 
 	def begin(self, exam, mode, level):
 		"""Start an exam in `mode` ("exam" or "revision") at `level`, without menus."""
-		self.mode = mode
-		self.retry = exam.retry[RETRY_OF_MODE[mode]]
+		self.session.choose(exam, mode)
 		self.start(exam, level)
 
 	def start(self, exam, level):
 		"""Draw a subject at `level`, write it in the workspace and show it.
 
 		The exam's clock starts with the first subject only: passing a level
-		does not give more time.
+		does not give more time (session.start).
 		"""
-		self.exam = exam
-		self.level = level
-		self.variant = exam.draw(level, self.rng)
-		if self.started_at is None:
-			self.started_at = self.clock()
+		self.session.start(exam, level)
 		self.show_subject()
 		self._save()
 
@@ -826,8 +822,7 @@ class Shell:
 			self.console.print(display.time_up())
 			self.end_exam("time")
 			return True
-		if left < WARNING_SECONDS and not self.warned:
-			self.warned = True
+		if self.session.take_warning(left):
 			self.console.print(display.almost_over(left))
 		if command == "finish":
 			self.end_exam()
@@ -872,41 +867,34 @@ class Shell:
 			self.console.print(display.wait_message(wait))
 			return False
 		# What a KO would cost, said before grading.
-		self.console.print(display.retry_preview(self.retry.wait_after(self.failures + 1)))
+		self.console.print(display.retry_preview(self.session.wait_if_ko()))
 		result = self._grade_and_show(self.exam.compile_command)
 		if result is None:
 			# 42pal failed, not the rendu: no KO, no wait.
 			return False
 		if not result.passed:
-			self.failures += 1
-			wait = self.retry.wait_after(self.failures)
-			self.next_grademe_at = self.clock() + wait
-			self.console.print(display.next_grademe(wait, self.retry.wait_after(self.failures + 1)))
+			wait = self.session.fail()
+			self.console.print(display.next_grademe(wait, self.session.wait_if_ko()))
 			return False
 		return self._level_passed()
 
 	def _level_passed(self):
 		"""The current level is passed: its points, then the next level or the end.
 
-		Return True when the exam is over.
+		Return True when the exam is over. The cheat menu calls it too.
 		"""
-		# Passed: the next subject starts with no failure and no wait.
-		self.failures = 0
-		self.next_grademe_at = None
-		self.oks += 1
-		self.passed_levels.append(self.level)
-		self.console.print(display.points_won(self.exam.points_per_level, self.grade))
-		if self.grade >= 100:
+		passed = self.session.pass_level()
+		self.console.print(display.points_won(passed.points, passed.grade))
+		if passed.end == "passed":
 			self.console.print(display.exam_passed_panel(self.exam))
 			self.end_exam("passed")
 			return True
-		next_levels = [level for level in self.exam.playable_levels if level > self.level]
-		if not next_levels:
+		if passed.end == "no more levels":
 			# The next levels have no exercise yet: the exam stops below 100.
-			self.console.print(display.no_more_levels(self.grade))
+			self.console.print(display.no_more_levels(passed.grade))
 			self.end_exam("no more levels")
 			return True
-		self.start(self.exam, next_levels[0])
+		self.start(self.exam, passed.next_level)
 		return False
 
 	def _grade_and_show(self, compile_command):
@@ -948,7 +936,7 @@ class Shell:
 		except Exception:
 			self._internal_error(rendu)
 			return None
-		self.attempts += 1
+		self.session.count_attempt()
 		self.last_trace = log
 		self._keep_grade(result.passed)
 		return result
@@ -1066,12 +1054,12 @@ class Shell:
 
 	def show_status(self):
 		"""Show the exam, the level, the subject, the times and the next grademe."""
-		elapsed = self.clock() - self.started_at
+		elapsed = self.session.elapsed()
 		left = max(0, self._time_left())
-		if_ko = self.retry.wait_after(self.failures + 1)
+		if_ko = self.session.wait_if_ko()
 		self.console.print(display.status_table(
 			self.exam, self.level, self.variant, elapsed, left, self._wait_left(), if_ko,
-			f"{RETRY_OF_MODE[self.mode]} ({', '.join(map(display.points, self.retry.minutes))} min)",
+			f"{self.session.retry_name()} ({', '.join(map(display.points, self.retry.minutes))} min)",
 			self.grade, self.mode,
 		))
 
