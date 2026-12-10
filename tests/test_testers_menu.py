@@ -1118,9 +1118,6 @@ class TestTheCompletionOfAFolder(unittest.TestCase):
 				"~a\0b/c"):
 			self.assertIsNone(suggest_folder(typed), typed)
 
-if __name__ == "__main__":
-	unittest.main()
-
 def named_like(tester, name):
 	"""The fake `tester` with the visualizer of the real tester `name`, named as that one names it."""
 	real = testers.find(name)
@@ -1390,3 +1387,6 @@ class TestTheDisclaimer(FullScreenTest):
 		for line in display.tester_report(report, testers.find("libfterator"), Path("/tmp/libft")):
 			console.print(line)
 		self.assertIn("not an oracle", console.file.getvalue().splitlines()[-1])
+
+if __name__ == "__main__":
+	unittest.main()
