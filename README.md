@@ -539,6 +539,9 @@ header sits next to `ref.c`, under its own name.
 
 `./42pal check-catalog word_each set_find` checks only the named exercises.
 
+A tester of projects talks to 42pal as [docs/CONTRACT.md](docs/CONTRACT.md)
+says: its arguments, its JSON and the events of `--stream`.
+
 <details>
 <summary><b>How the CI works</b></summary>
 

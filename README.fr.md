@@ -557,6 +557,10 @@ référence se trouve à côté de `ref.c`, sous son propre nom.
 `./42pal check-catalog word_each set_find` ne vérifie que les exercices
 nommés.
 
+Un testeur de projets parle à 42pal comme le dit
+[docs/CONTRACT.md](docs/CONTRACT.md) (en anglais) : ses arguments, son JSON
+et les événements de `--stream`.
+
 <details>
 <summary><b>Comment fonctionne la CI</b></summary>
 
