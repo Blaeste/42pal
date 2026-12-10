@@ -2,7 +2,8 @@
 
 The cheat menu (pal42/cheat.py) is sealed in pal42/cheat.pack: its code
 cannot be changed without the passphrase, and it uses these names of the
-examshell. A rename would break it in silence, so they are pinned here.
+examshell. A rename would break it in silence, so they are pinned here,
+with the ExamSession behind them.
 
 Run all the tests from the project root with: python3 -m unittest -v
 """
@@ -18,6 +19,7 @@ from pal42.cli.shell import Shell
 from pal42.cli.workspace import Workspace
 from pal42.exam import load_exam
 from pal42.retry import RetryPolicy
+from pal42.session import SessionStore
 from pal42.themes import Theme
 from tests.helpers import ECHO
 # After pal42.cli, which puts the rich of vendor/ on the path.
@@ -72,3 +74,33 @@ class TestShellNames(unittest.TestCase):
 			with self.subTest(name):
 				self.assertTrue(callable(getattr(self.shell, name)))
 		self.assertEqual(self.shell._catalog(), (CATALOG, THEMES))
+
+class TestSessionOfTheShell(unittest.TestCase):
+	"""The ExamSession behind those names: each new exam keeps what the shell was given."""
+
+	def test_a_new_exam_keeps_the_clock_the_draws_the_mode_and_the_store(self):
+		"""_reset (back to the menus, an exam forgotten) starts afresh with the same clock, rng, mode and store.
+
+		start() draws through session.rng: a new Random there would change
+		the subjects of a seeded shell.
+		"""
+		tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(tmp.cleanup)
+		clock, rng = (lambda: 5000.0), Random(2)
+		store = SessionStore(Path(tmp.name) / ".42pal")
+		console = Console(file=io.StringIO(), width=100, color_system=None)
+		shell = Shell(console, None, None, Workspace(Path(tmp.name) / "42pal_exam"), rng=rng, clock=clock,
+			sleep=lambda seconds: None, mode="revision", store=store, catalog=CATALOG, themes=THEMES)
+		exam = load_exam("rank02", catalog=CATALOG, themes=THEMES)
+		shell.start(exam, 1)
+		before = shell.session
+		shell._reset()
+		self.assertIsNot(shell.session, before)
+		self.assertIsNone(shell.exam)
+		self.assertIsNone(shell.started_at)
+		self.assertIs(shell.rng, rng)
+		self.assertIs(shell.clock, clock)
+		self.assertEqual(shell.mode, "revision")
+		self.assertIs(shell.store, store)
+		shell.start(exam, 1)
+		self.assertEqual(shell.started_at, 5000.0)

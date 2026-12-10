@@ -86,9 +86,9 @@ def _of_the_session(name):
 	"""The attribute `name` of the shell is the one of its ExamSession, read and written."""
 	def get(shell):
 		return getattr(shell.session, name)
-	def set(shell, value):
+	def put(shell, value):
 		setattr(shell.session, name, value)
-	return property(get, set, doc=f"The {name} of the exam (self.session.{name}).")
+	return property(get, put, doc=f"The {name} of the exam (self.session.{name}).")
 
 class Shell:
 	"""One exam session in the terminal.
