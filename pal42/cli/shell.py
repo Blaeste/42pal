@@ -486,7 +486,9 @@ class Shell:
 			items = [("again", t("Run again"), t("same folder"), ""),
 				("another", t("Another folder"), "", "")]
 			if tester.visualizer:
-				items.append(("visualize", t("Visualize"), t("the sort, operation by operation"), ""))
+				# Named as the tester's own app names it (testers.Tester): Compare for Printerator.
+				summary = t(tester.visualizer_summary) if tester.visualizer_summary else ""
+				items.append(("visualize", t(tester.visualizer_label), summary, ""))
 			choice = self._numbered_menu((t("What now?"), items), first=False)
 			if choice is BACK:
 				return

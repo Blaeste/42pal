@@ -8,6 +8,7 @@ import asyncio
 import io
 import json
 import os
+import re
 import tempfile
 import threading
 import unittest
@@ -1120,6 +1121,12 @@ class TestTheCompletionOfAFolder(unittest.TestCase):
 if __name__ == "__main__":
 	unittest.main()
 
+def named_like(tester, name):
+	"""The fake `tester` with the visualizer of the real tester `name`, named as that one names it."""
+	real = testers.find(name)
+	return replace(tester, visualizer=real.visualizer, visualizer_label=real.visualizer_label,
+		visualizer_hint=real.visualizer_hint, visualizer_summary=real.visualizer_summary)
+
 class TestTheVisualizerOfATester(FullScreenTest, TestersTestCase):
 	"""v in the results: 42pal pauses and opens the visualizer of the tester in the terminal, then comes back."""
 
@@ -1156,6 +1163,21 @@ class TestTheVisualizerOfATester(FullScreenTest, TestersTestCase):
 			self.assertIs(app.screen, screen)
 
 	@screen_test
+	async def test_the_v_key_says_what_the_tester_calls_its_visualizer(self):
+		for name, hint, other in (("printerator", "v compare", "visualize"), ("pushterator", "v visualize", "compare")):
+			with self.subTest(tester=name):
+				self.tester = named_like(self.tester, name)
+				app = self.exam_app()
+				self.configure(app.shell, self.tester)
+				app.settings_file = self.settings
+				app.run_in_terminal = lambda command: None
+				async with app.run_test(size=(100, 40)) as pilot:
+					screen = await self.results(pilot, app)
+					shown = str(screen.query_one("#session-hints").render())
+					self.assertIn(hint, shown)
+					self.assertNotIn(other, shown)
+
+	@screen_test
 	async def test_no_visualizer_no_v(self):
 		self.tester = replace(self.tester, visualizer=())
 		app = self.exam_app()
@@ -1172,8 +1194,8 @@ class TestTheVisualizerOfATester(FullScreenTest, TestersTestCase):
 
 class TestTheVisualizerInText(TestersTestCase):
 
-	def test_visualize_in_the_menu_after_the_results(self):
-		tester = replace(self.tester, visualizer=("--visualize",))
+	def menu(self, tester):
+		"""What the text shell prints when the student opens the visualizer of `tester` after its results; its commands."""
 		testers.install(tester, self.testers_root, environ={})
 		console = Console(file=io.StringIO(), width=100, color_system=None)
 		script = Script("", "pw", TESTERS, LIBFTERATOR, str(self.project), "3", "4", BACK, QUIT)
@@ -1183,11 +1205,36 @@ class TestTheVisualizerInText(TestersTestCase):
 		commands = []
 		shell.run_command = commands.append
 		shell.run()
-		text = console.file.getvalue()
-		# What now? 1 Run again, 2 Another folder, 3 Visualize, 4 Back.
-		self.assertIn("3. Visualize", text)
+		return console.file.getvalue(), commands
+
+	def test_visualize_in_the_menu_after_the_results(self):
+		text, commands = self.menu(replace(self.tester, visualizer=("--visualize",)))
+		# What now? 1 Run again, 2 Another folder, 3 Visualize, 4 Back: no words of a tester that gives none.
+		self.assertRegex(text, r"(?m)^  3\. Visualize *$")
+		self.assertNotIn("operation", text)
 		self.assertEqual(len(commands), 1)
 		self.assertIn("--visualize", commands[0])
+
+	def test_each_tester_names_its_visualizer_in_the_menu(self):
+		for name, line in (
+				("pushterator", "3. Visualize        the sort, operation by operation"),
+				("linerator", "3. Visualize        the reads of get_next_line, read() after read()"),
+				("printerator", "3. Compare          ft_printf beside printf, conversion by conversion")):
+			with self.subTest(tester=name):
+				text, commands = self.menu(named_like(self.tester, name))
+				self.assertIn(f"  {line}\n", text)
+				self.assertEqual(len(commands), 1)
+
+	def test_in_french(self):
+		self.addCleanup(i18n.set_language, "en")
+		i18n.set_language("fr")
+		for name, label, summary in (
+				("pushterator", "Visualiser", "le tri, opération par opération"),
+				("linerator", "Visualiser", "les lectures de get_next_line, read() après read()"),
+				("printerator", "Comparer", "ft_printf à côté de printf, conversion par conversion")):
+			with self.subTest(tester=name):
+				text, _ = self.menu(named_like(self.tester, name))
+				self.assertRegex(text, rf"(?m)^  3\. {label} +{re.escape(summary)}$")
 
 class TestTheReportOfATester(unittest.TestCase):
 	"""What 42pal shows of the results of a tester: its own title, and the same failure once."""
