@@ -347,9 +347,9 @@ mode 42pal starts it with `subprocess.run`.
   the `ops` of the tests and the `levels` of the suites.
 - `ms` of every test, in the JSON and in the events.
 - `level` of a test (Pushterator's `bench_N` runs).
-- `ops` of a test outside a benchmark row: Pushterator gives it on 223 tests
-  of its golden (`sorted`, `size_*`, `random`, `strategy_*`...), drawn
-  nowhere.
+- `ops` of a test outside a benchmark row: Pushterator gives it on 219 tests
+  of its golden (`sorted`, `size_*`, `random`, `strategy_*`, `bench_mode`...),
+  drawn nowhere.
 - `key` of a check: shown nowhere.
 - The events `start`, `phase` and `error`.
 - The exit code, and the lines that are not events (except in an error's

@@ -18,6 +18,7 @@ Run all the tests from the project root with: python3 -m unittest -v
 
 import io
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -165,6 +166,19 @@ def replay(tester, run, root, on_progress):
 	with mock.patch.object(testers, "_commit", return_value=tester.commit):
 		report = testers.run(replayed, project, "en", root, on_progress=on_progress)
 	return report, json.loads(called.read_text(encoding="utf-8"))
+
+def panel_lines(rows):
+	"""For each row of the JSON's `suites`, a pattern of its line in the panel: its label first.
+
+	The label is the one of the JSON (never its name), cut as display._cells cuts it, to the room
+	of its group (22 characters at most); a benchmark row has its label whole.
+	"""
+	for row in rows:
+		label = row["label"]
+		room = min(22, max(len(other["label"]) for other in rows if other["group"] == row["group"]))
+		if not row.get("levels") and len(label) > room:
+			label = label[:room - 1] + "…"
+		yield rf"(?m)^ {re.escape(label)}\s"
 
 def plain(lines, width=120):
 	"""What rich prints of `lines` (a list, or one thing), without colors."""
@@ -407,7 +421,8 @@ class TestTheReplay(unittest.TestCase):
 				self.assertEqual(display.tester_panel(progress.suites, progress.results).plain, panel)
 				for row in data.get("suites") or []:
 					self.assertIn(row["group"], panel)
-					self.assertIn(row["label"][:21], panel)
+				for line in panel_lines(data.get("suites") or []):
+					self.assertRegex(panel, line)
 
 class TestTheTesterScreen(FullScreenTest):
 	"""The goldens in the TesterScreen: the checks and the failures as they come, then the report and the panel."""
@@ -467,8 +482,11 @@ class TestTheTesterScreen(FullScreenTest):
 				self.assertIn("✗ " + golden.data["error"]["title"], text)
 			suites = golden.data.get("suites") or []
 			self.assertEqual(screen.suites_panel.has_class("-shown"), bool(suites))
+			panel = str(screen.suites_panel.render())
 			for row in suites:
-				self.assertIn(row["group"], str(screen.suites_panel.render()))
+				self.assertIn(row["group"], panel)
+			for line in panel_lines(suites):
+				self.assertRegex(panel, line)
 			await pilot.press("escape")
 			await pilot.pause()
 			self.assertIsNot(pilot.app.screen, screen)
