@@ -213,11 +213,13 @@ How the report draws them:
 
 ### `error`
 
-`{"title": ..., "detail": ...}` when the tester could not test. The title is
-shown in red (`✗ <title>`), the detail in a red box when it is not empty. An
-empty title becomes "`<tester>` stopped before the end."; an empty object
-counts as no error. The checks done before the error are still shown; the
-pinned testers then give `"tests": []`.
+`{"title": ..., "detail": ...}` when the tester could not test, or stopped
+before the end. The title is shown in red (`✗ <title>`), the detail in a red
+box when it is not empty. An empty title becomes "`<tester>` stopped before
+the end."; an empty object counts as no error. The checks and the tests done
+before the error are still shown. The pinned testers give `"tests": []` when
+the tests could not run; libfterator gives those it has when its test runner
+stops before the end.
 
 ### `suites`: names and panel (optional)
 
@@ -293,12 +295,16 @@ start, step subject, check..., error                       (the tester cannot te
 
 - Only libfterator has a `build` step; it sends no `phase` and one `plan`
   without `suites`.
-- Linerator and Printerator send `plan` twice, the second time smaller
-  (Linerator 254 then 239 tests), once they know what runs.
+- Linerator and Printerator send a second `plan`, smaller, when the project
+  calls malloc fewer times than they planned to make it fail (254 then 239
+  tests in Linerator's golden).
 - The `test` events are the tests of the JSON, in the same order. The
-  `check` events are its checks, maybe in another order: libfterator runs its
-  checks in a pool, and its stream follows them as they end.
-- The `error` event comes last, after the checks.
+  `check` events are its checks, maybe in another order: libfterator checks
+  the files after the functions, and its report puts them first.
+- The `error` event comes last, most often after the checks. libfterator can
+  also send it right after `start` (a file of the project it cannot read),
+  after `step build` (its tests do not build with this libft) or after its
+  tests (they stopped before the end).
 
 **What the student sees while it runs:**
 
@@ -350,7 +356,7 @@ mode 42pal starts it with `subprocess.run`.
 - JSON `bench` (Pushterator): ignored; 42pal works the benchmarks out from
   the `ops` of the tests and the `levels` of the suites.
 - `ms` of every test, in the JSON and in the events.
-- `level` of a test (Pushterator's `bench_N` runs).
+- `level` of a test (Pushterator's `bench_N` runs that reach one).
 - `ops` of a test outside a benchmark row: Pushterator gives it on 219 tests
   of its golden (`sorted`, `size_*`, `random`, `strategy_*`, `bench_mode`...),
   drawn nowhere.
@@ -368,19 +374,29 @@ read and the goldens never contain:
   has no panel.
 - `log` from Pushterator, Linerator and Printerator (`null`): no "Full log"
   line.
-- `notes` from libfterator, Pushterator and Linerator (always `[]`); only
-  Printerator gives one, when the project has no bonus rule.
+- `notes`, except the one in Printerator's golden: the bonus is not tested
+  (no bonus rule, or `make bonus` fails). libfterator gives one when it took
+  the functions missing with `make` from `make bonus`, Linerator one with the
+  `BUFFER_SIZE` that fail, Printerator another with the conversions that
+  fail. Pushterator gives none (always `[]`).
 - The `build` step from Pushterator, Linerator and Printerator.
-- A check of status `WARN`.
+- A check of status `WARN`: the four testers can give some (a README that
+  does not say how AI was used...).
 - A test of status `MISSING`: libfterator gives it for a function absent
   from the library, never in its golden, whose fake library has all of them.
-- A `detail` for libfterator's error: it can be `""` (no red box).
+- A `detail` for libfterator's error: `""` in its golden, an empty folder (no
+  red box), else mostly the end of what make printed, or why its tests did
+  not build or stopped.
+- An `error` with tests: libfterator's, when its test runner stops before the
+  end (section 4).
 
 ### Worth knowing
 
-- Pushterator's checks go Makefile, Code, then Makefile again: 42pal heads
-  the group "Makefile" twice, in the report and live.
-- libfterator's live checks come in another order than its report.
+- When push_swap builds, Pushterator's checks go Makefile, Code, then
+  Makefile again: 42pal heads the group "Makefile" twice, in the report and
+  live.
+- libfterator's live checks come in another order than its report: the files
+  after the functions live, first in the report.
 
 ## 8. Adding a tester, or a new version
 
