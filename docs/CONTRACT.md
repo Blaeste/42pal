@@ -13,9 +13,9 @@ recorded in `tests/data/testers/` and replayed through 42pal's real code by
 | Tester      | Project       | Tag    | Commit    |
 |-------------|---------------|--------|-----------|
 | libfterator | libft         | v2.2.3 | `6b87c0b` |
-| Pushterator | push_swap     | v1.3.3 | `2d7515a` |
+| Pushterator | push_swap     | v1.3.4 | `3d55367` |
 | Linerator   | get_next_line | v1.1.6 | `9c19251` |
-| Printerator | ft_printf     | v1.0.5 | `1801bd7` |
+| Printerator | ft_printf     | v1.0.6 | `803a888` |
 
 In short: 42pal clones a tester at a pinned tag, runs its launcher on the
 student's folder with `--json <file> --no-color --lang <code> --stream`,
@@ -421,6 +421,6 @@ read and the goldens never contain:
    42pal. Commit the goldens with the pin.
 5. **Run the tests:** `python3 -m unittest`. `tests/test_tester_goldens.py`
    fails when a golden is not of the pinned version ("goldens recorded from
-   v1.3.2, 42pal pins v1.3.3: run python3 tools/record_tester_goldens.py
+   v1.3.3, 42pal pins v1.3.4: run python3 tools/record_tester_goldens.py
    pushterator") and on an event 42pal does not know: add it to `EVENTS`,
    to `Progress.update` if 42pal should use it, and to this file.
