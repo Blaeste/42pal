@@ -1118,9 +1118,6 @@ class TestTheCompletionOfAFolder(unittest.TestCase):
 				"~a\0b/c"):
 			self.assertIsNone(suggest_folder(typed), typed)
 
-if __name__ == "__main__":
-	unittest.main()
-
 def named_like(tester, name):
 	"""The fake `tester` with the visualizer of the real tester `name`, named as that one names it."""
 	real = testers.find(name)
@@ -1176,6 +1173,28 @@ class TestTheVisualizerOfATester(FullScreenTest, TestersTestCase):
 					shown = str(screen.query_one("#session-hints").render())
 					self.assertIn(hint, shown)
 					self.assertNotIn(other, shown)
+
+	@screen_test
+	async def test_the_v_key_in_french(self):
+		"""In French the v key is translated like the rest of the footer: comparer for Printerator."""
+		self.addCleanup(i18n.set_language, "en")
+		i18n.set_language("fr")
+		for name, hint, other in (
+				("printerator", "v comparer", "visualiser"),
+				("pushterator", "v visualiser", "comparer"),
+				("linerator", "v visualiser", "comparer")):
+			with self.subTest(tester=name):
+				self.tester = named_like(self.tester, name)
+				app = self.exam_app()
+				self.configure(app.shell, self.tester)
+				app.settings_file = self.settings
+				app.run_in_terminal = lambda command: None
+				async with app.run_test(size=(100, 40)) as pilot:
+					screen = await self.results(pilot, app)
+					shown = str(screen.query_one("#session-hints").render())
+					self.assertIn(hint, shown)
+					self.assertNotIn(other, shown)
+					self.assertIn("esc retour", shown)
 
 	@screen_test
 	async def test_no_visualizer_no_v(self):
@@ -1390,3 +1409,6 @@ class TestTheDisclaimer(FullScreenTest):
 		for line in display.tester_report(report, testers.find("libfterator"), Path("/tmp/libft")):
 			console.print(line)
 		self.assertIn("not an oracle", console.file.getvalue().splitlines()[-1])
+
+if __name__ == "__main__":
+	unittest.main()

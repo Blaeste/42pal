@@ -1,4 +1,4 @@
-{"event": "start", "tester": "libfterator", "version": "2.2.2", "lang": "en"}
+{"event": "start", "tester": "libfterator", "version": "2.2.3", "lang": "en"}
 {"event": "step", "step": "subject"}
 {"event": "check", "key": "readme.exists", "group": "README", "label": "README.md at the root", "status": "OK", "detail": ""}
 {"event": "check", "key": "readme.first_line", "group": "README", "label": "First line in italics with the logins", "status": "OK", "detail": ""}

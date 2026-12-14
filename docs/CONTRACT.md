@@ -12,10 +12,10 @@ recorded in `tests/data/testers/` and replayed through 42pal's real code by
 
 | Tester      | Project       | Tag    | Commit    |
 |-------------|---------------|--------|-----------|
-| libfterator | libft         | v2.2.2 | `5022e9e` |
-| Pushterator | push_swap     | v1.3.2 | `b4b3d6f` |
-| Linerator   | get_next_line | v1.1.5 | `59251d0` |
-| Printerator | ft_printf     | v1.0.4 | `a2af51a` |
+| libfterator | libft         | v2.2.3 | `6b87c0b` |
+| Pushterator | push_swap     | v1.3.3 | `2d7515a` |
+| Linerator   | get_next_line | v1.1.6 | `9c19251` |
+| Printerator | ft_printf     | v1.0.5 | `1801bd7` |
 
 In short: 42pal clones a tester at a pinned tag, runs its launcher on the
 student's folder with `--json <file> --no-color --lang <code> --stream`,
@@ -27,28 +27,28 @@ never reads its exit code.
 
 Each tester is a `Tester` in `TESTERS` (`pal42/testers.py`):
 
-| Field         | Default             | Meaning |
-|---------------|---------------------|---------|
-| `name`        | (required)          | Its name in the menus, and its folder: `~/.42pal/testers/<name>/`. |
-| `project`     | (required)          | The project it tests ("Where is your libft?"). |
-| `summary`     | (required)          | One line for the menu. Marked for translation (`pal42/locales/fr.json`). |
-| `url`         | (required)          | Its git repository. |
-| `tag`         | (required)          | The tag 42pal installs. |
-| `commit`      | (required)          | The commit of that tag. An install whose commit differs installs nothing. |
-| `launcher`    | (required)          | The program at the root of its repository. |
-| `prefix`      | `""`                | Written before the name of each function its `suites` do not name (`ft_` for libfterator, which gives none). |
-| `marker`      | `""`                | A file at the root of a project of its kind (`libft.h`): folders with it are offered, marked with ★. |
-| `marker_text` | `""`                | When set, the marker must also contain this text (a `Makefile` that speaks of `push_swap`). |
-| `platforms`   | `("linux",)`        | The values of `sys.platform` it runs on (by prefix). On others it is listed, and says so. |
-| `formats`     | `(1,)`              | The values of `format` 42pal reads from its JSON. |
-| `languages`   | `("en", "fr")`      | The languages it speaks; 42pal asks for English otherwise. |
-| `streams`     | `False`             | True when it gives its results as they come (`--stream`). The four pinned testers do. |
-| `python`      | `True`              | True when its launcher is a Python script, run with 42pal's own Python; else it runs as it is. |
-| `tests_title` | `"The functions"`   | The title of its tests in the report and of its panel. Marked for translation. |
-| `visualizer`  | `()`                | The arguments after the project that open its visualizer, if it has one (`("--visualize",)`). |
-| `visualizer_label` | `"Visualize"` | What its own app calls the visualizer: the item of the menu after the results in plain mode (`"Compare"` for Printerator). Marked for translation. |
-| `visualizer_hint` | `"visualize"` | The same, in lower case: the `v` key in the footer of the full screen (`"compare"`). Marked for translation. |
-| `visualizer_summary` | `""` | A short line on what it shows, beside the menu item (`"the sort, operation by operation"`); none by default. Marked for translation. |
+| Field                | Default             | Meaning |
+|----------------------|---------------------|---------|
+| `name`               | (required)          | Its name in the menus, and its folder: `~/.42pal/testers/<name>/`. |
+| `project`            | (required)          | The project it tests ("Where is your libft?"). |
+| `summary`            | (required)          | One line for the menu. Marked for translation (`pal42/locales/fr.json`). |
+| `url`                | (required)          | Its git repository. |
+| `tag`                | (required)          | The tag 42pal installs. |
+| `commit`             | (required)          | The commit of that tag. An install whose commit differs installs nothing. |
+| `launcher`           | (required)          | The program at the root of its repository. |
+| `prefix`             | `""`                | Written before the name of each function its `suites` do not name (`ft_` for libfterator, which gives none). |
+| `marker`             | `""`                | A file at the root of a project of its kind (`libft.h`): folders with it are offered, marked with ★. |
+| `marker_text`        | `""`                | When set, the marker must also contain this text (a `Makefile` that speaks of `push_swap`). |
+| `platforms`          | `("linux",)`        | The values of `sys.platform` it runs on (by prefix). On others it is listed, and says so. |
+| `formats`            | `(1,)`              | The values of `format` 42pal reads from its JSON. |
+| `languages`          | `("en", "fr")`      | The languages it speaks; 42pal asks for English otherwise. |
+| `streams`            | `False`             | True when it gives its results as they come (`--stream`). The four pinned testers do. |
+| `python`             | `True`              | True when its launcher is a Python script, run with 42pal's own Python; else it runs as it is. |
+| `tests_title`        | `"The functions"`   | The title of its tests in the report and of its panel. Marked for translation. |
+| `visualizer`         | `()`                | The arguments after the project that open its visualizer, if it has one (`("--visualize",)`). |
+| `visualizer_label`   | `"Visualize"`       | What its own app calls the visualizer: the item of the menu after the results in plain mode (`"Compare"` for Printerator). Marked for translation. |
+| `visualizer_hint`    | `"visualize"`       | The same, in lower case: the `v` key in the footer of the full screen (`"compare"`). Marked for translation. |
+| `visualizer_summary` | `""`                | A short line on what it shows, beside the menu item (`"the sort, operation by operation"`); none by default. Marked for translation. |
 
 ## 2. Install and update
 
@@ -141,7 +141,7 @@ the tester could not test (then with `error`). From Linerator's golden,
 shortened:
 
 ```json
-{"format": 1, "tester": "linerator", "version": "1.1.5", "lang": "en", "seed": 42, "log": null,
+{"format": 1, "tester": "linerator", "version": "1.1.6", "lang": "en", "seed": 42, "log": null,
  "error": null, "notes": [],
  "conformity": [{"key": "files.mandatory", "group": "Files", "label": "The 3 files of the subject at the root",
                  "status": "OK", "detail": ""}],
@@ -213,11 +213,13 @@ How the report draws them:
 
 ### `error`
 
-`{"title": ..., "detail": ...}` when the tester could not test. The title is
-shown in red (`✗ <title>`), the detail in a red box when it is not empty. An
-empty title becomes "`<tester>` stopped before the end."; an empty object
-counts as no error. The checks done before the error are still shown; the
-pinned testers then give `"tests": []`.
+`{"title": ..., "detail": ...}` when the tester could not test, or stopped
+before the end. The title is shown in red (`✗ <title>`), the detail in a red
+box when it is not empty. An empty title becomes "`<tester>` stopped before
+the end."; an empty object counts as no error. The checks and the tests done
+before the error are still shown. The pinned testers give `"tests": []` when
+the tests could not run; libfterator gives those it has when its test runner
+stops before the end.
 
 ### `suites`: names and panel (optional)
 
@@ -293,12 +295,16 @@ start, step subject, check..., error                       (the tester cannot te
 
 - Only libfterator has a `build` step; it sends no `phase` and one `plan`
   without `suites`.
-- Linerator and Printerator send `plan` twice, the second time smaller
-  (Linerator 254 then 239 tests), once they know what runs.
+- Linerator and Printerator send a second `plan`, smaller, when the project
+  calls malloc fewer times than they planned to make it fail (254 then 239
+  tests in Linerator's golden).
 - The `test` events are the tests of the JSON, in the same order. The
-  `check` events are its checks, maybe in another order: libfterator runs its
-  checks in a pool, and its stream follows them as they end.
-- The `error` event comes last, after the checks.
+  `check` events are its checks, maybe in another order: libfterator checks
+  the files after the functions, and its report puts them first.
+- The `error` event comes last, most often after the checks. libfterator can
+  also send it right after `start` (a file of the project it cannot read),
+  after `step build` (its tests do not build with this libft) or after its
+  tests (they stopped before the end).
 
 **What the student sees while it runs:**
 
@@ -350,7 +356,7 @@ mode 42pal starts it with `subprocess.run`.
 - JSON `bench` (Pushterator): ignored; 42pal works the benchmarks out from
   the `ops` of the tests and the `levels` of the suites.
 - `ms` of every test, in the JSON and in the events.
-- `level` of a test (Pushterator's `bench_N` runs).
+- `level` of a test (Pushterator's `bench_N` runs that reach one).
 - `ops` of a test outside a benchmark row: Pushterator gives it on 219 tests
   of its golden (`sorted`, `size_*`, `random`, `strategy_*`, `bench_mode`...),
   drawn nowhere.
@@ -368,19 +374,29 @@ read and the goldens never contain:
   has no panel.
 - `log` from Pushterator, Linerator and Printerator (`null`): no "Full log"
   line.
-- `notes` from libfterator, Pushterator and Linerator (always `[]`); only
-  Printerator gives one, when the project has no bonus rule.
+- `notes`, except the one in Printerator's golden: the bonus is not tested
+  (no bonus rule, or `make bonus` fails). libfterator gives one when it took
+  the functions missing with `make` from `make bonus`, Linerator one with the
+  `BUFFER_SIZE` that fail, Printerator another with the conversions that
+  fail. Pushterator gives none (always `[]`).
 - The `build` step from Pushterator, Linerator and Printerator.
-- A check of status `WARN`.
+- A check of status `WARN`: the four testers can give some (a README that
+  does not say how AI was used...).
 - A test of status `MISSING`: libfterator gives it for a function absent
   from the library, never in its golden, whose fake library has all of them.
-- A `detail` for libfterator's error: it can be `""` (no red box).
+- A `detail` for libfterator's error: `""` in its golden, an empty folder (no
+  red box), else mostly the end of what make printed, or why its tests did
+  not build or stopped.
+- An `error` with tests: libfterator's, when its test runner stops before the
+  end (section 4).
 
 ### Worth knowing
 
-- Pushterator's checks go Makefile, Code, then Makefile again: 42pal heads
-  the group "Makefile" twice, in the report and live.
-- libfterator's live checks come in another order than its report.
+- When push_swap builds, Pushterator's checks go Makefile, Code, then
+  Makefile again: 42pal heads the group "Makefile" twice, in the report and
+  live.
+- libfterator's live checks come in another order than its report: the files
+  after the functions live, first in the report.
 
 ## 8. Adding a tester, or a new version
 
@@ -405,6 +421,6 @@ read and the goldens never contain:
    42pal. Commit the goldens with the pin.
 5. **Run the tests:** `python3 -m unittest`. `tests/test_tester_goldens.py`
    fails when a golden is not of the pinned version ("goldens recorded from
-   v1.3.1, 42pal pins v1.3.2: run python3 tools/record_tester_goldens.py
+   v1.3.2, 42pal pins v1.3.3: run python3 tools/record_tester_goldens.py
    pushterator") and on an event 42pal does not know: add it to `EVENTS`,
    to `Progress.update` if 42pal should use it, and to this file.

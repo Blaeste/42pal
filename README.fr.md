@@ -302,8 +302,8 @@ fonction avec ses tests en échec, les comportements indéfinis (non comptés),
 le verdict et le log complet. `r` relance le test, `f` teste un autre
 dossier. Avec Pushterator, Linerator et Printerator, `v` ouvre leur
 visualiseur (du tri, des lectures, ou le comparateur entre ft_printf et
-printf ; `Visualiser` en `--plain`) : 42pal s'efface et revient quand tu le
-quittes.
+printf ; `Visualiser` (`Comparer` pour Printerator) en `--plain`) : 42pal
+s'efface et revient quand tu le quittes.
 
 <p align="center">
   <img src="docs/images/visualizer.png" alt="Le visualiseur de Pushterator : les piles a et b, l'opération en cours, les compteurs et le récapitulatif" width="760">

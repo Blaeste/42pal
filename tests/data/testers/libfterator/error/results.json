@@ -1,7 +1,7 @@
 {
  "format": 1,
  "tester": "libfterator",
- "version": "2.2.2",
+ "version": "2.2.3",
  "lang": "en",
  "seed": 42,
  "log": "<tester>/out/libfterator_<date>.log",

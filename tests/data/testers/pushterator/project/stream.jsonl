@@ -1,4 +1,4 @@
-{"event": "start", "tester": "pushterator", "version": "1.3.2", "lang": "en"}
+{"event": "start", "tester": "pushterator", "version": "1.3.3", "lang": "en"}
 {"event": "step", "step": "subject"}
 {"event": "check", "key": "make.name", "group": "Makefile", "label": "NAME is push_swap", "status": "OK", "detail": ""}
 {"event": "check", "key": "make.rules", "group": "Makefile", "label": "Rules $(NAME), all, clean, fclean, re", "status": "OK", "detail": ""}
