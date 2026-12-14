@@ -1,4 +1,4 @@
-{"event": "start", "tester": "printerator", "version": "1.0.4", "lang": "en"}
+{"event": "start", "tester": "printerator", "version": "1.0.5", "lang": "en"}
 {"event": "step", "step": "subject"}
 {"event": "check", "key": "make.build", "group": "Makefile", "label": "make builds libftprintf.a", "status": "KO", "detail": "no Makefile at the root"}
 {"event": "check", "key": "code.header", "group": "Code", "label": "ft_printf.h with the prototype of ft_printf", "status": "KO", "detail": "no ft_printf.h"}

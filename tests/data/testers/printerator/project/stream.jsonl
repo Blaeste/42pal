@@ -1,4 +1,4 @@
-{"event": "start", "tester": "printerator", "version": "1.0.4", "lang": "en"}
+{"event": "start", "tester": "printerator", "version": "1.0.5", "lang": "en"}
 {"event": "step", "step": "subject"}
 {"event": "check", "key": "make.name", "group": "Makefile", "label": "NAME is libftprintf.a", "status": "OK", "detail": ""}
 {"event": "check", "key": "make.rules", "group": "Makefile", "label": "Rules $(NAME), all, clean, fclean, re", "status": "OK", "detail": ""}

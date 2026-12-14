@@ -1,7 +1,7 @@
 {
  "tester": "printerator",
- "tag": "v1.0.4",
- "commit": "a2af51adcc393da944f74ae302e65f95b9c09cdd",
+ "tag": "v1.0.5",
+ "commit": "1801bd74a42421bae0dfbe36ec4bfb97184502fe",
  "runs": {
   "project": {
    "command": [
