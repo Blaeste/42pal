@@ -289,8 +289,8 @@ each subject check, each function with its failing tests, the undefined
 behaviors (not counted), the verdict and the full log. `r` reruns it, `f`
 tests another folder. With Pushterator, Linerator and Printerator, `v`
 opens their visualizer (of the sort, of the reads, or the ft_printf vs
-printf comparator; `Visualize` with `--plain`): 42pal steps aside and comes
-back when you close it.
+printf comparator; `Visualize` (`Compare` for Printerator) with `--plain`):
+42pal steps aside and comes back when you close it.
 
 <p align="center">
   <img src="docs/images/visualizer.png" alt="The Pushterator visualizer: stacks a and b, the current operation, the counters and the recap" width="760">
