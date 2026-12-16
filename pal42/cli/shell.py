@@ -473,7 +473,11 @@ class Shell:
 			self.use_tester(tester)
 
 	def use_tester(self, tester):
-		"""Download the tester if needed, ask the folder, run it, show the results; again until Back."""
+		"""Download the tester if needed, ask the folder, run it, show the results; again until Back.
+
+		The visualizer gives What now? back under the results, which are
+		still there: nothing runs again, only Run again does.
+		"""
 		if not testers_core.available(tester):
 			self.console.print(t("{tester} runs on Linux only.", tester=tester.name), markup=False)
 			self.console.print()
@@ -483,19 +487,24 @@ class Shell:
 		project = self._ask_project(tester)
 		while project is not None:
 			self._show_tester_report(tester, project)
-			items = [("again", t("Run again"), t("same folder"), ""),
-				("another", t("Another folder"), "", "")]
-			if tester.visualizer:
-				# Named as the tester's own app names it (testers.Tester): Compare for Printerator.
-				summary = t(tester.visualizer_summary) if tester.visualizer_summary else ""
-				items.append(("visualize", t(tester.visualizer_label), summary, ""))
-			choice = self._numbered_menu((t("What now?"), items), first=False)
+			choice = self._what_now(tester)
+			while choice == "visualize":
+				self._visualize(tester, project)
+				choice = self._what_now(tester)
 			if choice is BACK:
 				return
 			if choice == "another":
 				project = self._ask_project(tester)
-			elif choice == "visualize":
-				self._visualize(tester, project)
+
+	def _what_now(self, tester):
+		"""The menu after the results: "again", "another", "visualize" (when the tester has a visualizer), or BACK."""
+		items = [("again", t("Run again"), t("same folder"), ""),
+			("another", t("Another folder"), "", "")]
+		if tester.visualizer:
+			# Named as the tester's own app names it (testers.Tester): Compare for Printerator.
+			summary = t(tester.visualizer_summary) if tester.visualizer_summary else ""
+			items.append(("visualize", t(tester.visualizer_label), summary, ""))
+		return self._numbered_menu((t("What now?"), items), first=False)
 
 	def _visualize(self, tester, project):
 		"""The visualizer of the tester on `project`, on this terminal, until it is left."""
