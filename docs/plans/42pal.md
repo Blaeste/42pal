@@ -25,7 +25,7 @@ Un outil pour les étudiants de 42 Mulhouse qui simule tous les exams (piscine e
 
 ```
 42pal/
-├── 42pal                # script de lancement (python3 -m pal42)
+├── 42pal                # script de lancement (python3 -c avec update.BOOTSTRAP)
 ├── pal42/               # le cœur, sans aucun affichage, réutilisé par le web
 │   ├── model.py variant.py subject.py catalog.py
 │   ├── grader.py trace.py harness.py checks.py exam.py session.py
