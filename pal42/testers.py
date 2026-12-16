@@ -351,6 +351,8 @@ class Report:
 	suites: list = None
 	# The tests of the last plan of --stream (0 when none came), None for a run not streamed: its JSON has no plan.
 	planned: int = None
+	# Those of them that count (Progress.tests_counted): None when the plan does not say, or for a run not streamed.
+	counted: int = None
 
 	@property
 	def names(self):
@@ -380,15 +382,27 @@ class Report:
 
 	@property
 	def never_ran(self):
-		"""How many tests of the plan never ran: the tester stopped before them (libfterator's test runner killed)."""
-		return max(0, self.planned - len(self.tests)) if self.planned is not None else 0
+		"""How many tests of the plan that count never ran: the tester stopped before them (its test runner killed).
+
+		The plan says how many of its tests count (counted): those outside
+		info that never ran are the counted ones minus those outside info
+		that came, never more than the tests that never ran. When it does not
+		say, every test that never ran counts. A complete run has none.
+		"""
+		if self.planned is None:
+			return 0
+		missing = max(0, self.planned - len(self.tests))
+		if self.counted is None or not missing:
+			return missing
+		return min(missing, max(0, self.counted - sum(test.function != "info" for test in self.tests)))
 
 	@property
 	def test_score(self):
-		"""The tests passed out of those counted and those that never ran: the undefined cases (INFO) are not counted.
+		"""The tests passed out of those counted and those that count that never ran: an undefined case (INFO) is not.
 
-		A test that never ran is not passed. Which of them would have been
-		undefined cases cannot be known: they all count.
+		A test that never ran is not passed. When the plan does not say which
+		of its tests count, the undefined cases among them cannot be known:
+		they all count.
 		"""
 		counted = [test for test in self.tests if test.function != "info" and test.status != "INFO"]
 		return sum(not test.bad for test in counted), len(counted) + self.never_ran
@@ -410,6 +424,9 @@ class Progress:
 	step: str = ""
 	checks: list = field(default_factory=list)
 	tests_total: int = 0
+	# Those of them that count (outside info): the counted of the plan, else the sum of its suites, which leave
+	# info out; None when the plan does not say. Only for the score: the progress is out of tests_total.
+	tests_counted: int = None
 	tests_done: int = 0
 	# The tests failed so far.
 	bad: list = field(default_factory=list)
@@ -432,7 +449,12 @@ class Progress:
 		elif kind == "plan":
 			total = _count(event.get("tests"))
 			self.tests_total = self.tests_total if total is None else total
-			self.suites = suites_of(event) or self.suites
+			suites = suites_of(event)
+			self.suites = suites or self.suites
+			counted = _count(event.get("counted"))
+			if counted is None and suites:
+				counted = sum(row["tests"] for row in suites)
+			self.tests_counted = counted
 		elif kind == "check":
 			check = check_of(event)
 			self.checks.append(check)
@@ -597,7 +619,7 @@ def _run(tester, project, lang, root, timeout, on_progress):
 	report = parse(data, tester, output)
 	# The total of the tests comes from the plan: those that never ran are not passed. Not for an error of 42pal.
 	if progress is not None and report.data is not None:
-		report.planned = progress.tests_total
+		report.planned, report.counted = progress.tests_total, progress.tests_counted
 	return report
 
 def visualizer_command(tester, project, lang="en", root=None):

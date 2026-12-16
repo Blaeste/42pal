@@ -82,8 +82,9 @@ if "--stream" in args:
 	else:
 		emit("step", step="build")
 		# The plans it gives (stream_plans, for the tests: never read from its JSON), else the tests it has.
+		# A plan is its count of tests, or all its fields.
 		for planned in data.get("stream_plans") or [len(data["tests"])]:
-			emit("plan", tests=planned)
+			emit("plan", **(planned if isinstance(planned, dict) else {"tests": planned}))
 		emit("step", step="tests")
 		for test in data["tests"]:
 			emit("test", **test)
@@ -566,7 +567,11 @@ class TestRun(TesterTestCase):
 		return testers.run(self.tester, self.project, "en", self.root, on_progress=lambda progress, item: None)
 
 	def test_a_run_that_stops_counts_the_tests_it_planned(self):
-		"""Tests that never ran are not passed: out of the last plan, not out of the results that came."""
+		"""Tests that never ran are not passed: out of the last plan, not out of the results that came.
+
+		A plan that does not say which of its tests count (no counted, no
+		suites): they all do, the undefined cases too.
+		"""
 		report = self.stream(results(stream_plans=[7], error={
 			"title": "The tests stopped before the end: 5 result(s) for 7 test(s).", "detail": ""}))
 		self.assertIn("--stream", report.data["args"])
@@ -589,6 +594,63 @@ class TestRun(TesterTestCase):
 		self.assertEqual(report.planned, 3)
 		self.assertEqual(report.test_score, (3, 3))
 		self.assertTrue(report.passed)
+
+	def test_the_tests_that_count_come_from_the_plan(self):
+		"""libfterator: counted, the tests of its plan outside info/. Only those that never ran are added."""
+		progress = []
+		(self.project / "result.json").write_text(json.dumps(results(stream_plans=[{"tests": 8, "counted": 6}],
+			error={"title": "The tests stopped before the end: 5 result(s) for 6 test(s).", "detail": ""})))
+		self.install()
+		report = testers.run(self.tester, self.project, "en", self.root,
+			on_progress=lambda now, item: progress.append((now.tests_done, now.tests_total)))
+		self.assertEqual((report.planned, report.counted), (8, 6))
+		# The 4 tests counted, and 2 of the 3 that never ran: the third was an undefined case.
+		self.assertEqual(report.test_score, (3, 6))
+		self.assertFalse(report.passed)
+		# The progress is out of all the tests the tester runs.
+		self.assertEqual(progress[-1], (5, 8))
+
+	def test_the_suites_of_the_plan_are_the_tests_that_count(self):
+		"""The -erators: their suites leave the undefined cases (info) out."""
+		suites = [{"key": "isalpha", "tests": 2}, {"key": "strlcat", "tests": 4}]
+		report = self.stream(results(stream_plans=[{"tests": 8, "suites": suites}]))
+		self.assertEqual((report.planned, report.counted), (8, 6))
+		self.assertEqual(report.test_score, (3, 6))
+		# counted, when the plan gives it too, comes first.
+		report = self.stream(results(stream_plans=[{"tests": 8, "counted": 5, "suites": suites}]))
+		self.assertEqual((report.counted, report.test_score), (5, (3, 5)))
+
+	def test_only_undefined_cases_that_never_ran_change_nothing(self):
+		"""They are never counted, and an undefined case is never a failure: the verdict stays OK (no error)."""
+		report = self.stream(results(conformity=results()["conformity"][:1], tests=results()["tests"][:3],
+			stream_plans=[{"tests": 6, "counted": 3}]))
+		self.assertEqual(report.test_score, (3, 3))
+		self.assertTrue(report.passed)
+
+	def test_a_complete_run_keeps_its_count(self):
+		"""Planned as counted, a test may end as an undefined case (Printerator's malloc_failures/no_malloc)."""
+		tests = results()["tests"][:3] + [{"name": "malloc/no_malloc", "status": "INFO", "detail": "", "ms": 1},
+			results()["tests"][4]]
+		for plan in ({"tests": 5, "counted": 4}, {"tests": 5, "suites": [{"key": "isalpha", "tests": 2},
+				{"key": "strlcat", "tests": 1}, {"key": "malloc", "tests": 1}]}):
+			with self.subTest(plan=plan):
+				report = self.stream(results(conformity=results()["conformity"][:1], tests=tests, stream_plans=[plan]))
+				self.assertEqual(report.test_score, (3, 3))
+				self.assertTrue(report.passed)
+
+	def test_a_count_of_the_wrong_shape_is_not_read(self):
+		"""Then the plan says nothing of the tests that count: they all do."""
+		for counted in ("4", -1, True, 4.5, None):
+			with self.subTest(counted=counted):
+				report = self.stream(results(stream_plans=[{"tests": 7, "counted": counted}]))
+				self.assertIsNone(report.counted)
+				self.assertEqual(report.test_score, (3, 6))
+
+	def test_the_last_plan_says_which_tests_count(self):
+		"""A later plan that does not say it: every test of it counts."""
+		report = self.stream(results(stream_plans=[{"tests": 9, "counted": 4}, {"tests": 7}]))
+		self.assertEqual((report.planned, report.counted), (7, None))
+		self.assertEqual(report.test_score, (3, 6))
 
 	def test_a_plan_smaller_than_the_results_takes_nothing_away(self):
 		report = self.stream(results(stream_plans=[2]))
