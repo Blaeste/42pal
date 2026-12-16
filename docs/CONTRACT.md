@@ -385,8 +385,8 @@ read and the goldens never contain:
 - A test of status `MISSING`: libfterator gives it for a function absent
   from the library, never in its golden, whose fake library has all of them.
 - A `detail` for libfterator's error: `""` in its golden, an empty folder (no
-  red box), else mostly the end of what make printed, or why its tests did
-  not build or stopped.
+  red box), else mostly the end of what make printed, why its tests did not
+  build or stopped, or the files it cannot read.
 - An `error` with tests: libfterator's, when its test runner stops before the
   end (section 4).
 
