@@ -704,7 +704,7 @@ class TesterScreen(Screen):
 	goes back (dismissed with None).
 	"""
 
-	# The counter changes at most this often (seconds); a check or a failure shows at once.
+	# The counter changes at most this often (seconds) for a test that passes; anything else shows at once.
 	PROGRESS_EVERY = 0.1
 	# The panel of the suites shows from this width of the terminal.
 	PANEL_FROM = 100
@@ -808,11 +808,16 @@ class TesterScreen(Screen):
 		self.app.call_from_thread(self.show_report, report)
 
 	def progress_from_thread(self, progress, item):
-		"""From the thread of the tester: a check or a failure at once, the counter now and then."""
+		"""From the thread of the tester: a check, a failure, any event but a test at once; the counter now and then.
+
+		The tests that pass come by the hundred: shown at most every
+		PROGRESS_EVERY. The other events are few: a step, a plan, the error
+		of a run stopped before its last test, whose count stays on screen.
+		"""
 		now = time.monotonic()
 		shows_lines = item is not None and (isinstance(item, testers_core.Check) or item.bad)
 		last = progress.tests_total and progress.tests_done == progress.tests_total
-		if not shows_lines and not last and now - self.shown_at < self.PROGRESS_EVERY:
+		if item is not None and not shows_lines and not last and now - self.shown_at < self.PROGRESS_EVERY:
 			return
 		self.shown_at = now
 		text = display.tester_progress(self.tester, progress)

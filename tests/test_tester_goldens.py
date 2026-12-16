@@ -496,8 +496,8 @@ class TestTheTesterScreen(FullScreenTest):
 			await pilot.pause(0.05)
 		self.fail(f"never {what}")
 
-	async def check_screen(self, pilot, tester, run):
-		golden = load(tester, run)
+	async def check_screen(self, pilot, tester, run, golden=None):
+		golden = golden or load(tester, run)
 		root = Path(self.tmp.name) / "replay" / tester.name / run
 		finished, release = threading.Event(), threading.Event()
 		self.addCleanup(release.set)
@@ -508,7 +508,7 @@ class TestTheTesterScreen(FullScreenTest):
 				last[:] = [progress]
 				on_progress(progress, item)
 
-			report, _ = replay(tester, run, root, keep)
+			report, _ = replay(tester, run, root, keep, golden)
 			finished.set()
 			release.wait(30)
 			return report
@@ -532,13 +532,17 @@ class TestTheTesterScreen(FullScreenTest):
 			await self.until(pilot, lambda: display.tester_progress(tester, last[0])
 				in str(screen.query_one("#activity").render()), "the last count in the activity line")
 			self.assertEqual(screen.suites_panel.has_class("-shown"), bool(golden.plan_suites))
+			if golden.run == "stopped":
+				self.assertIn("libfterator · tests 490/539 ", str(screen.query_one("#activity").render()))
 			self.assertTrue(screen.busy)
 			release.set()
 			await self.until(pilot, lambda: not screen.busy, f"the report of {tester.name} {run}")
-			# The report in place of what came live, its verdict in the header too.
+			# The report in place of what came live, its verdict in the header too. A normal run: from its JSON
+			# alone; one that stopped, out of the tests it planned.
+			planned = golden.planned if golden.run == "stopped" else None
 			text = log_text(screen)
-			self.assertIn(verdict(golden.data), text)
-			self.assertIn(verdict(golden.data), str(screen.query_one("#header").render()))
+			self.assertIn(verdict(golden.data, planned), text)
+			self.assertIn(verdict(golden.data, planned), str(screen.query_one("#header").render()))
 			self.assertNotIn("Failed so far", text)
 			if golden.data["error"]:
 				self.assertIn("✗ " + golden.data["error"]["title"], text)
@@ -565,6 +569,10 @@ class TestTheTesterScreen(FullScreenTest):
 				for run in RUNS:
 					with self.subTest(tester=tester.name, run=run):
 						await self.check_screen(pilot, tester, run)
+			with self.subTest(tester="libfterator", run="stopped"):
+				golden = Stopped(Path(self.tmp.name) / "stopped")
+				self.assertEqual(verdict(golden.data, golden.planned), "✗ KO  subject 29/29 · tests 109/539")
+				await self.check_screen(pilot, golden.tester, golden.run, golden)
 
 if __name__ == "__main__":
 	unittest.main()
