@@ -314,10 +314,11 @@ start, step subject, check..., error                       (the tester cannot te
 - The `test` events are the tests of the JSON, in the same order. The
   `check` events are its checks, maybe in another order: libfterator checks
   the files after the functions, and its report puts them first.
-- The `error` event comes last, most often after the checks. libfterator can
-  also send it right after `start` (a file of the project it cannot read),
-  after `step build` (its tests do not build with this libft) or after its
-  tests (they stopped before the end).
+- The `error` event comes last, most often after the checks. Each of the
+  four sends it right after `start` for a file of the project it cannot
+  read (section 7, Worth knowing); libfterator also after `step build` (its
+  tests do not build with this libft) or after its tests (they stopped
+  before the end).
 
 **What the student sees while it runs:**
 
@@ -398,9 +399,10 @@ read and the goldens never contain:
   does not say how AI was used...).
 - A test of status `MISSING`: libfterator gives it for a function absent
   from the library, never in its golden, whose fake library has all of them.
-- A `detail` for libfterator's error: `""` in its golden, an empty folder (no
-  red box), else mostly the end of what make printed, why its tests did not
-  build or stopped, or the files it cannot read.
+- A `detail` for an error: libfterator's is `""` in its golden, an empty
+  folder (no red box), else mostly the end of what make printed, or why its
+  tests did not build or stopped; any of the four gives the files it cannot
+  read (Worth knowing, below).
 - An `error` with tests: libfterator's, when its test runner stops before the
   end (section 4).
 
@@ -411,6 +413,17 @@ read and the goldens never contain:
   live.
 - libfterator's live checks come in another order than its report: the files
   after the functions live, first in the report.
+- **The copy of the project** (the four testers): a link that leads inside
+  the project stays a link to the same place inside the copy, even when it
+  gives the whole path; one that leads out of the project is not copied (at
+  42, git pushes the link, not what it points to), so make in the copy never
+  writes into a folder of the student through a link. A file of the project
+  the tester cannot read (no read right, a named pipe, a socket...) stops
+  the run before any check: the error "Unreadable file in the project: X"
+  (or "N unreadable files in the project: X, Y, Z, …"), whose detail lists
+  each file with its reason (10 at most), and only the `start` and `error`
+  events. Pushterator, Linerator and Printerator exit with 1, libfterator
+  with 2. 42pal shows it like any other error.
 
 ## 8. Adding a tester, or a new version
 
