@@ -609,14 +609,15 @@ def visualizer_command(tester, project, lang="en", root=None):
 		"--lang", lang]
 
 def _execute(command, cwd, timeout, on_progress=None):
-	"""Run `command` in a session of its own; return (what it printed, True when it took more than `timeout` s, Progress).
+	"""Run `command` in a session of its own; return (what it printed, True when it took too long, its Progress).
 
 	With on_progress, each event of --stream goes to it as it comes, and only
-	the other lines are kept; the Progress is then the one at the end, else None. The whole session (the tester and everything
-	it started) is killed once the tester ends, takes too long, or something
-	fails here: nothing is left running, and a process that keeps the output
-	open cannot hold 42pal. 42pal stopped (its terminal closed, SIGTERM)
-	kills it too, from whatever thread (run_program): then Stopped.
+	the other lines are kept; the Progress is the one at the end (None
+	without on_progress). The whole session (the tester and everything it
+	started) is killed once the tester ends, takes more than `timeout` s, or
+	something fails here: nothing is left running, and a process that keeps
+	the output open cannot hold 42pal. 42pal stopped (its terminal closed,
+	SIGTERM) kills it too, from whatever thread (run_program): then Stopped.
 	"""
 	timed_out = threading.Event()
 	output = []
