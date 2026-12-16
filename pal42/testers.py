@@ -349,6 +349,8 @@ class Report:
 	data: dict = None
 	# The suites as the tester names and draws them (suites_of), when it gives them.
 	suites: list = None
+	# The tests of the last plan of --stream (0 when none came), None for a run not streamed: its JSON has no plan.
+	planned: int = None
 
 	@property
 	def names(self):
@@ -377,15 +379,24 @@ class Report:
 		return sum(check.status == "OK" for check in counted), len(counted)
 
 	@property
+	def never_ran(self):
+		"""How many tests of the plan never ran: the tester stopped before them (libfterator's test runner killed)."""
+		return max(0, self.planned - len(self.tests)) if self.planned is not None else 0
+
+	@property
 	def test_score(self):
-		"""The tests passed out of those counted: the undefined cases (INFO) are not."""
+		"""The tests passed out of those counted and those that never ran: the undefined cases (INFO) are not counted.
+
+		A test that never ran is not passed. Which of them would have been
+		undefined cases cannot be known: they all count.
+		"""
 		counted = [test for test in self.tests if test.function != "info" and test.status != "INFO"]
-		return sum(not test.bad for test in counted), len(counted)
+		return sum(not test.bad for test in counted), len(counted) + self.never_ran
 
 	@property
 	def passed(self):
 		return (self.error is None and all(check.status != "KO" for check in self.checks)
-			and not any(test.bad for test in self.tests))
+			and not any(test.bad for test in self.tests) and not self.never_ran)
 
 # The events of --stream that 42pal knows (docs/CONTRACT.md). Progress.update reads step, plan, check
 # and test; start, phase and error change nothing: the error comes from the JSON at the end. A tester
@@ -566,7 +577,7 @@ def _run(tester, project, lang, root, timeout, on_progress):
 		# Only the version of 42pal is sure to know --stream: an older one kept gives its results at the end.
 		streaming = on_progress is not None and tester.streams and _commit(path) == tester.commit
 		try:
-			output, timed_out = _execute(command + ["--stream"] if streaming else command, path, timeout,
+			output, timed_out, progress = _execute(command + ["--stream"] if streaming else command, path, timeout,
 				on_progress if streaming else None)
 		except OSError as error:
 			return failed(t("{tester} could not start.", tester=tester.name), str(error))
@@ -583,7 +594,11 @@ def _run(tester, project, lang, root, timeout, on_progress):
 			# What the tester printed after it: its traceback, when it broke while writing them.
 			detail = "\n\n".join(part for part in (str(error), _tail(output)) if part)
 			return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), detail, output)
-	return parse(data, tester, output)
+	report = parse(data, tester, output)
+	# The total of the tests comes from the plan: those that never ran are not passed. Not for an error of 42pal.
+	if progress is not None and report.data is not None:
+		report.planned = progress.tests_total
+	return report
 
 def visualizer_command(tester, project, lang="en", root=None):
 	"""The command that opens the visualizer of the tester on `project`, or None (no visualizer, not installed)."""
@@ -594,10 +609,10 @@ def visualizer_command(tester, project, lang="en", root=None):
 		"--lang", lang]
 
 def _execute(command, cwd, timeout, on_progress=None):
-	"""Run `command` in a session of its own; return (what it printed, True when it took more than `timeout` s).
+	"""Run `command` in a session of its own; return (what it printed, True when it took more than `timeout` s, Progress).
 
 	With on_progress, each event of --stream goes to it as it comes, and only
-	the other lines are kept. The whole session (the tester and everything
+	the other lines are kept; the Progress is then the one at the end, else None. The whole session (the tester and everything
 	it started) is killed once the tester ends, takes too long, or something
 	fails here: nothing is left running, and a process that keeps the output
 	open cannot hold 42pal. 42pal stopped (its terminal closed, SIGTERM)
@@ -605,6 +620,7 @@ def _execute(command, cwd, timeout, on_progress=None):
 	"""
 	timed_out = threading.Event()
 	output = []
+	progress = Progress() if on_progress is not None else None
 
 	def read(process):
 		"""What the tester prints, until its output closes: the events to on_progress, the rest to output."""
@@ -619,7 +635,6 @@ def _execute(command, cwd, timeout, on_progress=None):
 		watcher = threading.Thread(target=watch, daemon=True)
 		watcher.start()
 		try:
-			progress = Progress()
 			if on_progress is not None:
 				on_progress(progress, None)
 			for line in process.stdout:
@@ -636,7 +651,7 @@ def _execute(command, cwd, timeout, on_progress=None):
 
 	run_program(command, read, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
 		stdin=subprocess.DEVNULL, cwd=cwd)
-	return "".join(output), timed_out.is_set()
+	return "".join(output), timed_out.is_set(), progress
 
 def _event(line):
 	"""The event of a line of --stream, or None for any other line."""

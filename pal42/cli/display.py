@@ -536,7 +536,8 @@ def tester_report(report, tester, project):
 			lines.append(line)
 			if check.status != "OK" and check.detail:
 				lines += _details(check.detail, indent=14)
-	if report.functions:
+	# Also a run stopped before its first test: none of the tests it planned passed.
+	if report.functions or report.never_ran:
 		passed, total = report.test_score
 		section = Text("\n" + t(tester.tests_title), style="bold")
 		section.append_text(_score(passed, total))
@@ -782,7 +783,7 @@ def tester_verdict(report):
 	scores = []
 	if report.checks:
 		scores.append(t("subject {passed}/{total}", passed=report.conformity_score[0], total=report.conformity_score[1]))
-	if report.functions:
+	if report.functions or report.never_ran:
 		scores.append(t("tests {passed}/{total}", passed=report.test_score[0], total=report.test_score[1]))
 	# The level of each benchmark, when the tester gives them.
 	for row in report.suites or ():

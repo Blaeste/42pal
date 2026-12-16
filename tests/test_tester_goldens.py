@@ -83,10 +83,44 @@ class Golden:
 		return [event for event in self.of("test") if event["status"] not in NOT_BAD]
 
 	@property
+	def planned(self):
+		"""The tests of its last plan, or None without a plan."""
+		plans = self.of("plan")
+		return plans[-1]["tests"] if plans else None
+
+	@property
 	def plan_suites(self):
 		"""The suites of the last plan that has some."""
 		plans = [event["suites"] for event in self.of("plan") if event.get("suites")]
 		return plans[-1] if plans else []
+
+# libfterator v2.2.3 on its fake whose ft_lstmap kills its parent (recorded by hand): its test runner dies after
+# 490 of its 539 tests. Its events and its JSON are those of its golden cut there, then this error.
+STOPPED_AT = 490
+STOPPED_DETAIL = "The test runner: killed by SIGKILL.\nThis run is not a pass: run it again."
+
+class Stopped(Golden):
+	"""libfterator's project golden as its test runner stops after STOPPED_AT tests, written in `folder`.
+
+	Its plan of 539 tests, the first 490 test events (those of the real run,
+	name by name), then its error: last in the events, in the JSON with
+	the 490 results.
+	"""
+
+	def __init__(self, folder):
+		self.tester = testers.find("libfterator")
+		self.run = "stopped"
+		self.folder = Path(folder)
+		whole = load(self.tester, "project")
+		error = {"title": f"The tests stopped before the end: {STOPPED_AT} result(s) for {whole.planned} test(s).",
+			"detail": STOPPED_DETAIL}
+		tests = [number for number, event in enumerate(whole.events) if event["event"] == "test"]
+		self.events = whole.events[:tests[STOPPED_AT - 1] + 1] + [{"event": "error", **error}]
+		self.data = dict(whole.data, tests=whole.data["tests"][:STOPPED_AT], error=error)
+		self.folder.mkdir(parents=True)
+		(self.folder / "stream.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n"
+			for event in self.events), encoding="utf-8")
+		(self.folder / "results.json").write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
 
 _LOADED = {}
 
@@ -119,25 +153,28 @@ def stale(tester):
 				f"{tester.commit[:12]}: run {RECORD} {tester.name}")
 	return None
 
-def verdict(data):
+def verdict(data, planned=None):
 	"""The verdict 42pal must draw for the JSON `data`, worked out from the JSON alone.
 
 	The levels of the benchmarks are the tester's own (its "bench", which
 	42pal never reads): 42pal works them out again from the operations of
-	the runs and the levels of the suites, and must find the same.
+	the runs and the levels of the suites, and must find the same. planned:
+	the tests of the last plan, when the run stopped before them all (they
+	never ran: none of them passed).
 	"""
 	checks = data.get("conformity") or []
 	tests = data.get("tests") or []
 	functions = [test for test in tests if test["name"].split("/")[0] != "info"]
+	never_ran = max(0, planned - len(tests)) if planned is not None else 0
 	good = not data.get("error") and all(check["status"] != "KO" for check in checks) \
-		and all(test["status"] in NOT_BAD for test in tests)
+		and all(test["status"] in NOT_BAD for test in tests) and not never_ran
 	scores = []
 	if checks:
 		scores.append(f"subject {sum(check['status'] == 'OK' for check in checks)}/"
 			f"{sum(check['status'] in ('OK', 'KO') for check in checks)}")
 	if functions:
 		counted = [test for test in functions if test["status"] != "INFO"]
-		scores.append(f"tests {sum(test['status'] in NOT_BAD for test in counted)}/{len(counted)}")
+		scores.append(f"tests {sum(test['status'] in NOT_BAD for test in counted)}/{len(counted) + never_ran}")
 	if tests:
 		scores += [f"{size}: {bench['level']}" for size, bench in (data.get("bench") or {}).items()]
 	return ("✓ OK" if good else "✗ KO") + ("  " + " · ".join(scores) if scores else "")
@@ -155,12 +192,12 @@ def install_replay(tester, golden, root):
 		encoding="utf-8")
 	return replace(tester, python=True), called
 
-def replay(tester, run, root, on_progress):
-	"""Run the golden `run` of `tester` through the real testers.run; return (its report, how 42pal ran it).
+def replay(tester, run, root, on_progress, golden=None):
+	"""Run the golden `run` of `tester` (or `golden`) through the real testers.run; return (its report, how 42pal ran it).
 
 	The commit of the copy is the pin: 42pal asks it to stream.
 	"""
-	replayed, called = install_replay(tester, load(tester, run), root)
+	replayed, called = install_replay(tester, golden or load(tester, run), root)
 	project = Path(root) / "project"
 	project.mkdir(exist_ok=True)
 	with mock.patch.object(testers, "_commit", return_value=tester.commit):
@@ -351,6 +388,31 @@ class TestTheReplay(unittest.TestCase):
 					for note in data["notes"]:
 						self.assertIn("! " + note, text)
 					self.assertEqual("Full log:" in text, bool(data["log"]))
+
+	def test_a_run_that_stops_is_out_of_the_tests_it_planned(self):
+		"""libfterator's test runner killed after 490 of its 539 tests: 490 out of 539 live, and in the report.
+
+		The tests that never ran are not passed: they count in the totals,
+		and make the verdict KO, as its error does.
+		"""
+		golden = Stopped(self.root / "stopped")
+		last = []
+
+		def on_progress(progress, item):
+			last[:] = [progress]
+
+		report, _ = replay(golden.tester, golden.run, self.root / "run", on_progress, golden)
+		self.assertIn("libfterator · tests 490/539 ", display.tester_progress(golden.tester, last[0]))
+		self.assertEqual((report.planned, len(report.tests)), (539, 490))
+		self.assertEqual(report.error, (golden.data["error"]["title"], STOPPED_DETAIL))
+		text = plain(display.tester_report(report, golden.tester, self.root))
+		self.assertIn("✗ The tests stopped before the end: 490 result(s) for 539 test(s).", text)
+		self.assertIn("killed by SIGKILL", text)
+		# 109 of the 490 that ran pass (a fake libft), and the 49 that never ran do not: the undefined cases
+		# that were to come last are among them.
+		self.assertIn("The functions 109/539", text)
+		self.assertIn("✗ KO  subject 29/29 · tests 109/539", text)
+		self.assertEqual(verdict(golden.data, golden.planned), "✗ KO  subject 29/29 · tests 109/539")
 
 	def test_the_benchmarks_are_those_the_tester_finds(self):
 		"""42pal works the levels and the counts out again (it never reads "bench"): the same as the tester's."""
