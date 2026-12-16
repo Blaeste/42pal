@@ -1,4 +1,4 @@
-"""Command-line entry point: run as `python3 -m pal42` runs it, by the ./42pal launcher (update.BOOTSTRAP)."""
+"""Command-line entry point: run by the ./42pal launcher as `python3 -m pal42` would run it (update.BOOTSTRAP)."""
 
 import sys
 
