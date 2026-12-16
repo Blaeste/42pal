@@ -323,7 +323,8 @@ start, step subject, check..., error                       (the tester cannot te
 
 - **Plain mode:** a spinner with the progress line only, then the report.
 - **Full screen:** the progress line in the activity bar (at most every
-  0.1 s; at once for a check, a failure, and the last test), the checks
+  0.1 s for a test that does not fail, but at once for the last test and for
+  any other event: a check, a failure, a step, a plan, an error), the checks
   under "The subject", the failures under "Failed so far", and the panel of
   the suites from 100 columns. At the end the report takes the place of all
   that, and the panel shows the final results.
