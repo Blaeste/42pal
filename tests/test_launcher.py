@@ -19,8 +19,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from pal42 import __version__
+from pal42 import __version__, update
 from pal42.__main__ import too_old_python
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,8 +44,19 @@ PYTHON3 = '#!/bin/sh\nexec {python} "$@"\n'
 # A python3 that says it is 3.9.6: the sitecustomize of its folder, run at its start, changes sys.version_info.
 OLD_PYTHON3 = '#!/bin/sh\nPYTHONPATH={folder}${{PYTHONPATH:+:$PYTHONPATH}}\nexport PYTHONPATH\nexec {python} "$@"\n'
 SITECUSTOMIZE = 'import sys\nsys.version_info = (3, 9, 6, "final", 0)\n'
-# The stand-in pal42: where it is, where it runs, its arguments.
-STAND_IN = "import json, os, sys\nprint(json.dumps([__file__, os.getcwd(), sys.argv[1:]]))\n"
+# The stand-in pal42: where it is, where it runs, its arguments, its name and where Python looks for modules.
+STAND_IN = "import json, os, sys\nprint(json.dumps([__file__, os.getcwd(), sys.argv[1:], __name__, sys.path]))\n"
+# What a folder of the student may hold, named like what 42pal imports: run instead of it, it says so.
+DECOY = 'import sys\nsys.exit("the decoy {name} of the current folder ran")\n'
+
+def decoys(folder):
+	"""In `folder`: a pal42 package, and modules named like those of Python that 42pal and its start import."""
+	(folder / "pal42").mkdir(parents=True)
+	(folder / "pal42" / "__init__.py").write_text(DECOY.format(name="pal42"), encoding="utf-8")
+	(folder / "pal42" / "__main__.py").write_text(DECOY.format(name="pal42"), encoding="utf-8")
+	for name in ("runpy", "argparse", "json"):
+		(folder / f"{name}.py").write_text(DECOY.format(name=name), encoding="utf-8")
+	return folder
 
 def write_script(path, text):
 	path.write_text(text, encoding="utf-8")
@@ -138,12 +150,22 @@ class TestTheFolderOfTheLauncher(unittest.TestCase):
 		return path
 
 	def assertRunsTheCopy(self, script, cwd=None, env=None):
-		"""Run with two arguments: the stand-in runs, from the folder of the copy, in `cwd`, with both."""
+		"""Run with two arguments: the stand-in runs as __main__, from the folder of the copy, in `cwd`, with both.
+
+		Python looks for modules in the folder of the copy first, never in
+		the current folder: return the rest of sys.path.
+		"""
 		cwd = cwd or self.elsewhere
 		done = run([script, "two words", "--plain"], cwd, env or self.env)
 		self.assertEqual(done.returncode, 0, done.stderr)
-		self.assertEqual(json.loads(done.stdout),
-			[str(self.folder / "pal42" / "__main__.py"), str(cwd), ["two words", "--plain"]])
+		where, ran_in, args, name, path = json.loads(done.stdout)
+		self.assertEqual([where, ran_in, args, name],
+			[str(self.folder / "pal42" / "__main__.py"), str(cwd), ["two words", "--plain"], "__main__"])
+		self.assertEqual(path[0], str(self.folder))
+		self.assertNotIn("", path)
+		if cwd != self.folder:
+			self.assertNotIn(str(cwd), path)
+		return path[1:]
 
 	def test_the_fake_readlink_has_no_f(self):
 		"""As on macOS before 12.3: the launcher as it was, readlink -f, fails with it."""
@@ -186,11 +208,56 @@ class TestTheFolderOfTheLauncher(unittest.TestCase):
 		(self.tmp / "decoy" / "the clone").mkdir(parents=True)
 		self.assertRunsTheCopy("the clone/42pal", cwd=self.tmp, env={**self.env, "CDPATH": str(self.tmp / "decoy")})
 
+	def test_a_pal42_folder_where_it_runs_is_not_run(self):
+		"""python3 -m would put the current folder first in sys.path: its pal42/, its runpy.py would run instead."""
+		self.assertRunsTheCopy(self.launcher, cwd=decoys(self.tmp / "decoys"))
+
+	def test_the_pythonpath_of_the_user_comes_after(self):
+		mine = self.tmp / "my modules"
+		path = self.assertRunsTheCopy(self.launcher, env={**self.env, "PYTHONPATH": f"{mine}{os.pathsep}{self.tmp}"})
+		self.assertEqual(path[:2], [str(mine), str(self.tmp)])
+
 	def test_the_real_launcher_through_two_symlinks(self):
 		first = self.link(self.tmp / "my bin" / "42pal", SCRIPT)
 		second = self.link(self.tmp / "other bin" / "pal", os.path.relpath(first, self.tmp / "other bin"))
 		done = run([second, "--version"], self.elsewhere, self.env)
 		self.assertEqual((done.returncode, done.stdout, done.stderr), (0, f"42pal {__version__}\n", ""))
+
+class TestTheRealLauncherAmongDecoys(unittest.TestCase):
+	"""The real ./42pal, and the restart after an update, run from a folder of decoys: the real 42pal runs."""
+
+	def setUp(self):
+		tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(tmp.cleanup)
+		self.folder = decoys(Path(tmp.name).resolve() / "work")
+		# The python3 of the tests first in PATH: 3.10 when the suite runs on /usr/bin/python3.
+		self.env = first_in_path(fake_folder(tmp.name, "bin", python3=PYTHON3.format(python=shlex.quote(sys.executable))))
+
+	def test_the_launcher(self):
+		done = run([SCRIPT, "--version"], self.folder, self.env)
+		self.assertEqual((done.returncode, done.stdout, done.stderr), (0, f"42pal {__version__}\n", ""))
+
+	def test_the_restart_runs_the_bootstrap_of_the_launcher(self):
+		"""restart() starts 42pal as ./42pal does, never with -m: the same code, in the same Python."""
+		launcher = SCRIPT.read_text(encoding="utf-8")
+		self.assertIn(f"exec python3 -c '{update.BOOTSTRAP}' \"$@\"", launcher)
+		self.assertEqual([line for line in launcher.splitlines() if line.startswith("exec ")],
+			["exec python3 -c 'import sys"])
+		with mock.patch.object(os, "execv") as execv, mock.patch.object(sys, "argv", ["/x/__main__.py", "--plain"]):
+			update.restart()
+		execv.assert_called_once_with(sys.executable, [sys.executable, "-c", update.BOOTSTRAP, "--plain"])
+		done = run([sys.executable, "-c", update.BOOTSTRAP, "--version"], self.folder, {**self.env, "PYTHONPATH": str(ROOT)})
+		self.assertEqual((done.returncode, done.stdout, done.stderr), (0, f"42pal {__version__}\n", ""))
+
+	def test_the_restart_finds_42pal_without_the_launcher(self):
+		"""Started by python3 -m pal42 in its own folder, with no PYTHONPATH: its folder is put first in it."""
+		for before, after in ((None, str(ROOT)), (str(ROOT), str(ROOT)), (f"{ROOT}{os.pathsep}/a", f"{ROOT}{os.pathsep}/a"),
+				("/a", f"{ROOT}{os.pathsep}/a")):
+			with self.subTest(before=before):
+				environ = {} if before is None else {"PYTHONPATH": before}
+				with mock.patch.dict(os.environ, environ, clear=True), mock.patch.object(os, "execv"):
+					update.restart()
+					self.assertEqual(os.environ["PYTHONPATH"], after)
 
 if __name__ == "__main__":
 	unittest.main()
