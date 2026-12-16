@@ -201,6 +201,15 @@ class TestTheTextMenus(TestersTestCase):
 		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, "7", "back", BACK, QUIT)
 		self.assertIn("No folder number 7", text)
 
+	def test_a_run_that_stops_says_the_tests_it_planned(self):
+		"""The plain shell streams: 3 passed out of the 4 counted and the 2 that never ran."""
+		(self.project / "result.json").write_text(json.dumps(results(stream_plans=[7], error={
+			"title": "The tests stopped before the end: 5 result(s) for 7 test(s).", "detail": ""})))
+		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, "y", str(self.project), DONE, BACK, QUIT)
+		self.assertIn("✗ The tests stopped before the end: 5 result(s) for 7 test(s).", text)
+		self.assertIn("The functions 3/6", text)
+		self.assertIn("✗ KO  subject 1/2 · tests 3/6", text)
+
 	def test_mistakes_are_said(self):
 		testers.install(self.tester, self.testers_root, environ={})
 		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, "cd nowhere", "dance", "help", "back", BACK, QUIT)
@@ -1323,6 +1332,20 @@ class TestTheReportOfATester(unittest.TestCase):
 		self.assertIn("killed by SIGKILL", text)
 		self.assertIn("ft_isalpha", text)
 		self.assertNotIn("could not run", text)
+		# Its plan streamed: the tests out of those it planned, the 8 that never ran not passed.
+		text = self.text(replace(testers.parse(data, libfterator), planned=10), libfterator)
+		self.assertIn("The functions 2/10", text)
+		self.assertIn("✗ KO  tests 2/10", text)
+		# Stopped before its first test: none of them passed.
+		report = replace(testers.parse(dict(data, tests=[]), libfterator), planned=10)
+		text = self.text(report, libfterator)
+		self.assertIn("The functions 0/10", text)
+		self.assertIn("✗ KO  tests 0/10", text)
+		# No plan, or not streamed: no tests, no total.
+		for planned in (0, None):
+			text = self.text(replace(report, planned=planned), libfterator)
+			self.assertNotIn("The functions", text)
+			self.assertIn("\n✗ KO\n", text)
 
 	def test_an_error_of_42pal_as_it_is(self):
 		libfterator = testers.find("libfterator")

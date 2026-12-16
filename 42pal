@@ -27,5 +27,14 @@ PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONPATH
 
 # exec replaces this shell by python3; "$@" forwards all the arguments.
-# A python3 older than 3.10 is told so in one line, by pal42/__main__.py.
-exec python3 -m pal42 "$@"
+# Not python3 -m pal42: -m (like -c) puts the current folder first in sys.path,
+# before PYTHONPATH, and a pal42/ or a json.py in the folder of the student
+# would run instead of 42pal. Python 3.10 has no -P to leave it out. So -c
+# takes out the folder it put first (""), then runs pal42 as -m does. The same
+# code restarts 42pal after an update (BOOTSTRAP in pal42/update.py). It parses
+# on an older python3, told so in one line by pal42/__main__.py.
+exec python3 -c 'import sys
+if sys.path[:1] == [""]:
+	del sys.path[0]
+import runpy
+runpy._run_module_as_main("pal42")' "$@"

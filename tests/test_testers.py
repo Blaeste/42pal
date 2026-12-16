@@ -76,14 +76,19 @@ if "--stream" in args:
 		emit("step", step="subject")
 		for check in data["conformity"]:
 			emit("check", **check)
-	if data.get("error"):
+	# An error with no tests stops it before them; one with tests, after them (its test runner stopped).
+	if data.get("error") and not data["tests"]:
 		emit("error", **data["error"])
 	else:
 		emit("step", step="build")
-		emit("plan", tests=len(data["tests"]))
+		# The plans it gives (stream_plans, for the tests: never read from its JSON), else the tests it has.
+		for planned in data.get("stream_plans") or [len(data["tests"])]:
+			emit("plan", tests=planned)
 		emit("step", step="tests")
 		for test in data["tests"]:
 			emit("test", **test)
+		if data.get("error"):
+			emit("error", **data["error"])
 Path(args[args.index("--json") + 1]).write_text(json.dumps(data))
 sys.exit(1)
 """
@@ -553,6 +558,59 @@ class TestRun(TesterTestCase):
 	def test_without_progress_no_stream(self):
 		report = self.run_tester(results())
 		self.assertNotIn("--stream", report.data["args"])
+
+	def stream(self, data):
+		"""The report of a run of the fake tester with --stream on the results `data`."""
+		(self.project / "result.json").write_text(json.dumps(data))
+		self.install()
+		return testers.run(self.tester, self.project, "en", self.root, on_progress=lambda progress, item: None)
+
+	def test_a_run_that_stops_counts_the_tests_it_planned(self):
+		"""Tests that never ran are not passed: out of the last plan, not out of the results that came."""
+		report = self.stream(results(stream_plans=[7], error={
+			"title": "The tests stopped before the end: 5 result(s) for 7 test(s).", "detail": ""}))
+		self.assertIn("--stream", report.data["args"])
+		self.assertEqual(report.planned, 7)
+		# The 4 tests counted (the undefined case is not), and the 2 that never ran.
+		self.assertEqual(report.test_score, (3, 6))
+		self.assertFalse(report.passed)
+
+	def test_planned_tests_that_never_ran_make_it_ko_even_without_an_error(self):
+		report = self.stream(results(conformity=results()["conformity"][:1], tests=results()["tests"][:3],
+			stream_plans=[5]))
+		self.assertIsNone(report.error)
+		self.assertEqual(report.test_score, (3, 5))
+		self.assertFalse(report.passed)
+
+	def test_the_last_plan_is_the_one_counted(self):
+		"""A second plan, smaller (Linerator, Printerator): the tests that ran are all those planned."""
+		report = self.stream(results(conformity=results()["conformity"][:1], tests=results()["tests"][:3],
+			stream_plans=[9, 3]))
+		self.assertEqual(report.planned, 3)
+		self.assertEqual(report.test_score, (3, 3))
+		self.assertTrue(report.passed)
+
+	def test_a_plan_smaller_than_the_results_takes_nothing_away(self):
+		report = self.stream(results(stream_plans=[2]))
+		self.assertEqual(report.test_score, (3, 4))
+
+	def test_a_run_not_streamed_counts_only_the_results_that_came(self):
+		"""A known limit: the JSON has no plan, so a run without --stream counts only the results that came.
+
+		42pal streams every copy at its pin, in both interfaces: only a copy of
+		another commit kept (an update refused, no git) is run without it.
+		"""
+		data = results(stream_plans=[7], error={"title": "The tests stopped before the end.", "detail": ""})
+		(self.project / "result.json").write_text(json.dumps(data))
+		self.install()
+		newer = replace(self.tester, tag="v9.9.10", commit=new_tag(self.repo, "v9.9.10"))
+		for name, tester, on_progress in (("no progress asked", self.tester, None),
+				("an older copy kept", newer, lambda progress, item: None)):
+			with self.subTest(name):
+				report = testers.run(tester, self.project, "en", self.root, on_progress=on_progress)
+				self.assertNotIn("--stream", report.data["args"])
+				self.assertIsNone(report.planned)
+				self.assertEqual(report.test_score, (3, 4))
 
 	def test_a_launcher_that_is_a_shell_script(self):
 		(self.tmp / "shell").mkdir()

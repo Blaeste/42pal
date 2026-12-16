@@ -36,6 +36,17 @@ APPLY_TIMEOUT = 60
 # How many subjects of the new commits are shown.
 CHANGES_SHOWN = 5
 
+# What python3 runs to start 42pal: the ./42pal launcher (the same text, checked by tests/test_launcher.py), and
+# restart. Not -m pal42: -m and -c put the current folder first in sys.path, and a pal42/ or a json.py in the
+# folder of the student would run instead. This takes out the folder -c put first (""; nothing with -P or
+# PYTHONSAFEPATH), then runs pal42 as -m does, with the function of runpy that -m calls: as __main__, its
+# path in sys.argv[0]. It parses on any python3: an older one gets the line of pal42/__main__.py.
+BOOTSTRAP = """import sys
+if sys.path[:1] == [""]:
+	del sys.path[0]
+import runpy
+runpy._run_module_as_main("pal42")"""
+
 # The branch the installs follow, and the one they were cloned on before it.
 STABLE = "stable"
 MAIN = "main"
@@ -163,11 +174,17 @@ def _move_to_stable(root, remote, ref):
 	return (True, "") if ok else (False, why)
 
 def restart():
-	"""Start 42pal again, the new version, with the same arguments.
+	"""Start 42pal again, the new version, with the same arguments, in the same Python and folder.
 
-	It replaces the process: the code already loaded is the old one.
+	It replaces the process: the code already loaded is the old one. Like
+	./42pal, with BOOTSTRAP and the folder of 42pal first in PYTHONPATH
+	(already there when the launcher started it): never from the folder of
+	the student.
 	"""
-	os.execv(sys.executable, [sys.executable, "-m", "pal42", *sys.argv[1:]])
+	path = os.environ.get("PYTHONPATH", "")
+	if path.split(os.pathsep)[0] != str(ROOT):
+		os.environ["PYTHONPATH"] = str(ROOT) + (os.pathsep + path if path else "")
+	os.execv(sys.executable, [sys.executable, "-c", BOOTSTRAP, *sys.argv[1:]])
 
 class UpdateCheck:
 	"""find_update in a thread, started at launch: the student logs in meanwhile.
