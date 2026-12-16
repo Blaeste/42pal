@@ -90,7 +90,7 @@ Each tester is a `Tester` in `TESTERS` (`pal42/testers.py`):
 | `--json <results>`  | `results.json` in a new temporary folder (`42pal-tester-*`), deleted after the run. |
 | `--no-color`        | Always. |
 | `--lang <code>`     | 42pal's language when `languages` has it, else `en`. Always given. |
-| `--stream`          | When the tester `streams` **and** its copy is at the pinned commit (an older copy may not know it). The plain mode and the full screen both ask for it. |
+| `--stream`          | When the tester `streams` **and** its copy is at the pinned commit (an older copy may not know it). The plain mode and the full screen both ask for it. Without it, the report has no planned total (section 4, The verdict). |
 
 The recorded commands in `tests/data/testers/<name>/recorded.json` add only
 the tester's own options that keep a recording short (`--no-norm`,
@@ -253,16 +253,29 @@ in the verdict. A run that fails without `ops` is listed under it.
 
 ### The verdict
 
-`✓ OK` when there is no error, no `KO` check and no failed test, else
-`✗ KO`; then `subject OK/counted` when there are checks, `tests
-passed/counted` when there are tests outside `info`, and `<short>: <level>`
-for each benchmark row that has runs. For Pushterator's golden:
+`✓ OK` when there is no error, no `KO` check, no failed test and no planned
+test that never ran, else `✗ KO`; then `subject OK/counted` when there are
+checks, `tests passed/counted` when there are tests outside `info` (or
+planned tests that never ran), and `<short>: <level>` for each benchmark row
+that has runs. For Pushterator's golden:
 
 ```
 ✓ OK  subject 14/14 · tests 239/239 · 100: good · 500: good
 ```
 
 In the full screen the verdict is also in the header.
+
+**A run that stops.** When the run streams, 42pal keeps the `tests` of the
+last `plan` (section 5). If the JSON has fewer tests, those that never ran
+count in `counted` and none of them passed: they make the verdict `✗ KO`
+even without an `error`. 42pal cannot tell which of them would have been
+`INFO`, so they all count. libfterator's test runner killed after 490 of its
+539 tests, which all passed, gives "The functions 490/539" and `tests
+490/539`, not 490/490: its 40 undefined cases come last, among the 49 that
+never ran. A plan smaller than the results takes nothing away. A run
+without `--stream` (a copy at another commit than the pin, or no git) has
+no plan, and format 1 has no planned total: it counts only the results in
+the JSON.
 
 ## 5. The events of `--stream`
 
@@ -277,7 +290,7 @@ print them on stdout.
 | `start` | `tester`, `version`, `lang`              | Nothing. |
 | `step`  | `step`: `subject`, `build` or `tests`    | The progress line: "the subject: N checks", "building the tests…", "tests done/total ━━── N KO"; any other value, or none, "is starting…". |
 | `check` | `key`, `group`, `label`, `status`, `detail` | Like an item of `conformity`: shown live in the full screen, under "The subject". |
-| `plan`  | `tests`, and `suites` (optional)         | `tests` (a count) is the total of the progress line; `suites`, when not empty, the rows of the panel (same shape as in the JSON). It may come again: the last one wins. |
+| `plan`  | `tests`, and `suites` (optional)         | `tests` (a count) is the total of the progress line and of the report: the tests of the last plan that never came count as not passed (section 4, The verdict); `suites`, when not empty, the rows of the panel (same shape as in the JSON). It may come again: the last one wins. |
 | `phase` | `phase`                                  | Nothing. |
 | `test`  | `name`, `status`, `detail`, `ms`, `ops` (optional), `level` (optional) | Like an item of `tests`: one more done; a failure is shown live (`<suite> · <case>`, the first line of its detail); its cell in the panel. |
 | `error` | `title`, `detail`                        | Nothing: the error comes from the JSON. |
@@ -310,7 +323,8 @@ start, step subject, check..., error                       (the tester cannot te
 
 - **Plain mode:** a spinner with the progress line only, then the report.
 - **Full screen:** the progress line in the activity bar (at most every
-  0.1 s; at once for a check, a failure, and the last test), the checks
+  0.1 s for a test that does not fail, but at once for the last test and for
+  any other event: a check, a failure, a step, a plan, an error), the checks
   under "The subject", the failures under "Failed so far", and the panel of
   the suites from 100 columns. At the end the report takes the place of all
   that, and the panel shows the final results.
