@@ -287,13 +287,13 @@ print them on stdout.
 
 | Event   | Fields                                   | What 42pal does |
 |---------|------------------------------------------|-----------------|
-| `start` | `tester`, `version`, `lang`              | Nothing. |
+| `start` | `tester`, `version`, `lang`              | Nothing but the progress line, drawn again (at once in the full screen). |
 | `step`  | `step`: `subject`, `build` or `tests`    | The progress line: "the subject: N checks", "building the tests…", "tests done/total ━━── N KO"; any other value, or none, "is starting…". |
 | `check` | `key`, `group`, `label`, `status`, `detail` | Like an item of `conformity`: shown live in the full screen, under "The subject". |
-| `plan`  | `tests`, and `suites` (optional)         | `tests` (a count) is the total of the progress line and of the report: the tests of the last plan that never came count as not passed (section 4, The verdict); `suites`, when not empty, the rows of the panel (same shape as in the JSON). It may come again: the last one wins. |
-| `phase` | `phase`                                  | Nothing. |
+| `plan`  | `tests`, and `suites` (optional)         | `tests` (a count) is the total of the progress line and of the report: the tests of the last plan that never came count as not passed (section 4, The verdict); `suites`, when not empty, the rows of the panel (same shape as in the JSON). It may come again: the last one wins, but a `tests` that is not a count, or an empty `suites`, keeps the one before. |
+| `phase` | `phase`                                  | Nothing but the progress line, drawn again (at once in the full screen). |
 | `test`  | `name`, `status`, `detail`, `ms`, `ops` (optional), `level` (optional) | Like an item of `tests`: one more done; a failure is shown live (`<suite> · <case>`, the first line of its detail); its cell in the panel. |
-| `error` | `title`, `detail`                        | Nothing: the error comes from the JSON. |
+| `error` | `title`, `detail`                        | The progress line, drawn again at once: a run that stops shows its last count. The error itself comes from the JSON. |
 
 `EVENTS` in `pal42/testers.py` lists these seven. At run time an event of
 another kind is consumed and changes nothing; the goldens test fails on it,
@@ -324,10 +324,10 @@ start, step subject, check..., error                       (the tester cannot te
 - **Plain mode:** a spinner with the progress line only, then the report.
 - **Full screen:** the progress line in the activity bar (at most every
   0.1 s for a test that does not fail, but at once for the last test and for
-  any other event: a check, a failure, a step, a plan, an error), the checks
-  under "The subject", the failures under "Failed so far", and the panel of
-  the suites from 100 columns. At the end the report takes the place of all
-  that, and the panel shows the final results.
+  every other event: `start`, a step, a check, a plan, `phase`, a failure,
+  an error), the checks under "The subject", the failures under "Failed so
+  far", and the panel of the suites from 100 columns. At the end the report
+  takes the place of all that, and the panel shows the final results.
 
 ## 6. Limits and timeouts
 
