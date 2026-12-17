@@ -647,14 +647,30 @@ class TestRun(TesterTestCase):
 				self.assertEqual(report.test_score, (3, 6))
 
 	def test_the_last_plan_says_which_tests_count(self):
-		"""A later plan that does not say it: every test of it counts."""
-		report = self.stream(results(stream_plans=[{"tests": 9, "counted": 4}, {"tests": 7}]))
-		self.assertEqual((report.planned, report.counted), (7, None))
-		self.assertEqual(report.test_score, (3, 6))
+		"""A later plan that does not say it: every test of it counts.
+
+		Its counted or its suites alone: the rows of the panel kept from an
+		earlier plan do not say it for the last one.
+		"""
+		suites = [{"key": "isalpha", "tests": 2}, {"key": "strlcat", "tests": 2}]
+		for plans in ([{"tests": 9, "counted": 4}, {"tests": 7}], [{"tests": 9, "suites": suites}, {"tests": 7}]):
+			with self.subTest(plans=plans):
+				report = self.stream(results(stream_plans=plans))
+				self.assertEqual((report.planned, report.counted), (7, None))
+				self.assertEqual(report.test_score, (3, 6))
 
 	def test_a_plan_smaller_than_the_results_takes_nothing_away(self):
-		report = self.stream(results(stream_plans=[2]))
-		self.assertEqual(report.test_score, (3, 4))
+		"""Its tests, or those of them that count (counted 2 for 4 results outside info): no test is taken away."""
+		for plan in (2, {"tests": 7, "counted": 2}):
+			with self.subTest(plan=plan):
+				report = self.stream(results(stream_plans=[plan]))
+				self.assertEqual(report.test_score, (3, 4))
+
+	def test_never_more_than_the_tests_that_never_ran(self):
+		"""A counted larger than the tests of the plan adds only the 2 tests of 7 that never ran."""
+		report = self.stream(results(stream_plans=[{"tests": 7, "counted": 9}]))
+		self.assertEqual(report.counted, 9)
+		self.assertEqual(report.test_score, (3, 6))
 
 	def test_a_run_not_streamed_counts_only_the_results_that_came(self):
 		"""A known limit: the JSON has no plan, so a run without --stream counts only the results that came.
