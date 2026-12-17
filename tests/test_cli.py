@@ -40,7 +40,8 @@ from pal42.themes import Theme, load_themes
 from pal42.update import Update
 from pal42.variant import Variant, draw
 from rich.console import Console
-from tests.helpers import ECHO, ECHO_OK, SuitePython, echo_oracle, echo_tests, make_exercise, wait_until_reading
+from tests.helpers import (ECHO, ECHO_OK, SuitePython, echo_oracle, echo_tests, make_exercise, unfolded,
+	wait_until_reading)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -652,7 +653,8 @@ class TestGrademe(unittest.TestCase):
 		self.assertIn("3/3", text)
 		log = self.root / "traces/01_echo_first.trace"
 		self.assertIn("OK", log.read_text(encoding="utf-8"))
-		self.assertIn("traces/01_echo_first.trace", text)
+		# The whole path, cut by rich when it is wider than the console (a long TMPDIR).
+		self.assertIn(f"Trace: {display.short_path(log)}", unfolded(text))
 		self.assertEqual(shell.level, 2)
 
 	def test_last_playable_level_passed_ends_the_exam_below_100(self):
@@ -1081,8 +1083,8 @@ class TestSessionInShell(unittest.TestCase):
 			shell = self.shell("status", "status", "finish")
 			shell.start(self.exam, 1)
 			shell.command_loop()
-		text = " ".join(output(shell).split())
-		self.assertEqual(text.count(f"settings.json could not be read: it is kept as {moved.as_posix()}"), 1)
+		text = " ".join(unfolded(output(shell)).split())
+		self.assertEqual(text.count(f"settings.json could not be read: it is kept as {display.short_path(moved)}"), 1)
 		self.assertEqual(text.count("settings.json cannot be written: the settings chosen are not kept."), 1)
 
 	def test_a_grademe_of_a_practice_says_it_too(self):
