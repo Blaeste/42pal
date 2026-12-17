@@ -430,12 +430,14 @@ read and the goldens never contain:
   gives the whole path; one that leads out of the project is not copied (at
   42, git pushes the link, not what it points to), so make in the copy never
   writes into a folder of the student through a link. A file of the project
-  the tester cannot read (no read right, a named pipe, a socket...) stops
-  the run before any check: the error "Unreadable file in the project: X"
-  (or "N unreadable files in the project: X, Y, Z, …"), whose detail lists
-  each file with its reason (10 at most), and only the `start` and `error`
-  events. Pushterator, Linerator and Printerator exit with 1, libfterator
-  with 2. 42pal shows it like any other error.
+  the tester cannot read (no read right, a folder that can be listed but not
+  entered, a named pipe, a socket) stops the run before any check: the error
+  "Unreadable file in the project: X" (or "N unreadable files in the
+  project: X, Y, Z, …"), whose detail lists each file with its reason (10 at
+  most), and only the `start` and `error` events. For a folder that can be
+  listed but not entered, they name the files in it. Pushterator, Linerator
+  and Printerator exit with 1, libfterator with 2. 42pal shows it like any
+  other error.
 
 ## 8. Adding a tester, or a new version
 
