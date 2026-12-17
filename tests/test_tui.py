@@ -447,6 +447,8 @@ class TestLinks(FullScreenTest):
 				await pilot.pause()
 			self.assertEqual(len(launched), 2, launched)
 			self.assertTrue(all(command[-1].endswith(f"{name}/subject.en.txt") for command in launched), launched)
+			# The link covers the whole path shown, on each line it takes.
+			self.assertEqual(len(cells), len(display.short_path(launched[0][-1])))
 
 class TestPlainLinks(unittest.TestCase):
 	"""The text interface: the paths of the subject panel are terminal links."""
