@@ -254,10 +254,10 @@ in the verdict. A run that fails without `ops` is listed under it.
 ### The verdict
 
 `✓ OK` when there is no error, no `KO` check, no failed test and no planned
-test that never ran, else `✗ KO`; then `subject OK/counted` when there are
-checks, `tests passed/counted` when there are tests outside `info` (or
-planned tests that never ran), and `<short>: <level>` for each benchmark row
-that has runs. For Pushterator's golden:
+test that counts and never ran, else `✗ KO`; then `subject OK/counted` when
+there are checks, `tests passed/counted` when there are tests outside `info`
+(or planned tests that count and never ran), and `<short>: <level>` for each
+benchmark row that has runs. For Pushterator's golden:
 
 ```
 ✓ OK  subject 14/14 · tests 239/239 · 100: good · 500: good
@@ -265,17 +265,25 @@ that has runs. For Pushterator's golden:
 
 In the full screen the verdict is also in the header.
 
-**A run that stops.** When the run streams, 42pal keeps the `tests` of the
-last `plan` (section 5). If the JSON has fewer tests, those that never ran
-count in `counted` and none of them passed: they make the verdict `✗ KO`
-even without an `error`. 42pal cannot tell which of them would have been
-`INFO`, so they all count. libfterator's test runner killed after 490 of its
-539 tests, which all passed, gives "The functions 490/539" and `tests
-490/539`, not 490/490: its 40 undefined cases come last, among the 49 that
-never ran. A plan smaller than the results takes nothing away. A run
-without `--stream` (a copy at another commit than the pin, or no git) has
-no plan, and format 1 has no planned total: it counts only the results in
-the JSON.
+**A run that stops.** When the run streams, 42pal keeps the last `plan`
+(section 5). If fewer results came, the tests of the plan that count and
+never ran are added to the counted ones, none of them passed: the plan's
+`counted` (or the sum of its suites) minus the results outside `info` that
+came, never more than the tests that never ran. They make the verdict `✗ KO`
+even without an `error`. Undefined cases that never ran change nothing:
+when only they are missing, nothing is added. libfterator's test runner
+killed after 490 of its 539 tests, which all passed, gives "The functions
+490/499" and `tests 490/499`, as its own summary says, and the progress line
+490/539: its 40 `info/` cases come last, and its plan gives `counted` after
+v2.2.3. A plan that gives neither `counted` nor `suites` counts every test
+that never ran, undefined cases too (libfterator up to v2.2.3: 490/539). A
+plan smaller than the results takes nothing away; a complete run adds
+nothing. A test planned to count that ends as an undefined case at run time
+(Printerator's `malloc_failures/no_malloc`, when ft_printf never calls
+malloc) counts as not passed when it never ran: in Printerator's golden, a
+run cut just before it counts 408 tests, the complete run 407. A run without
+`--stream` (a copy at another commit than the pin, or no git) has no plan,
+and format 1 has no planned total: it counts only the results in the JSON.
 
 ## 5. The events of `--stream`
 
@@ -290,7 +298,7 @@ print them on stdout.
 | `start` | `tester`, `version`, `lang`              | Nothing but the progress line, drawn again (at once in the full screen). |
 | `step`  | `step`: `subject`, `build` or `tests`    | The progress line: "the subject: N checks", "building the tests…", "tests done/total ━━── N KO"; any other value, or none, "is starting…". |
 | `check` | `key`, `group`, `label`, `status`, `detail` | Like an item of `conformity`: shown live in the full screen, under "The subject". |
-| `plan`  | `tests`, and `suites` (optional)         | `tests` (a count) is the total of the progress line and of the report: the tests of the last plan that never came count as not passed (section 4, The verdict); `suites`, when not empty, the rows of the panel (same shape as in the JSON). It may come again: the last one wins, but a `tests` that is not a count, or an empty `suites`, keeps the one before. |
+| `plan`  | `tests`, `counted` (optional), `suites` (optional) | `tests` (a count) is the total of the progress line. `counted` (a count, optional) is how many of them count, those outside `info`; without it, the sum of the `tests` of `suites` stands for it (the -erators give no row for `info`). `tests` and `counted` make the total of the report when the run stops before its end (section 4, A run that stops). `suites`, when not empty, the rows of the panel (same shape as in the JSON). It may come again: the last one wins, `counted` too. A `tests` that is not a count, or an empty `suites`, keeps the one before; `counted` comes from the last plan alone (one that is not a count is absent): a last plan with neither `counted` nor `suites` counts every test that never ran. |
 | `phase` | `phase`                                  | Nothing but the progress line, drawn again (at once in the full screen). |
 | `test`  | `name`, `status`, `detail`, `ms`, `ops` (optional), `level` (optional) | Like an item of `tests`: one more done; a failure is shown live (`<suite> · <case>`, the first line of its detail); its cell in the panel. |
 | `error` | `title`, `detail`                        | The progress line, drawn again at once: a run that stops shows its last count. The error itself comes from the JSON. |
@@ -307,7 +315,7 @@ start, step subject, check..., error                       (the tester cannot te
 ```
 
 - Only libfterator has a `build` step; it sends no `phase` and one `plan`
-  without `suites`.
+  without `suites` (with `counted` after v2.2.3).
 - Linerator and Printerator send a second `plan`, smaller, when the project
   calls malloc fewer times than they planned to make it fail (254 then 239
   tests in Linerator's golden).
@@ -405,6 +413,10 @@ read and the goldens never contain:
   read (Worth knowing, below).
 - An `error` with tests: libfterator's, when its test runner stops before the
   end (section 4).
+- `counted` in the `plan` event: libfterator gives it after v2.2.3, and 42pal
+  pins v2.2.3. Until it pins a newer tag, a libfterator run that stops counts
+  every test that never ran (490/539, section 4). The goldens test checks
+  both, adding `counted` to the plan of its stopped run.
 
 ### Worth knowing
 
