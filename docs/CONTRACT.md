@@ -384,7 +384,8 @@ mode 42pal starts it with `subprocess.run`.
   of its golden (`sorted`, `size_*`, `random`, `strategy_*`, `bench_mode`...),
   drawn nowhere.
 - `key` of a check: shown nowhere.
-- The events `start`, `phase` and `error`.
+- The fields of the events `start`, `phase` and `error`: each of them only
+  draws the progress line again (section 5). The error comes from the JSON.
 - The exit code, and the lines that are not events (except in an error's
   tail).
 
