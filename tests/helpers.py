@@ -166,6 +166,17 @@ int	main(int ac, char **av)
 }
 """
 
+def unfolded(text):
+	"""What rich printed, its line breaks taken away: each path whole again, wherever it was cut.
+
+	rich cuts a line wider than its console. Between two words it keeps the
+	space at the end of the line; a word wider than the whole line, such as a
+	path in a long TMPDIR or home folder, is cut where the line is full. With
+	the line breaks taken away, a path reads whole and the words keep their
+	space, whatever the length of the folders.
+	"""
+	return text.replace("\n", "")
+
 def selected_exercises(names):
 	"""The exercises the slow tests go through: all of them, or those of PAL42_EXERCISES.
 

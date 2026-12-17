@@ -28,6 +28,7 @@ from pal42 import testers as testers_core
 from pal42.catalog import Catalog
 from pal42.grader import grade as real_grade
 from pal42.runners import base
+from pal42.cli import display
 from pal42.cli.tui import (
 	FolderScreen, LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen, TesterScreen,
 	capture_console, crashes_app, run_exam, run_practice,
@@ -35,13 +36,23 @@ from pal42.cli.tui import (
 from textual.widgets._toast import Toast
 from pal42.cli.workspace import Workspace
 from pal42.session import Session, SessionStore
-from tests.helpers import ECHO, ECHO_OK
+from tests.helpers import ECHO, ECHO_OK, unfolded
 from tests.test_cli import ECHO_CATALOG, ECHO_THEMES, FakeClock
 from tests.test_testers import alive
 
 def log_text(screen):
 	"""Everything the session screen wrote in its log."""
 	return "\n".join(line.text for line in screen.query_one("#log").lines)
+
+def link_cells(widget, target):
+	"""The cells of `widget` that open `target` when clicked, as offsets in it, in reading order.
+
+	Where the screen draws the link: on the line of its label, or below it
+	and over several lines when the path is long (a long TMPDIR).
+	"""
+	region = widget.region
+	return [(x - region.x, y - region.y) for y in range(region.y, region.bottom) for x in range(region.x, region.right)
+		if target in str(widget.screen.get_style_at(x, y).meta.get("@click", ""))]
 
 def screen_test(method):
 	"""Run an async test with asyncio.run.
@@ -425,12 +436,17 @@ class TestLinks(FullScreenTest):
 			name = app.shell.variant.name
 			self.assertTrue(any(f"subjects/{name}/subject.en.txt" in action for action in actions))
 			self.assertTrue(any(f"rendu/{name}" in action for action in actions))
-			# A real click on the path, after "Read it  ", opens the subject.
+			# A real click on the path, at its first and its last cell (on the next line when the path is cut),
+			# opens the subject.
 			launched = []
 			app.launch = launched.append
-			await pilot.click("#subject", offset=(12, 0))
-			await pilot.pause()
-			self.assertTrue(launched and launched[0][-1].endswith(f"{name}/subject.en.txt"), launched)
+			cells = link_cells(app.screen.query_one("#subject"), f"subjects/{name}/subject.en.txt")
+			self.assertTrue(cells)
+			for offset in (cells[0], cells[-1]):
+				await pilot.click("#subject", offset=offset)
+				await pilot.pause()
+			self.assertEqual(len(launched), 2, launched)
+			self.assertTrue(all(command[-1].endswith(f"{name}/subject.en.txt") for command in launched), launched)
 
 class TestPlainLinks(unittest.TestCase):
 	"""The text interface: the paths of the subject panel are terminal links."""
@@ -705,9 +721,10 @@ class TestStateFilesSaid(FullScreenTest):
 			async with app.run_test(size=(100, 40), notifications=True) as pilot:
 				await self.login(pilot)
 				self.assertEqual(app.screen.title, "What do you want to do?")
-				shown = " ".join(" ".join(toasts(app)).split())
+				# The path whole, cut by rich when it is wider than the console (a long TMPDIR).
+				shown = " ".join(unfolded(" ".join(toasts(app))).split())
 				self.assertEqual(shown.count("settings.json could not be read: it is kept as"), 1)
-				self.assertIn(moved.name, shown)
+				self.assertIn(f"it is kept as {display.short_path(moved)},", shown)
 				# A warning, like the yellow ! of the text shell.
 				[toast] = [toast for toast in app.screen.query(Toast) if "settings.json" in toast.render().plain]
 				self.assertTrue(toast.has_class("-warning"))

@@ -16,12 +16,13 @@ from pathlib import Path
 from random import Random
 from unittest import mock
 
+from pal42.cli import display
 from pal42.cli.practice import PracticeShell
 from pal42.cli.shell import Shell, without_personal
 from pal42.cli.workspace import Workspace
 from pal42.exam import load_exam
 from pal42.session import SessionStore
-from tests.helpers import ECHO_OK
+from tests.helpers import ECHO_OK, unfolded
 from tests.test_cli import ECHO_CATALOG, ECHO_THEMES, FakeClock, Script, output
 from tests.test_tui import FullScreenTest, log_text, screen_test
 
@@ -79,7 +80,8 @@ class TestPlainShell(unittest.TestCase):
 		text = traces[0].read_text(encoding="utf-8")
 		self.assertIn("RuntimeError: a bug of 42pal", text)
 		self.assertIn(self.shell.variant.id, text)
-		self.assertIn(traces[0].name, output(self.shell))
+		# Its whole path, cut by rich when it is wider than the console (a long TMPDIR).
+		self.assertIn(f"Details: {display.short_path(traces[0])}", unfolded(output(self.shell)))
 
 	def test_nothing_personal_in_the_traceback_file(self):
 		"""It goes to a public issue: the home folder as ~, no login (the rule of ./42pal --report)."""
