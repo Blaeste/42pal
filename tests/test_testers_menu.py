@@ -210,6 +210,14 @@ class TestTheTextMenus(TestersTestCase):
 		self.assertIn("The functions 3/6", text)
 		self.assertIn("✗ KO  subject 1/2 · tests 3/6", text)
 
+	def test_a_run_that_stops_says_the_tests_that_count(self):
+		"""The plan says 5 of its 7 tests count: 3 passed out of the 4 counted and the 1 that counts and never ran."""
+		(self.project / "result.json").write_text(json.dumps(results(stream_plans=[{"tests": 7, "counted": 5}], error={
+			"title": "The tests stopped before the end: 5 result(s) for 7 test(s).", "detail": ""})))
+		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, "y", str(self.project), DONE, BACK, QUIT)
+		self.assertIn("The functions 3/5", text)
+		self.assertIn("✗ KO  subject 1/2 · tests 3/5", text)
+
 	def test_mistakes_are_said(self):
 		testers.install(self.tester, self.testers_root, environ={})
 		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, "cd nowhere", "dance", "help", "back", BACK, QUIT)
@@ -1346,6 +1354,14 @@ class TestTheReportOfATester(unittest.TestCase):
 			text = self.text(replace(report, planned=planned), libfterator)
 			self.assertNotIn("The functions", text)
 			self.assertIn("\n✗ KO\n", text)
+		# The plan says 7 of its 10 tests count: the 5 of them that never ran are not passed, the 3 undefined cases
+		# are not counted.
+		text = self.text(replace(testers.parse(data, libfterator), planned=10, counted=7), libfterator)
+		self.assertIn("The functions 2/7", text)
+		self.assertIn("✗ KO  tests 2/7", text)
+		text = self.text(replace(report, planned=10, counted=7), libfterator)
+		self.assertIn("The functions 0/7", text)
+		self.assertIn("✗ KO  tests 0/7", text)
 
 	def test_an_error_of_42pal_as_it_is(self):
 		libfterator = testers.find("libfterator")
