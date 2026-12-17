@@ -1230,11 +1230,14 @@ class TestTheVisualizerOfATester(FullScreenTest, TestersTestCase):
 
 class TestTheVisualizerInText(TestersTestCase):
 
-	def menu(self, tester):
-		"""What the text shell prints when the student opens the visualizer of `tester` after its results; its commands."""
+	def menu(self, tester, choices=("3", "4")):
+		"""What the text shell prints when the student opens the visualizer of `tester` after its results; its commands.
+
+		choices: what is chosen in What now? (3 Visualize, 4 Back).
+		"""
 		testers.install(tester, self.testers_root, environ={})
 		console = Console(file=io.StringIO(), width=100, color_system=None)
-		script = Script("", "pw", TESTERS, LIBFTERATOR, str(self.project), "3", "4", BACK, QUIT)
+		script = Script("", "pw", TESTERS, LIBFTERATOR, str(self.project), *choices, BACK, QUIT)
 		shell = Shell(console, script.ask, script.ask_password, Workspace(self.folder / "exam"), rng=Random(1),
 			clock=FakeClock(), sleep=lambda seconds: None, catalog=ECHO_CATALOG, themes=ECHO_THEMES)
 		self.configure(shell, tester)
@@ -1250,6 +1253,26 @@ class TestTheVisualizerInText(TestersTestCase):
 		self.assertNotIn("operation", text)
 		self.assertEqual(len(commands), 1)
 		self.assertIn("--visualize", commands[0])
+
+	def test_leaving_the_visualizer_runs_nothing_again(self):
+		"""What now? comes back under the results: the tester does not run again, not even twice in a row.
+
+		Only Run again runs it again. Before, the student saw a spinner and
+		the same report again each time the visualizer was left.
+		"""
+		runs = []
+		real = testers.run
+
+		def run(*args, **kwargs):
+			runs.append(args)
+			return real(*args, **kwargs)
+
+		with mock.patch.object(testers, "run", run):
+			text, commands = self.menu(replace(self.tester, visualizer=("--visualize",)), ("3", "3", "4"))
+		self.assertEqual(len(commands), 2)
+		self.assertEqual(len(runs), 1)
+		self.assertEqual(text.count("✗ KO  subject 1/2 · tests 3/4"), 1)
+		self.assertEqual(text.count("What now?"), 3)
 
 	def test_each_tester_names_its_visualizer_in_the_menu(self):
 		for name, line in (
