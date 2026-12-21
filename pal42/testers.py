@@ -74,8 +74,8 @@ TESTERS = (
 		project="libft",
 		summary=N_("libft, subject v19.3: the 43 functions, leaks and overflows"),
 		url="https://github.com/Blaeste/Libfterator.git",
-		tag="v2.2.3",
-		commit="6b87c0b44ff944aafa75695a6acb7722e8aa9d43",
+		tag="v2.2.4",
+		commit="796dbec9a1a0ebc8ca52f8aa8e3b985f61835288",
 		launcher="libfterator",
 		prefix="ft_",
 		marker="libft.h",
@@ -86,8 +86,8 @@ TESTERS = (
 		project="push_swap",
 		summary=N_("push_swap, subject of 2026: the strategies, --bench, the benchmarks"),
 		url="https://github.com/Blaeste/Pushterator.git",
-		tag="v1.3.4",
-		commit="3d55367d49b6a4b25eae7734bfcbcf204440ef65",
+		tag="v1.3.5",
+		commit="0a1eb9e5b6179436da58d01d7f3b51ed8d4dc0cf",
 		launcher="pushterator",
 		marker="Makefile",
 		marker_text="push_swap",
@@ -103,8 +103,8 @@ TESTERS = (
 		project="get_next_line",
 		summary=N_("get_next_line: every BUFFER_SIZE, read and malloc failures, the bonus"),
 		url="https://github.com/Blaeste/Linerator.git",
-		tag="v1.1.6",
-		commit="9c19251630c3231837f50d0e9c91a03946a4cf0f",
+		tag="v1.1.7",
+		commit="3398b8ab1441b06eb03472554dc85f1dd35ea0ff",
 		launcher="linerator",
 		marker="get_next_line.c",
 		streams=True,
@@ -118,8 +118,8 @@ TESTERS = (
 		project="ft_printf",
 		summary=N_("ft_printf: every conversion against printf, every flag of the bonus, failures"),
 		url="https://github.com/Blaeste/Printerator.git",
-		tag="v1.0.6",
-		commit="803a888345795457a96c06aa1fe53543c34f4df5",
+		tag="v1.0.7",
+		commit="5e38f26b4155bc33b892390a178e066b5e346557",
 		launcher="printerator",
 		marker="Makefile",
 		marker_text="libftprintf",
@@ -349,6 +349,10 @@ class Report:
 	data: dict = None
 	# The suites as the tester names and draws them (suites_of), when it gives them.
 	suites: list = None
+	# The tests of the last plan of --stream (0 when none came), None for a run not streamed: its JSON has no plan.
+	planned: int = None
+	# Those of them that count (Progress.tests_counted): None when the plan does not say, or for a run not streamed.
+	counted: int = None
 
 	@property
 	def names(self):
@@ -377,15 +381,36 @@ class Report:
 		return sum(check.status == "OK" for check in counted), len(counted)
 
 	@property
+	def never_ran(self):
+		"""How many tests of the plan that count never ran: the tester stopped before them (its test runner killed).
+
+		The plan says how many of its tests count (counted): those outside
+		info that never ran are the counted ones minus those outside info
+		that came, never more than the tests that never ran. When it does not
+		say, every test that never ran counts. A complete run has none.
+		"""
+		if self.planned is None:
+			return 0
+		missing = max(0, self.planned - len(self.tests))
+		if self.counted is None or not missing:
+			return missing
+		return min(missing, max(0, self.counted - sum(test.function != "info" for test in self.tests)))
+
+	@property
 	def test_score(self):
-		"""The tests passed out of those counted: the undefined cases (INFO) are not."""
+		"""The tests passed out of those counted and those that count that never ran: an undefined case (INFO) is not.
+
+		A test that never ran is not passed. When the plan does not say which
+		of its tests count, the undefined cases among them cannot be known:
+		they all count.
+		"""
 		counted = [test for test in self.tests if test.function != "info" and test.status != "INFO"]
-		return sum(not test.bad for test in counted), len(counted)
+		return sum(not test.bad for test in counted), len(counted) + self.never_ran
 
 	@property
 	def passed(self):
 		return (self.error is None and all(check.status != "KO" for check in self.checks)
-			and not any(test.bad for test in self.tests))
+			and not any(test.bad for test in self.tests) and not self.never_ran)
 
 # The events of --stream that 42pal knows (docs/CONTRACT.md). Progress.update reads step, plan, check
 # and test; start, phase and error change nothing: the error comes from the JSON at the end. A tester
@@ -399,6 +424,9 @@ class Progress:
 	step: str = ""
 	checks: list = field(default_factory=list)
 	tests_total: int = 0
+	# Those of them that count (outside info): the counted of the plan, else the sum of its suites, which leave
+	# info out; None when the plan does not say. Only for the score: the progress is out of tests_total.
+	tests_counted: int = None
 	tests_done: int = 0
 	# The tests failed so far.
 	bad: list = field(default_factory=list)
@@ -421,7 +449,12 @@ class Progress:
 		elif kind == "plan":
 			total = _count(event.get("tests"))
 			self.tests_total = self.tests_total if total is None else total
-			self.suites = suites_of(event) or self.suites
+			suites = suites_of(event)
+			self.suites = suites or self.suites
+			counted = _count(event.get("counted"))
+			if counted is None and suites:
+				counted = sum(row["tests"] for row in suites)
+			self.tests_counted = counted
 		elif kind == "check":
 			check = check_of(event)
 			self.checks.append(check)
@@ -566,7 +599,7 @@ def _run(tester, project, lang, root, timeout, on_progress):
 		# Only the version of 42pal is sure to know --stream: an older one kept gives its results at the end.
 		streaming = on_progress is not None and tester.streams and _commit(path) == tester.commit
 		try:
-			output, timed_out = _execute(command + ["--stream"] if streaming else command, path, timeout,
+			output, timed_out, progress = _execute(command + ["--stream"] if streaming else command, path, timeout,
 				on_progress if streaming else None)
 		except OSError as error:
 			return failed(t("{tester} could not start.", tester=tester.name), str(error))
@@ -583,7 +616,11 @@ def _run(tester, project, lang, root, timeout, on_progress):
 			# What the tester printed after it: its traceback, when it broke while writing them.
 			detail = "\n\n".join(part for part in (str(error), _tail(output)) if part)
 			return failed(t("{tester} gave results 42pal cannot read.", tester=tester.name), detail, output)
-	return parse(data, tester, output)
+	report = parse(data, tester, output)
+	# The total of the tests comes from the plan: those that never ran are not passed. Not for an error of 42pal.
+	if progress is not None and report.data is not None:
+		report.planned, report.counted = progress.tests_total, progress.tests_counted
+	return report
 
 def visualizer_command(tester, project, lang="en", root=None):
 	"""The command that opens the visualizer of the tester on `project`, or None (no visualizer, not installed)."""
@@ -594,17 +631,19 @@ def visualizer_command(tester, project, lang="en", root=None):
 		"--lang", lang]
 
 def _execute(command, cwd, timeout, on_progress=None):
-	"""Run `command` in a session of its own; return (what it printed, True when it took more than `timeout` s).
+	"""Run `command` in a session of its own; return (what it printed, True when it took too long, its Progress).
 
 	With on_progress, each event of --stream goes to it as it comes, and only
-	the other lines are kept. The whole session (the tester and everything
-	it started) is killed once the tester ends, takes too long, or something
-	fails here: nothing is left running, and a process that keeps the output
-	open cannot hold 42pal. 42pal stopped (its terminal closed, SIGTERM)
-	kills it too, from whatever thread (run_program): then Stopped.
+	the other lines are kept; the Progress is the one at the end (None
+	without on_progress). The whole session (the tester and everything it
+	started) is killed once the tester ends, takes more than `timeout` s, or
+	something fails here: nothing is left running, and a process that keeps
+	the output open cannot hold 42pal. 42pal stopped (its terminal closed,
+	SIGTERM) kills it too, from whatever thread (run_program): then Stopped.
 	"""
 	timed_out = threading.Event()
 	output = []
+	progress = Progress() if on_progress is not None else None
 
 	def read(process):
 		"""What the tester prints, until its output closes: the events to on_progress, the rest to output."""
@@ -619,7 +658,6 @@ def _execute(command, cwd, timeout, on_progress=None):
 		watcher = threading.Thread(target=watch, daemon=True)
 		watcher.start()
 		try:
-			progress = Progress()
 			if on_progress is not None:
 				on_progress(progress, None)
 			for line in process.stdout:
@@ -636,7 +674,7 @@ def _execute(command, cwd, timeout, on_progress=None):
 
 	run_program(command, read, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
 		stdin=subprocess.DEVNULL, cwd=cwd)
-	return "".join(output), timed_out.is_set()
+	return "".join(output), timed_out.is_set(), progress
 
 def _event(line):
 	"""The event of a line of --stream, or None for any other line."""

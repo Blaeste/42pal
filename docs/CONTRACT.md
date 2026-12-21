@@ -12,10 +12,10 @@ recorded in `tests/data/testers/` and replayed through 42pal's real code by
 
 | Tester      | Project       | Tag    | Commit    |
 |-------------|---------------|--------|-----------|
-| libfterator | libft         | v2.2.3 | `6b87c0b` |
-| Pushterator | push_swap     | v1.3.4 | `3d55367` |
-| Linerator   | get_next_line | v1.1.6 | `9c19251` |
-| Printerator | ft_printf     | v1.0.6 | `803a888` |
+| libfterator | libft         | v2.2.4 | `796dbec` |
+| Pushterator | push_swap     | v1.3.5 | `0a1eb9e` |
+| Linerator   | get_next_line | v1.1.7 | `3398b8a` |
+| Printerator | ft_printf     | v1.0.7 | `5e38f26` |
 
 In short: 42pal clones a tester at a pinned tag, runs its launcher on the
 student's folder with `--json <file> --no-color --lang <code> --stream`,
@@ -90,7 +90,7 @@ Each tester is a `Tester` in `TESTERS` (`pal42/testers.py`):
 | `--json <results>`  | `results.json` in a new temporary folder (`42pal-tester-*`), deleted after the run. |
 | `--no-color`        | Always. |
 | `--lang <code>`     | 42pal's language when `languages` has it, else `en`. Always given. |
-| `--stream`          | When the tester `streams` **and** its copy is at the pinned commit (an older copy may not know it). The plain mode and the full screen both ask for it. |
+| `--stream`          | When the tester `streams` **and** its copy is at the pinned commit (an older copy may not know it). The plain mode and the full screen both ask for it. Without it, the report has no planned total (section 4, The verdict). |
 
 The recorded commands in `tests/data/testers/<name>/recorded.json` add only
 the tester's own options that keep a recording short (`--no-norm`,
@@ -141,7 +141,7 @@ the tester could not test (then with `error`). From Linerator's golden,
 shortened:
 
 ```json
-{"format": 1, "tester": "linerator", "version": "1.1.6", "lang": "en", "seed": 42, "log": null,
+{"format": 1, "tester": "linerator", "version": "1.1.7", "lang": "en", "seed": 42, "log": null,
  "error": null, "notes": [],
  "conformity": [{"key": "files.mandatory", "group": "Files", "label": "The 3 files of the subject at the root",
                  "status": "OK", "detail": ""}],
@@ -253,16 +253,37 @@ in the verdict. A run that fails without `ops` is listed under it.
 
 ### The verdict
 
-`✓ OK` when there is no error, no `KO` check and no failed test, else
-`✗ KO`; then `subject OK/counted` when there are checks, `tests
-passed/counted` when there are tests outside `info`, and `<short>: <level>`
-for each benchmark row that has runs. For Pushterator's golden:
+`✓ OK` when there is no error, no `KO` check, no failed test and no planned
+test that counts and never ran, else `✗ KO`; then `subject OK/counted` when
+there are checks, `tests passed/counted` when there are tests outside `info`
+(or planned tests that count and never ran), and `<short>: <level>` for each
+benchmark row that has runs. For Pushterator's golden:
 
 ```
 ✓ OK  subject 14/14 · tests 239/239 · 100: good · 500: good
 ```
 
 In the full screen the verdict is also in the header.
+
+**A run that stops.** When the run streams, 42pal keeps the last `plan`
+(section 5). If fewer results came, the tests of the plan that count and
+never ran are added to the counted ones, none of them passed: the plan's
+`counted` (or the sum of its suites) minus the results outside `info` that
+came, never more than the tests that never ran. They make the verdict `✗ KO`
+even without an `error`. Undefined cases that never ran change nothing:
+when only they are missing, nothing is added. libfterator's test runner
+killed after 490 of its 539 tests, which all passed, gives "The functions
+490/499" and `tests 490/499`, as its own summary says, and the progress line
+490/539: its 40 `info/` cases come last, and its plan gives `counted` since
+v2.2.4. A plan that gives neither `counted` nor `suites` counts every test
+that never ran, undefined cases too (libfterator up to v2.2.3: 490/539). A
+plan smaller than the results takes nothing away; a complete run adds
+nothing. A test planned to count that ends as an undefined case at run time
+(Printerator's `malloc_failures/no_malloc`, when ft_printf never calls
+malloc) counts as not passed when it never ran: in Printerator's golden, a
+run cut just before it counts 408 tests, the complete run 407. A run without
+`--stream` (a copy at another commit than the pin, or no git) has no plan,
+and format 1 has no planned total: it counts only the results in the JSON.
 
 ## 5. The events of `--stream`
 
@@ -274,13 +295,13 @@ print them on stdout.
 
 | Event   | Fields                                   | What 42pal does |
 |---------|------------------------------------------|-----------------|
-| `start` | `tester`, `version`, `lang`              | Nothing. |
+| `start` | `tester`, `version`, `lang`              | Nothing but the progress line, drawn again (at once in the full screen). |
 | `step`  | `step`: `subject`, `build` or `tests`    | The progress line: "the subject: N checks", "building the tests…", "tests done/total ━━── N KO"; any other value, or none, "is starting…". |
 | `check` | `key`, `group`, `label`, `status`, `detail` | Like an item of `conformity`: shown live in the full screen, under "The subject". |
-| `plan`  | `tests`, and `suites` (optional)         | `tests` (a count) is the total of the progress line; `suites`, when not empty, the rows of the panel (same shape as in the JSON). It may come again: the last one wins. |
-| `phase` | `phase`                                  | Nothing. |
+| `plan`  | `tests`, `counted` (optional), `suites` (optional) | `tests` (a count) is the total of the progress line. `counted` (a count, optional) is how many of them count, those outside `info`; without it, the sum of the `tests` of `suites` stands for it (the -erators give no row for `info`). `tests` and `counted` make the total of the report when the run stops before its end (section 4, A run that stops). `suites`, when not empty, the rows of the panel (same shape as in the JSON). It may come again: the last one wins, `counted` too. A `tests` that is not a count, or an empty `suites`, keeps the one before; `counted` comes from the last plan alone (one that is not a count is absent): a last plan with neither `counted` nor `suites` counts every test that never ran. |
+| `phase` | `phase`                                  | Nothing but the progress line, drawn again (at once in the full screen). |
 | `test`  | `name`, `status`, `detail`, `ms`, `ops` (optional), `level` (optional) | Like an item of `tests`: one more done; a failure is shown live (`<suite> · <case>`, the first line of its detail); its cell in the panel. |
-| `error` | `title`, `detail`                        | Nothing: the error comes from the JSON. |
+| `error` | `title`, `detail`                        | The progress line, drawn again at once: a run that stops shows its last count. The error itself comes from the JSON. |
 
 `EVENTS` in `pal42/testers.py` lists these seven. At run time an event of
 another kind is consumed and changes nothing; the goldens test fails on it,
@@ -294,26 +315,28 @@ start, step subject, check..., error                       (the tester cannot te
 ```
 
 - Only libfterator has a `build` step; it sends no `phase` and one `plan`
-  without `suites`.
+  with `counted` and without `suites`.
 - Linerator and Printerator send a second `plan`, smaller, when the project
   calls malloc fewer times than they planned to make it fail (254 then 239
   tests in Linerator's golden).
 - The `test` events are the tests of the JSON, in the same order. The
   `check` events are its checks, maybe in another order: libfterator checks
   the files after the functions, and its report puts them first.
-- The `error` event comes last, most often after the checks. libfterator can
-  also send it right after `start` (a file of the project it cannot read),
-  after `step build` (its tests do not build with this libft) or after its
-  tests (they stopped before the end).
+- The `error` event comes last, most often after the checks. Each of the
+  four sends it right after `start` for a file of the project it cannot
+  read (section 7, Worth knowing); libfterator also after `step build` (its
+  tests do not build with this libft) or after its tests (they stopped
+  before the end).
 
 **What the student sees while it runs:**
 
 - **Plain mode:** a spinner with the progress line only, then the report.
 - **Full screen:** the progress line in the activity bar (at most every
-  0.1 s; at once for a check, a failure, and the last test), the checks
-  under "The subject", the failures under "Failed so far", and the panel of
-  the suites from 100 columns. At the end the report takes the place of all
-  that, and the panel shows the final results.
+  0.1 s for a test that does not fail, but at once for the last test and for
+  every other event: `start`, a step, a check, a plan, `phase`, a failure,
+  an error), the checks under "The subject", the failures under "Failed so
+  far", and the panel of the suites from 100 columns. At the end the report
+  takes the place of all that, and the panel shows the final results.
 
 ## 6. Limits and timeouts
 
@@ -361,7 +384,8 @@ mode 42pal starts it with `subprocess.run`.
   of its golden (`sorted`, `size_*`, `random`, `strategy_*`, `bench_mode`...),
   drawn nowhere.
 - `key` of a check: shown nowhere.
-- The events `start`, `phase` and `error`.
+- The fields of the events `start`, `phase` and `error`: each of them only
+  draws the progress line again (section 5). The error comes from the JSON.
 - The exit code, and the lines that are not events (except in an error's
   tail).
 
@@ -384,11 +408,17 @@ read and the goldens never contain:
   does not say how AI was used...).
 - A test of status `MISSING`: libfterator gives it for a function absent
   from the library, never in its golden, whose fake library has all of them.
-- A `detail` for libfterator's error: `""` in its golden, an empty folder (no
-  red box), else mostly the end of what make printed, or why its tests did
-  not build or stopped.
+- A `detail` for an error: libfterator's is `""` in its golden, an empty
+  folder (no red box), else mostly the end of what make printed, or why its
+  tests did not build or stopped; any of the four gives the files it cannot
+  read (Worth knowing, below).
 - An `error` with tests: libfterator's, when its test runner stops before the
   end (section 4).
+- A `plan` with neither `counted` nor `suites`, as libfterator gave up to
+  v2.2.3: a run that stops counts every test that never ran (490/539,
+  section 4). The goldens test takes `counted` out of the plan of
+  libfterator's stopped run to check it, and checks that plan as v2.2.4
+  gives it too (490/499).
 
 ### Worth knowing
 
@@ -397,6 +427,19 @@ read and the goldens never contain:
   live.
 - libfterator's live checks come in another order than its report: the files
   after the functions live, first in the report.
+- **The copy of the project** (the four testers): a link that leads inside
+  the project stays a link to the same place inside the copy, even when it
+  gives the whole path; one that leads out of the project is not copied (at
+  42, git pushes the link, not what it points to), so make in the copy never
+  writes into a folder of the student through a link. A file of the project
+  the tester cannot read (no read right, a folder that can be listed but not
+  entered, a named pipe, a socket) stops the run before any check: the error
+  "Unreadable file in the project: X" (or "N unreadable files in the
+  project: X, Y, Z, …"), whose detail lists each file with its reason (10 at
+  most), and only the `start` and `error` events. For a folder that can be
+  listed but not entered, they name the files in it. Pushterator, Linerator
+  and Printerator exit with 1, libfterator with 2. 42pal shows it like any
+  other error.
 
 ## 8. Adding a tester, or a new version
 
@@ -421,6 +464,6 @@ read and the goldens never contain:
    42pal. Commit the goldens with the pin.
 5. **Run the tests:** `python3 -m unittest`. `tests/test_tester_goldens.py`
    fails when a golden is not of the pinned version ("goldens recorded from
-   v1.3.3, 42pal pins v1.3.4: run python3 tools/record_tester_goldens.py
+   v1.3.4, 42pal pins v1.3.5: run python3 tools/record_tester_goldens.py
    pushterator") and on an event 42pal does not know: add it to `EVENTS`,
    to `Progress.update` if 42pal should use it, and to this file.

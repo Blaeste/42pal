@@ -201,6 +201,23 @@ class TestTheTextMenus(TestersTestCase):
 		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, "7", "back", BACK, QUIT)
 		self.assertIn("No folder number 7", text)
 
+	def test_a_run_that_stops_says_the_tests_it_planned(self):
+		"""The plain shell streams: 3 passed out of the 4 counted and the 2 that never ran."""
+		(self.project / "result.json").write_text(json.dumps(results(stream_plans=[7], error={
+			"title": "The tests stopped before the end: 5 result(s) for 7 test(s).", "detail": ""})))
+		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, "y", str(self.project), DONE, BACK, QUIT)
+		self.assertIn("✗ The tests stopped before the end: 5 result(s) for 7 test(s).", text)
+		self.assertIn("The functions 3/6", text)
+		self.assertIn("✗ KO  subject 1/2 · tests 3/6", text)
+
+	def test_a_run_that_stops_says_the_tests_that_count(self):
+		"""The plan says 5 of its 7 tests count: 3 passed out of the 4 counted and the 1 that counts and never ran."""
+		(self.project / "result.json").write_text(json.dumps(results(stream_plans=[{"tests": 7, "counted": 5}], error={
+			"title": "The tests stopped before the end: 5 result(s) for 7 test(s).", "detail": ""})))
+		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, "y", str(self.project), DONE, BACK, QUIT)
+		self.assertIn("The functions 3/5", text)
+		self.assertIn("✗ KO  subject 1/2 · tests 3/5", text)
+
 	def test_mistakes_are_said(self):
 		testers.install(self.tester, self.testers_root, environ={})
 		text = self.run_shell("", "pw", TESTERS, LIBFTERATOR, "cd nowhere", "dance", "help", "back", BACK, QUIT)
@@ -1213,11 +1230,14 @@ class TestTheVisualizerOfATester(FullScreenTest, TestersTestCase):
 
 class TestTheVisualizerInText(TestersTestCase):
 
-	def menu(self, tester):
-		"""What the text shell prints when the student opens the visualizer of `tester` after its results; its commands."""
+	def menu(self, tester, choices=("3", "4")):
+		"""What the text shell prints when the student opens the visualizer of `tester` after its results; its commands.
+
+		choices: what is chosen in What now? (3 Visualize, 4 Back).
+		"""
 		testers.install(tester, self.testers_root, environ={})
 		console = Console(file=io.StringIO(), width=100, color_system=None)
-		script = Script("", "pw", TESTERS, LIBFTERATOR, str(self.project), "3", "4", BACK, QUIT)
+		script = Script("", "pw", TESTERS, LIBFTERATOR, str(self.project), *choices, BACK, QUIT)
 		shell = Shell(console, script.ask, script.ask_password, Workspace(self.folder / "exam"), rng=Random(1),
 			clock=FakeClock(), sleep=lambda seconds: None, catalog=ECHO_CATALOG, themes=ECHO_THEMES)
 		self.configure(shell, tester)
@@ -1233,6 +1253,26 @@ class TestTheVisualizerInText(TestersTestCase):
 		self.assertNotIn("operation", text)
 		self.assertEqual(len(commands), 1)
 		self.assertIn("--visualize", commands[0])
+
+	def test_leaving_the_visualizer_runs_nothing_again(self):
+		"""What now? comes back under the results: the tester does not run again, not even twice in a row.
+
+		Only Run again runs it again. Before, the student saw a spinner and
+		the same report again each time the visualizer was left.
+		"""
+		runs = []
+		real = testers.run
+
+		def run(*args, **kwargs):
+			runs.append(args)
+			return real(*args, **kwargs)
+
+		with mock.patch.object(testers, "run", run):
+			text, commands = self.menu(replace(self.tester, visualizer=("--visualize",)), ("3", "3", "4"))
+		self.assertEqual(len(commands), 2)
+		self.assertEqual(len(runs), 1)
+		self.assertEqual(text.count("✗ KO  subject 1/2 · tests 3/4"), 1)
+		self.assertEqual(text.count("What now?"), 3)
 
 	def test_each_tester_names_its_visualizer_in_the_menu(self):
 		for name, line in (
@@ -1323,6 +1363,28 @@ class TestTheReportOfATester(unittest.TestCase):
 		self.assertIn("killed by SIGKILL", text)
 		self.assertIn("ft_isalpha", text)
 		self.assertNotIn("could not run", text)
+		# Its plan streamed: the tests out of those it planned, the 8 that never ran not passed.
+		text = self.text(replace(testers.parse(data, libfterator), planned=10), libfterator)
+		self.assertIn("The functions 2/10", text)
+		self.assertIn("✗ KO  tests 2/10", text)
+		# Stopped before its first test: none of them passed.
+		report = replace(testers.parse(dict(data, tests=[]), libfterator), planned=10)
+		text = self.text(report, libfterator)
+		self.assertIn("The functions 0/10", text)
+		self.assertIn("✗ KO  tests 0/10", text)
+		# No plan, or not streamed: no tests, no total.
+		for planned in (0, None):
+			text = self.text(replace(report, planned=planned), libfterator)
+			self.assertNotIn("The functions", text)
+			self.assertIn("\n✗ KO\n", text)
+		# The plan says 7 of its 10 tests count: the 5 of them that never ran are not passed, the 3 undefined cases
+		# are not counted.
+		text = self.text(replace(testers.parse(data, libfterator), planned=10, counted=7), libfterator)
+		self.assertIn("The functions 2/7", text)
+		self.assertIn("✗ KO  tests 2/7", text)
+		text = self.text(replace(report, planned=10, counted=7), libfterator)
+		self.assertIn("The functions 0/7", text)
+		self.assertIn("✗ KO  tests 0/7", text)
 
 	def test_an_error_of_42pal_as_it_is(self):
 		libfterator = testers.find("libfterator")

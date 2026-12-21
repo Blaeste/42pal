@@ -83,10 +83,71 @@ class Golden:
 		return [event for event in self.of("test") if event["status"] not in NOT_BAD]
 
 	@property
+	def planned(self):
+		"""The tests of its last plan, or None without a plan."""
+		plans = self.of("plan")
+		return plans[-1]["tests"] if plans else None
+
+	@property
+	def counted(self):
+		"""The tests of its last plan that count: its counted, else the sum of its suites (info left out), else None."""
+		plans = self.of("plan")
+		if not plans:
+			return None
+		if "counted" in plans[-1]:
+			return plans[-1]["counted"]
+		return sum(row["tests"] for row in plans[-1]["suites"]) if plans[-1].get("suites") else None
+
+	@property
 	def plan_suites(self):
 		"""The suites of the last plan that has some."""
 		plans = [event["suites"] for event in self.of("plan") if event.get("suites")]
 		return plans[-1] if plans else []
+
+# libfterator on its fake whose ft_lstmap kills its parent (recorded by hand at v2.2.3; v2.2.4 runs the same tests in
+# the same order): its test runner dies after 490 of its 539 tests. Its events and its JSON are those of its golden
+# cut there, then this error.
+STOPPED_AT = 490
+STOPPED_DETAIL = "The test runner: killed by SIGKILL.\nThis run is not a pass: run it again."
+
+class Cut(Golden):
+	"""The project golden of `tester` as if it stopped after its first `at` tests, written in `folder`.
+
+	Its events up to its at-th test and those that came before the next one
+	(those of the real run, name by name, its plans where they came), then
+	`error` when given: last in the events, in the JSON with its first `at`
+	results. With counted false, its plans lose their counted, as those of
+	a tester that does not give it.
+	"""
+
+	def __init__(self, folder, tester, at, error=None, counted=True, run="cut"):
+		self.tester = testers.find(tester)
+		self.run = run
+		self.folder = Path(folder)
+		whole = load(self.tester, "project")
+		tests = [number for number, event in enumerate(whole.events) if event["event"] == "test"]
+		end = tests[at] if at < len(tests) else len(whole.events)
+		events = whole.events[:end] + ([{"event": "error", **error}] if error else [])
+		self.events = [event if counted or event["event"] != "plan"
+			else {name: value for name, value in event.items() if name != "counted"} for event in events]
+		self.data = dict(whole.data, tests=whole.data["tests"][:at], error=error)
+		self.folder.mkdir(parents=True)
+		(self.folder / "stream.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n"
+			for event in self.events), encoding="utf-8")
+		(self.folder / "results.json").write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
+
+def stopped(folder, counted=True):
+	"""libfterator's project golden as its test runner stops after STOPPED_AT tests: its error comes last.
+
+	Its plan of 539 tests as libfterator v2.2.4 gives it, with counted, the
+	499 outside info/ (they come first, the 40 undefined cases last), or
+	without counted, a plan with neither counted nor suites (libfterator up
+	to v2.2.3).
+	"""
+	whole = load(testers.find("libfterator"), "project")
+	error = {"title": f"The tests stopped before the end: {STOPPED_AT} result(s) for {whole.planned} test(s).",
+		"detail": STOPPED_DETAIL}
+	return Cut(folder, "libfterator", STOPPED_AT, error, counted, "stopped" if counted else "stopped-uncounted")
 
 _LOADED = {}
 
@@ -119,25 +180,32 @@ def stale(tester):
 				f"{tester.commit[:12]}: run {RECORD} {tester.name}")
 	return None
 
-def verdict(data):
+def verdict(data, planned=None, counted=None):
 	"""The verdict 42pal must draw for the JSON `data`, worked out from the JSON alone.
 
 	The levels of the benchmarks are the tester's own (its "bench", which
 	42pal never reads): 42pal works them out again from the operations of
-	the runs and the levels of the suites, and must find the same.
+	the runs and the levels of the suites, and must find the same. planned:
+	the tests of the last plan, when the run stopped before them all (they
+	never ran: none of them passed); counted: those of them that count,
+	when the plan says it (then only those outside info that never ran are
+	added).
 	"""
 	checks = data.get("conformity") or []
 	tests = data.get("tests") or []
 	functions = [test for test in tests if test["name"].split("/")[0] != "info"]
+	never_ran = max(0, planned - len(tests)) if planned is not None else 0
+	if counted is not None and never_ran:
+		never_ran = min(never_ran, max(0, counted - len(functions)))
 	good = not data.get("error") and all(check["status"] != "KO" for check in checks) \
-		and all(test["status"] in NOT_BAD for test in tests)
+		and all(test["status"] in NOT_BAD for test in tests) and not never_ran
 	scores = []
 	if checks:
 		scores.append(f"subject {sum(check['status'] == 'OK' for check in checks)}/"
 			f"{sum(check['status'] in ('OK', 'KO') for check in checks)}")
 	if functions:
 		counted = [test for test in functions if test["status"] != "INFO"]
-		scores.append(f"tests {sum(test['status'] in NOT_BAD for test in counted)}/{len(counted)}")
+		scores.append(f"tests {sum(test['status'] in NOT_BAD for test in counted)}/{len(counted) + never_ran}")
 	if tests:
 		scores += [f"{size}: {bench['level']}" for size, bench in (data.get("bench") or {}).items()]
 	return ("✓ OK" if good else "✗ KO") + ("  " + " · ".join(scores) if scores else "")
@@ -155,12 +223,12 @@ def install_replay(tester, golden, root):
 		encoding="utf-8")
 	return replace(tester, python=True), called
 
-def replay(tester, run, root, on_progress):
-	"""Run the golden `run` of `tester` through the real testers.run; return (its report, how 42pal ran it).
+def replay(tester, run, root, on_progress, golden=None):
+	"""Run the golden `run` of `tester` (or `golden`) through the real testers.run; return (its report, how 42pal ran it).
 
 	The commit of the copy is the pin: 42pal asks it to stream.
 	"""
-	replayed, called = install_replay(tester, load(tester, run), root)
+	replayed, called = install_replay(tester, golden or load(tester, run), root)
 	project = Path(root) / "project"
 	project.mkdir(exist_ok=True)
 	with mock.patch.object(testers, "_commit", return_value=tester.commit):
@@ -352,6 +420,120 @@ class TestTheReplay(unittest.TestCase):
 						self.assertIn("! " + note, text)
 					self.assertEqual("Full log:" in text, bool(data["log"]))
 
+	def test_a_run_that_stops_is_out_of_the_tests_it_planned(self):
+		"""libfterator's test runner killed after 490 of its 539 tests: 490 out of 539 live, and in the report.
+
+		Its plan without counted (libfterator up to v2.2.3), with no suites
+		either: the tests that never ran are not passed, they count in the
+		totals, and make the verdict KO, as its error does.
+		"""
+		golden = stopped(self.root / "stopped", counted=False)
+		self.assertIsNone(golden.counted)
+		last = []
+
+		def on_progress(progress, item):
+			last[:] = [progress]
+
+		report, _ = replay(golden.tester, golden.run, self.root / "run", on_progress, golden)
+		self.assertIn("libfterator · tests 490/539 ", display.tester_progress(golden.tester, last[0]))
+		self.assertEqual((report.planned, len(report.tests)), (539, 490))
+		self.assertEqual(report.error, (golden.data["error"]["title"], STOPPED_DETAIL))
+		text = plain(display.tester_report(report, golden.tester, self.root))
+		self.assertIn("✗ The tests stopped before the end: 490 result(s) for 539 test(s).", text)
+		self.assertIn("killed by SIGKILL", text)
+		# 109 of the 490 that ran pass (a fake libft), and the 49 that never ran do not: the undefined cases
+		# that were to come last are among them.
+		self.assertIn("The functions 109/539", text)
+		self.assertIn("✗ KO  subject 29/29 · tests 109/539", text)
+		self.assertEqual(verdict(golden.data, golden.planned), "✗ KO  subject 29/29 · tests 109/539")
+
+	def test_a_run_that_stops_is_out_of_the_tests_that_count(self):
+		"""The same run with the plan of v2.2.4, 499 tests counted: 490 out of 539 live, 109 out of 499 in the report.
+
+		As libfterator's own summary says it: the 9 functions tests that never
+		ran are not passed, the 40 undefined cases are not counted.
+		"""
+		golden = stopped(self.root / "stopped")
+		self.assertEqual(golden.counted, 499)
+		last = []
+
+		def on_progress(progress, item):
+			last[:] = [progress]
+
+		report, _ = replay(golden.tester, golden.run, self.root / "run", on_progress, golden)
+		self.assertIn("libfterator · tests 490/539 ", display.tester_progress(golden.tester, last[0]))
+		self.assertEqual((report.planned, report.counted, len(report.tests), report.never_ran), (539, 499, 490, 9))
+		text = plain(display.tester_report(report, golden.tester, self.root))
+		self.assertIn("✗ The tests stopped before the end: 490 result(s) for 539 test(s).", text)
+		self.assertIn("The functions 109/499", text)
+		self.assertIn("✗ KO  subject 29/29 · tests 109/499", text)
+		self.assertEqual(verdict(golden.data, golden.planned, golden.counted), "✗ KO  subject 29/29 · tests 109/499")
+
+	def test_the_suites_of_a_plan_are_its_tests_that_count(self):
+		"""The -erators give no counted: the sum of the suites of their plan is their tests outside info.
+
+		Each one leaves its suite info out of the rows of its plan, and counts
+		it in its tests: the last plan of a complete run says the tests of
+		the JSON outside info.
+		"""
+		for tester in testers.TESTERS:
+			golden = load(tester, "project")
+			if not golden.plan_suites:
+				continue
+			with self.subTest(tester=tester.name):
+				plan = golden.of("plan")[-1]
+				self.assertNotIn("counted", plan)
+				functions = [test for test in golden.data["tests"] if test["name"].split("/")[0] != "info"]
+				self.assertEqual(golden.counted, len(functions))
+				self.assertEqual(plan["tests"] - golden.counted, len(golden.data["tests"]) - len(functions))
+
+	def test_an_erator_that_stops_is_out_of_its_tests_that_count(self):
+		"""Each -erator cut halfway through the tests after its last plan, then just before its undefined cases.
+
+		Halfway: the total of the complete run (the suites give it), the tests
+		that count and never ran not passed. Before the undefined cases: what
+		never ran is not counted, and the verdict is that of the complete run.
+		"""
+		for tester in testers.TESTERS:
+			golden = load(tester, "project")
+			if not golden.plan_suites:
+				continue
+			whole, _ = replay(tester, "project", self.root / tester.name / "whole", lambda progress, item: None)
+			tests = [event for event in golden.events if event["event"] in ("plan", "test")]
+			after_plan = len([event for event in tests[:max(number for number, event in enumerate(tests)
+				if event["event"] == "plan")] if event["event"] == "test"])
+			first_info = next(number for number, test in enumerate(golden.data["tests"])
+				if test["name"].startswith("info/"))
+			for at in ((after_plan + len(golden.data["tests"])) // 2, first_info):
+				with self.subTest(tester=tester.name, at=at):
+					cut = Cut(self.root / tester.name / f"cut-{at}", tester.name, at)
+					report, _ = replay(tester, f"cut-{at}", self.root / tester.name / f"run-{at}",
+						lambda progress, item: None, cut)
+					self.assertEqual((report.planned, report.counted), (golden.planned, golden.counted))
+					functions = [test for test in cut.data["tests"] if test["name"].split("/")[0] != "info"]
+					self.assertEqual(report.never_ran, golden.counted - len(functions))
+					self.assertEqual(report.test_score[1], whole.test_score[1])
+					if report.never_ran:
+						self.assertFalse(report.passed)
+					else:
+						self.assertEqual(display.tester_verdict(report), display.tester_verdict(whole))
+			self.assertEqual(report.never_ran, 0)
+
+	def test_a_test_planned_to_count_that_never_ran_counts(self):
+		"""A known limit: Printerator's malloc_failures/no_malloc, in a suite, ends as an undefined case at run time.
+
+		Its ft_printf never calls malloc. Cut just before it, 42pal cannot know
+		it: it counts as a test that never ran, one more than the complete run.
+		"""
+		tester = testers.find("printerator")
+		golden = load(tester, "project")
+		at = next(number for number, test in enumerate(golden.data["tests"]) if test["name"] == "malloc_failures/no_malloc")
+		self.assertEqual(golden.data["tests"][at]["status"], "INFO")
+		whole, _ = replay(tester, "project", self.root / "whole", lambda progress, item: None)
+		report, _ = replay(tester, "cut", self.root / "run", lambda progress, item: None, Cut(self.root / "cut", tester.name, at))
+		self.assertEqual(report.never_ran, 1)
+		self.assertEqual(report.test_score[1], whole.test_score[1] + 1)
+
 	def test_the_benchmarks_are_those_the_tester_finds(self):
 		"""42pal works the levels and the counts out again (it never reads "bench"): the same as the tester's."""
 		tester = testers.find("pushterator")
@@ -434,8 +616,8 @@ class TestTheTesterScreen(FullScreenTest):
 			await pilot.pause(0.05)
 		self.fail(f"never {what}")
 
-	async def check_screen(self, pilot, tester, run):
-		golden = load(tester, run)
+	async def check_screen(self, pilot, tester, run, golden=None):
+		golden = golden or load(tester, run)
 		root = Path(self.tmp.name) / "replay" / tester.name / run
 		finished, release = threading.Event(), threading.Event()
 		self.addCleanup(release.set)
@@ -446,7 +628,7 @@ class TestTheTesterScreen(FullScreenTest):
 				last[:] = [progress]
 				on_progress(progress, item)
 
-			report, _ = replay(tester, run, root, keep)
+			report, _ = replay(tester, run, root, keep, golden)
 			finished.set()
 			release.wait(30)
 			return report
@@ -470,13 +652,16 @@ class TestTheTesterScreen(FullScreenTest):
 			await self.until(pilot, lambda: display.tester_progress(tester, last[0])
 				in str(screen.query_one("#activity").render()), "the last count in the activity line")
 			self.assertEqual(screen.suites_panel.has_class("-shown"), bool(golden.plan_suites))
+			if golden.run.startswith("stopped"):
+				self.assertIn("libfterator · tests 490/539 ", str(screen.query_one("#activity").render()))
 			self.assertTrue(screen.busy)
 			release.set()
 			await self.until(pilot, lambda: not screen.busy, f"the report of {tester.name} {run}")
-			# The report in place of what came live, its verdict in the header too.
+			# The report in place of what came live, its verdict in the header too: out of the tests of its plan
+			# (a complete run: those of its JSON).
 			text = log_text(screen)
-			self.assertIn(verdict(golden.data), text)
-			self.assertIn(verdict(golden.data), str(screen.query_one("#header").render()))
+			self.assertIn(verdict(golden.data, golden.planned, golden.counted), text)
+			self.assertIn(verdict(golden.data, golden.planned, golden.counted), str(screen.query_one("#header").render()))
 			self.assertNotIn("Failed so far", text)
 			if golden.data["error"]:
 				self.assertIn("✗ " + golden.data["error"]["title"], text)
@@ -503,6 +688,12 @@ class TestTheTesterScreen(FullScreenTest):
 				for run in RUNS:
 					with self.subTest(tester=tester.name, run=run):
 						await self.check_screen(pilot, tester, run)
+			for counted, score in ((False, "109/539"), (True, "109/499")):
+				with self.subTest(tester="libfterator", run="stopped", counted=counted):
+					golden = stopped(Path(self.tmp.name) / f"stopped-{counted}", counted)
+					self.assertEqual(verdict(golden.data, golden.planned, golden.counted),
+						f"✗ KO  subject 29/29 · tests {score}")
+					await self.check_screen(pilot, golden.tester, golden.run, golden)
 
 if __name__ == "__main__":
 	unittest.main()

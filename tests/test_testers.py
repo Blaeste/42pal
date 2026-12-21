@@ -76,14 +76,20 @@ if "--stream" in args:
 		emit("step", step="subject")
 		for check in data["conformity"]:
 			emit("check", **check)
-	if data.get("error"):
+	# An error with no tests stops it before them; one with tests, after them (its test runner stopped).
+	if data.get("error") and not data["tests"]:
 		emit("error", **data["error"])
 	else:
 		emit("step", step="build")
-		emit("plan", tests=len(data["tests"]))
+		# The plans it gives (stream_plans, for the tests: never read from its JSON), else the tests it has.
+		# A plan is its count of tests, or all its fields.
+		for planned in data.get("stream_plans") or [len(data["tests"])]:
+			emit("plan", **(planned if isinstance(planned, dict) else {"tests": planned}))
 		emit("step", step="tests")
 		for test in data["tests"]:
 			emit("test", **test)
+		if data.get("error"):
+			emit("error", **data["error"])
 Path(args[args.index("--json") + 1]).write_text(json.dumps(data))
 sys.exit(1)
 """
@@ -553,6 +559,136 @@ class TestRun(TesterTestCase):
 	def test_without_progress_no_stream(self):
 		report = self.run_tester(results())
 		self.assertNotIn("--stream", report.data["args"])
+
+	def stream(self, data):
+		"""The report of a run of the fake tester with --stream on the results `data`."""
+		(self.project / "result.json").write_text(json.dumps(data))
+		self.install()
+		return testers.run(self.tester, self.project, "en", self.root, on_progress=lambda progress, item: None)
+
+	def test_a_run_that_stops_counts_the_tests_it_planned(self):
+		"""Tests that never ran are not passed: out of the last plan, not out of the results that came.
+
+		A plan that does not say which of its tests count (no counted, no
+		suites): they all do, the undefined cases too.
+		"""
+		report = self.stream(results(stream_plans=[7], error={
+			"title": "The tests stopped before the end: 5 result(s) for 7 test(s).", "detail": ""}))
+		self.assertIn("--stream", report.data["args"])
+		self.assertEqual(report.planned, 7)
+		# The 4 tests counted (the undefined case is not), and the 2 that never ran.
+		self.assertEqual(report.test_score, (3, 6))
+		self.assertFalse(report.passed)
+
+	def test_planned_tests_that_never_ran_make_it_ko_even_without_an_error(self):
+		report = self.stream(results(conformity=results()["conformity"][:1], tests=results()["tests"][:3],
+			stream_plans=[5]))
+		self.assertIsNone(report.error)
+		self.assertEqual(report.test_score, (3, 5))
+		self.assertFalse(report.passed)
+
+	def test_the_last_plan_is_the_one_counted(self):
+		"""A second plan, smaller (Linerator, Printerator): the tests that ran are all those planned."""
+		report = self.stream(results(conformity=results()["conformity"][:1], tests=results()["tests"][:3],
+			stream_plans=[9, 3]))
+		self.assertEqual(report.planned, 3)
+		self.assertEqual(report.test_score, (3, 3))
+		self.assertTrue(report.passed)
+
+	def test_the_tests_that_count_come_from_the_plan(self):
+		"""libfterator: counted, the tests of its plan outside info/. Only those that never ran are added."""
+		progress = []
+		(self.project / "result.json").write_text(json.dumps(results(stream_plans=[{"tests": 8, "counted": 6}],
+			error={"title": "The tests stopped before the end: 5 result(s) for 6 test(s).", "detail": ""})))
+		self.install()
+		report = testers.run(self.tester, self.project, "en", self.root,
+			on_progress=lambda now, item: progress.append((now.tests_done, now.tests_total)))
+		self.assertEqual((report.planned, report.counted), (8, 6))
+		# The 4 tests counted, and 2 of the 3 that never ran: the third was an undefined case.
+		self.assertEqual(report.test_score, (3, 6))
+		self.assertFalse(report.passed)
+		# The progress is out of all the tests the tester runs.
+		self.assertEqual(progress[-1], (5, 8))
+
+	def test_the_suites_of_the_plan_are_the_tests_that_count(self):
+		"""The -erators: their suites leave the undefined cases (info) out."""
+		suites = [{"key": "isalpha", "tests": 2}, {"key": "strlcat", "tests": 4}]
+		report = self.stream(results(stream_plans=[{"tests": 8, "suites": suites}]))
+		self.assertEqual((report.planned, report.counted), (8, 6))
+		self.assertEqual(report.test_score, (3, 6))
+		# counted, when the plan gives it too, comes first.
+		report = self.stream(results(stream_plans=[{"tests": 8, "counted": 5, "suites": suites}]))
+		self.assertEqual((report.counted, report.test_score), (5, (3, 5)))
+
+	def test_only_undefined_cases_that_never_ran_change_nothing(self):
+		"""They are never counted, and an undefined case is never a failure: the verdict stays OK (no error)."""
+		report = self.stream(results(conformity=results()["conformity"][:1], tests=results()["tests"][:3],
+			stream_plans=[{"tests": 6, "counted": 3}]))
+		self.assertEqual(report.test_score, (3, 3))
+		self.assertTrue(report.passed)
+
+	def test_a_complete_run_keeps_its_count(self):
+		"""Planned as counted, a test may end as an undefined case (Printerator's malloc_failures/no_malloc)."""
+		tests = results()["tests"][:3] + [{"name": "malloc/no_malloc", "status": "INFO", "detail": "", "ms": 1},
+			results()["tests"][4]]
+		for plan in ({"tests": 5, "counted": 4}, {"tests": 5, "suites": [{"key": "isalpha", "tests": 2},
+				{"key": "strlcat", "tests": 1}, {"key": "malloc", "tests": 1}]}):
+			with self.subTest(plan=plan):
+				report = self.stream(results(conformity=results()["conformity"][:1], tests=tests, stream_plans=[plan]))
+				self.assertEqual(report.test_score, (3, 3))
+				self.assertTrue(report.passed)
+
+	def test_a_count_of_the_wrong_shape_is_not_read(self):
+		"""Then the plan says nothing of the tests that count: they all do."""
+		for counted in ("4", -1, True, 4.5, None):
+			with self.subTest(counted=counted):
+				report = self.stream(results(stream_plans=[{"tests": 7, "counted": counted}]))
+				self.assertIsNone(report.counted)
+				self.assertEqual(report.test_score, (3, 6))
+
+	def test_the_last_plan_says_which_tests_count(self):
+		"""A later plan that does not say it: every test of it counts.
+
+		Its counted or its suites alone: the rows of the panel kept from an
+		earlier plan do not say it for the last one.
+		"""
+		suites = [{"key": "isalpha", "tests": 2}, {"key": "strlcat", "tests": 2}]
+		for plans in ([{"tests": 9, "counted": 4}, {"tests": 7}], [{"tests": 9, "suites": suites}, {"tests": 7}]):
+			with self.subTest(plans=plans):
+				report = self.stream(results(stream_plans=plans))
+				self.assertEqual((report.planned, report.counted), (7, None))
+				self.assertEqual(report.test_score, (3, 6))
+
+	def test_a_plan_smaller_than_the_results_takes_nothing_away(self):
+		"""Its tests, or those of them that count (counted 2 for 4 results outside info): no test is taken away."""
+		for plan in (2, {"tests": 7, "counted": 2}):
+			with self.subTest(plan=plan):
+				report = self.stream(results(stream_plans=[plan]))
+				self.assertEqual(report.test_score, (3, 4))
+
+	def test_never_more_than_the_tests_that_never_ran(self):
+		"""A counted larger than the tests of the plan adds only the 2 tests of 7 that never ran."""
+		report = self.stream(results(stream_plans=[{"tests": 7, "counted": 9}]))
+		self.assertEqual(report.counted, 9)
+		self.assertEqual(report.test_score, (3, 6))
+
+	def test_a_run_not_streamed_counts_only_the_results_that_came(self):
+		"""A known limit: the JSON has no plan, so a run without --stream counts only the results that came.
+
+		42pal streams every copy at its pin, in both interfaces: only a copy of
+		another commit kept (an update refused, no git) is run without it.
+		"""
+		data = results(stream_plans=[7], error={"title": "The tests stopped before the end.", "detail": ""})
+		(self.project / "result.json").write_text(json.dumps(data))
+		self.install()
+		newer = replace(self.tester, tag="v9.9.10", commit=new_tag(self.repo, "v9.9.10"))
+		for name, tester, on_progress in (("no progress asked", self.tester, None),
+				("an older copy kept", newer, lambda progress, item: None)):
+			with self.subTest(name):
+				report = testers.run(tester, self.project, "en", self.root, on_progress=on_progress)
+				self.assertNotIn("--stream", report.data["args"])
+				self.assertIsNone(report.planned)
+				self.assertEqual(report.test_score, (3, 4))
 
 	def test_a_launcher_that_is_a_shell_script(self):
 		(self.tmp / "shell").mkdir()
