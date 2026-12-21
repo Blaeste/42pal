@@ -1,4 +1,4 @@
-{"event": "start", "tester": "libfterator", "version": "2.2.3", "lang": "en"}
+{"event": "start", "tester": "libfterator", "version": "2.2.4", "lang": "en"}
 {"event": "step", "step": "subject"}
 {"event": "check", "key": "readme.exists", "group": "README", "label": "README.md at the root", "status": "KO", "detail": "README.md missing"}
 {"event": "check", "key": "header.prototypes", "group": "Header", "label": "Prototypes as in the subject", "status": "KO", "detail": "libft.h missing"}

@@ -1,4 +1,4 @@
-{"event": "start", "tester": "linerator", "version": "1.1.6", "lang": "en"}
+{"event": "start", "tester": "linerator", "version": "1.1.7", "lang": "en"}
 {"event": "step", "step": "subject"}
 {"event": "check", "key": "files.mandatory", "group": "Files", "label": "The 3 files of the subject at the root", "status": "OK", "detail": ""}
 {"event": "check", "key": "header.prototype", "group": "Files", "label": "The prototype of get_next_line in get_next_line.h", "status": "OK", "detail": ""}

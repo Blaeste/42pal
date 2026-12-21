@@ -1,4 +1,4 @@
-{"event": "start", "tester": "pushterator", "version": "1.3.4", "lang": "en"}
+{"event": "start", "tester": "pushterator", "version": "1.3.5", "lang": "en"}
 {"event": "step", "step": "subject"}
 {"event": "check", "key": "make.name", "group": "Makefile", "label": "NAME is push_swap", "status": "OK", "detail": ""}
 {"event": "check", "key": "make.rules", "group": "Makefile", "label": "Rules $(NAME), all, clean, fclean, re", "status": "OK", "detail": ""}
@@ -263,7 +263,7 @@
 {"event": "test", "name": "bench_500/run_1", "status": "PASS", "detail": "6784 operations: good", "ms": 0, "ops": 6784, "level": "good"}
 {"event": "test", "name": "bench_500/run_2", "status": "PASS", "detail": "6784 operations: good", "ms": 0, "ops": 6784, "level": "good"}
 {"event": "phase", "phase": "bench_mode"}
-{"event": "test", "name": "bench_mode/random_100", "status": "PASS", "detail": "disorder 47.45%, O(n log n), 1084 operations: all given", "ms": 0, "ops": 1084}
+{"event": "test", "name": "bench_mode/random_100", "status": "WARN", "detail": "disorder 47.45%, O(n log n), 1084 operations: all given, but O(n√n) is expected for a disorder of 47.45%", "ms": 0, "ops": 1084}
 {"event": "test", "name": "bench_mode/sorted", "status": "PASS", "detail": "disorder 0.00%, O(n^2), 0 operations: all given", "ms": 0, "ops": 0}
 {"event": "test", "name": "bench_mode/with_a_selector", "status": "PASS", "detail": "disorder 48.16%, O(n log n), 467 operations: all given", "ms": 0, "ops": 467}
 {"event": "test", "name": "bench_mode/adaptive_low", "status": "PASS", "detail": "disorder 10.18%, O(n^2), 661 operations: all given", "ms": 0, "ops": 661}

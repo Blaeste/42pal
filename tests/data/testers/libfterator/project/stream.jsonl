@@ -1,4 +1,4 @@
-{"event": "start", "tester": "libfterator", "version": "2.2.3", "lang": "en"}
+{"event": "start", "tester": "libfterator", "version": "2.2.4", "lang": "en"}
 {"event": "step", "step": "subject"}
 {"event": "check", "key": "readme.exists", "group": "README", "label": "README.md at the root", "status": "OK", "detail": ""}
 {"event": "check", "key": "readme.first_line", "group": "README", "label": "First line in italics with the logins", "status": "OK", "detail": ""}
@@ -30,7 +30,7 @@
 {"event": "check", "key": "files.extra", "group": "Files", "label": "No file that is not asked for", "status": "OK", "detail": ""}
 {"event": "check", "key": "files.unused", "group": "Files", "label": "Each ft_*.c is built into libft.a", "status": "OK", "detail": ""}
 {"event": "step", "step": "build"}
-{"event": "plan", "tests": 539}
+{"event": "plan", "tests": 539, "counted": 499}
 {"event": "step", "step": "tests"}
 {"event": "test", "name": "isalpha/basic", "status": "FAIL", "detail": "charclass.c:43: ft_isalpha('a'): got 97, expected 1", "ms": 0}
 {"event": "test", "name": "isalpha/edge", "status": "FAIL", "detail": "charclass.c:53: ft_isalpha('@'): got 64, expected 0", "ms": 0}

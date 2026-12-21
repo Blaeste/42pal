@@ -1,7 +1,7 @@
 {
  "tester": "libfterator",
- "tag": "v2.2.3",
- "commit": "6b87c0b44ff944aafa75695a6acb7722e8aa9d43",
+ "tag": "v2.2.4",
+ "commit": "796dbec9a1a0ebc8ca52f8aa8e3b985f61835288",
  "runs": {
   "project": {
    "command": [

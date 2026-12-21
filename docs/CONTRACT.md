@@ -12,10 +12,10 @@ recorded in `tests/data/testers/` and replayed through 42pal's real code by
 
 | Tester      | Project       | Tag    | Commit    |
 |-------------|---------------|--------|-----------|
-| libfterator | libft         | v2.2.3 | `6b87c0b` |
-| Pushterator | push_swap     | v1.3.4 | `3d55367` |
-| Linerator   | get_next_line | v1.1.6 | `9c19251` |
-| Printerator | ft_printf     | v1.0.6 | `803a888` |
+| libfterator | libft         | v2.2.4 | `796dbec` |
+| Pushterator | push_swap     | v1.3.5 | `0a1eb9e` |
+| Linerator   | get_next_line | v1.1.7 | `3398b8a` |
+| Printerator | ft_printf     | v1.0.7 | `5e38f26` |
 
 In short: 42pal clones a tester at a pinned tag, runs its launcher on the
 student's folder with `--json <file> --no-color --lang <code> --stream`,
@@ -141,7 +141,7 @@ the tester could not test (then with `error`). From Linerator's golden,
 shortened:
 
 ```json
-{"format": 1, "tester": "linerator", "version": "1.1.6", "lang": "en", "seed": 42, "log": null,
+{"format": 1, "tester": "linerator", "version": "1.1.7", "lang": "en", "seed": 42, "log": null,
  "error": null, "notes": [],
  "conformity": [{"key": "files.mandatory", "group": "Files", "label": "The 3 files of the subject at the root",
                  "status": "OK", "detail": ""}],
@@ -274,8 +274,8 @@ even without an `error`. Undefined cases that never ran change nothing:
 when only they are missing, nothing is added. libfterator's test runner
 killed after 490 of its 539 tests, which all passed, gives "The functions
 490/499" and `tests 490/499`, as its own summary says, and the progress line
-490/539: its 40 `info/` cases come last, and its plan gives `counted` after
-v2.2.3. A plan that gives neither `counted` nor `suites` counts every test
+490/539: its 40 `info/` cases come last, and its plan gives `counted` since
+v2.2.4. A plan that gives neither `counted` nor `suites` counts every test
 that never ran, undefined cases too (libfterator up to v2.2.3: 490/539). A
 plan smaller than the results takes nothing away; a complete run adds
 nothing. A test planned to count that ends as an undefined case at run time
@@ -315,7 +315,7 @@ start, step subject, check..., error                       (the tester cannot te
 ```
 
 - Only libfterator has a `build` step; it sends no `phase` and one `plan`
-  without `suites` (with `counted` after v2.2.3).
+  with `counted` and without `suites`.
 - Linerator and Printerator send a second `plan`, smaller, when the project
   calls malloc fewer times than they planned to make it fail (254 then 239
   tests in Linerator's golden).
@@ -414,10 +414,11 @@ read and the goldens never contain:
   read (Worth knowing, below).
 - An `error` with tests: libfterator's, when its test runner stops before the
   end (section 4).
-- `counted` in the `plan` event: libfterator gives it after v2.2.3, and 42pal
-  pins v2.2.3. Until it pins a newer tag, a libfterator run that stops counts
-  every test that never ran (490/539, section 4). The goldens test checks
-  both, adding `counted` to the plan of its stopped run.
+- A `plan` with neither `counted` nor `suites`, as libfterator gave up to
+  v2.2.3: a run that stops counts every test that never ran (490/539,
+  section 4). The goldens test takes `counted` out of the plan of
+  libfterator's stopped run to check it, and checks that plan as v2.2.4
+  gives it too (490/499).
 
 ### Worth knowing
 
@@ -463,6 +464,6 @@ read and the goldens never contain:
    42pal. Commit the goldens with the pin.
 5. **Run the tests:** `python3 -m unittest`. `tests/test_tester_goldens.py`
    fails when a golden is not of the pinned version ("goldens recorded from
-   v1.3.3, 42pal pins v1.3.4: run python3 tools/record_tester_goldens.py
+   v1.3.4, 42pal pins v1.3.5: run python3 tools/record_tester_goldens.py
    pushterator") and on an event 42pal does not know: add it to `EVENTS`,
    to `Progress.update` if 42pal should use it, and to this file.
