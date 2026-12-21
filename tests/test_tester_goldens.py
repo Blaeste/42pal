@@ -104,8 +104,9 @@ class Golden:
 		plans = [event["suites"] for event in self.of("plan") if event.get("suites")]
 		return plans[-1] if plans else []
 
-# libfterator v2.2.3 on its fake whose ft_lstmap kills its parent (recorded by hand): its test runner dies after
-# 490 of its 539 tests. Its events and its JSON are those of its golden cut there, then this error.
+# libfterator on its fake whose ft_lstmap kills its parent (recorded by hand at v2.2.3; v2.2.4 runs the same tests in
+# the same order): its test runner dies after 490 of its 539 tests. Its events and its JSON are those of its golden
+# cut there, then this error.
 STOPPED_AT = 490
 STOPPED_DETAIL = "The test runner: killed by SIGKILL.\nThis run is not a pass: run it again."
 
@@ -115,11 +116,11 @@ class Cut(Golden):
 	Its events up to its at-th test and those that came before the next one
 	(those of the real run, name by name, its plans where they came), then
 	`error` when given: last in the events, in the JSON with its first `at`
-	results. counted, when given, is added to its last plan, as a tester
-	that says it gives it.
+	results. With counted false, its plans lose their counted, as those of
+	a tester that does not give it.
 	"""
 
-	def __init__(self, folder, tester, at, error=None, counted=None, run="cut"):
+	def __init__(self, folder, tester, at, error=None, counted=True, run="cut"):
 		self.tester = testers.find(tester)
 		self.run = run
 		self.folder = Path(folder)
@@ -127,26 +128,26 @@ class Cut(Golden):
 		tests = [number for number, event in enumerate(whole.events) if event["event"] == "test"]
 		end = tests[at] if at < len(tests) else len(whole.events)
 		events = whole.events[:end] + ([{"event": "error", **error}] if error else [])
-		last_plan = max(number for number, event in enumerate(events) if event["event"] == "plan")
-		self.events = [dict(event, counted=counted) if counted is not None and number == last_plan else event
-			for number, event in enumerate(events)]
+		self.events = [event if counted or event["event"] != "plan"
+			else {name: value for name, value in event.items() if name != "counted"} for event in events]
 		self.data = dict(whole.data, tests=whole.data["tests"][:at], error=error)
 		self.folder.mkdir(parents=True)
 		(self.folder / "stream.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n"
 			for event in self.events), encoding="utf-8")
 		(self.folder / "results.json").write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
 
-def stopped(folder, counted=None):
+def stopped(folder, counted=True):
 	"""libfterator's project golden as its test runner stops after STOPPED_AT tests: its error comes last.
 
-	Its plan of 539 tests, as libfterator v2.2.3 gives it, or with
-	counted, the 499 outside info/ (they come first, the 40 undefined cases
-	last).
+	Its plan of 539 tests as libfterator v2.2.4 gives it, with counted, the
+	499 outside info/ (they come first, the 40 undefined cases last), or
+	without counted, a plan with neither counted nor suites (libfterator up
+	to v2.2.3).
 	"""
 	whole = load(testers.find("libfterator"), "project")
 	error = {"title": f"The tests stopped before the end: {STOPPED_AT} result(s) for {whole.planned} test(s).",
 		"detail": STOPPED_DETAIL}
-	return Cut(folder, "libfterator", STOPPED_AT, error, counted, "stopped" if counted is None else "stopped-counted")
+	return Cut(folder, "libfterator", STOPPED_AT, error, counted, "stopped" if counted else "stopped-uncounted")
 
 _LOADED = {}
 
@@ -422,10 +423,11 @@ class TestTheReplay(unittest.TestCase):
 	def test_a_run_that_stops_is_out_of_the_tests_it_planned(self):
 		"""libfterator's test runner killed after 490 of its 539 tests: 490 out of 539 live, and in the report.
 
-		The tests that never ran are not passed: they count in the totals,
-		and make the verdict KO, as its error does.
+		Its plan without counted (libfterator up to v2.2.3), with no suites
+		either: the tests that never ran are not passed, they count in the
+		totals, and make the verdict KO, as its error does.
 		"""
-		golden = stopped(self.root / "stopped")
+		golden = stopped(self.root / "stopped", counted=False)
 		self.assertIsNone(golden.counted)
 		last = []
 
@@ -446,12 +448,13 @@ class TestTheReplay(unittest.TestCase):
 		self.assertEqual(verdict(golden.data, golden.planned), "✗ KO  subject 29/29 · tests 109/539")
 
 	def test_a_run_that_stops_is_out_of_the_tests_that_count(self):
-		"""The same run, with a plan that says 499 of its tests count: 490 out of 539 live, 109 out of 499 in the report.
+		"""The same run with the plan of v2.2.4, 499 tests counted: 490 out of 539 live, 109 out of 499 in the report.
 
 		As libfterator's own summary says it: the 9 functions tests that never
 		ran are not passed, the 40 undefined cases are not counted.
 		"""
-		golden = stopped(self.root / "stopped", counted=499)
+		golden = stopped(self.root / "stopped")
+		self.assertEqual(golden.counted, 499)
 		last = []
 
 		def on_progress(progress, item):
@@ -685,7 +688,7 @@ class TestTheTesterScreen(FullScreenTest):
 				for run in RUNS:
 					with self.subTest(tester=tester.name, run=run):
 						await self.check_screen(pilot, tester, run)
-			for counted, score in ((None, "109/539"), (499, "109/499")):
+			for counted, score in ((False, "109/539"), (True, "109/499")):
 				with self.subTest(tester="libfterator", run="stopped", counted=counted):
 					golden = stopped(Path(self.tmp.name) / f"stopped-{counted}", counted)
 					self.assertEqual(verdict(golden.data, golden.planned, golden.counted),

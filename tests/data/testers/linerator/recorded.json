@@ -1,7 +1,7 @@
 {
  "tester": "linerator",
- "tag": "v1.1.6",
- "commit": "9c19251630c3231837f50d0e9c91a03946a4cf0f",
+ "tag": "v1.1.7",
+ "commit": "3398b8ab1441b06eb03472554dc85f1dd35ea0ff",
  "runs": {
   "project": {
    "command": [
