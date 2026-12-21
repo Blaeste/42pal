@@ -33,6 +33,7 @@ from pal42.cli.tui import (
 	FolderScreen, LoginScreen, MenuScreen, Pal42App, ScreenPracticeShell, ScreenShell, SessionScreen, TesterScreen,
 	capture_console, crashes_app, run_exam, run_practice,
 )
+from rich.cells import cell_len
 from textual.widgets._toast import Toast
 from pal42.cli.workspace import Workspace
 from pal42.session import Session, SessionStore
@@ -447,8 +448,8 @@ class TestLinks(FullScreenTest):
 				await pilot.pause()
 			self.assertEqual(len(launched), 2, launched)
 			self.assertTrue(all(command[-1].endswith(f"{name}/subject.en.txt") for command in launched), launched)
-			# The link covers the whole path shown, on each line it takes.
-			self.assertEqual(len(cells), len(display.short_path(launched[0][-1])))
+			# The link covers the whole path shown, on each line it takes, counted in cells (a wide character takes two).
+			self.assertEqual(len(cells), cell_len(display.short_path(launched[0][-1])))
 
 class TestPlainLinks(unittest.TestCase):
 	"""The text interface: the paths of the subject panel are terminal links."""
